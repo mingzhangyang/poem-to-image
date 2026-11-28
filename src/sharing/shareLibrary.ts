@@ -297,54 +297,49 @@ export async function markLocalShareRevokedSafely(id: string, token: string): Pr
 /** A saved pending fingerprint authorizes status recovery, not arbitrary
  * republication of different artwork. Never send the private key in a URL. */
 export async function checkLocalShareStatus(share: LocalShare): Promise<'published' | 'pending' | 'unverified'> {
-  const controller = new AbortController();
-  const deadline = setTimeout(() => controller.abort(), 8000);
-  try {
-    const base = '/s/' + share.id + '/';
-    let title: string | undefined;
-    let author: string | undefined;
-    const notConfirmed = async (): Promise<'pending' | 'unverified'> => {
-      await markLocalShareUnverified(share.id, share.deleteToken);
-      return share.state === 'pending' ? 'pending' : 'unverified';
-    };
-    // A public share alone is not proof that a saved legacy key belongs to it.
-    // For both new and old records, require the private capability to match.
-    const response = await fetch('/api/shares/' + share.id + '/verify', {
-      method: 'POST', cache: 'no-store', signal: controller.signal,
-      headers: {
-        'X-Share-Delete-Token': share.deleteToken,
-        ...(share.fingerprint && FINGERPRINT.test(share.fingerprint)
-          ? { 'X-Share-Fingerprint': share.fingerprint } : {}),
-      },
+  const signal = AbortSignal.timeout(8000);
+  const base = '/s/' + share.id + '/';
+  let title: string | undefined;
+  let author: string | undefined;
+  const notConfirmed = async (): Promise<'pending' | 'unverified'> => {
+    await markLocalShareUnverified(share.id, share.deleteToken);
+    return share.state === 'pending' ? 'pending' : 'unverified';
+  };
+  // A public share alone is not proof that a saved legacy key belongs to it.
+  // For both new and old records, require the private capability to match.
+  const response = await fetch('/api/shares/' + share.id + '/verify', {
+    method: 'POST', cache: 'no-store', signal,
+    headers: {
+      'X-Share-Delete-Token': share.deleteToken,
+      ...(share.fingerprint && FINGERPRINT.test(share.fingerprint)
+        ? { 'X-Share-Fingerprint': share.fingerprint } : {}),
+    },
+  });
+  if (response.status === 202 || response.status === 404) return notConfirmed();
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  const body = await response.json() as { status?: string; imageUrl?: string; cardUrl?: string };
+  if (body.status !== 'published') return notConfirmed();
+  const imageUrl = body.imageUrl ?? '';
+  const cardUrl = body.cardUrl ?? '';
+  if (!share.title) {
+    const metadata = await fetch('/api/shares/' + share.id, {
+      cache: 'no-store', signal,
     });
-    if (response.status === 202 || response.status === 404) return notConfirmed();
-    if (!response.ok) throw new Error('HTTP ' + response.status);
-    const body = await response.json() as { status?: string; imageUrl?: string; cardUrl?: string };
-    if (body.status !== 'published') return notConfirmed();
-    const imageUrl = body.imageUrl ?? '';
-    const cardUrl = body.cardUrl ?? '';
-    if (!share.title) {
-      const metadata = await fetch('/api/shares/' + share.id, {
-        cache: 'no-store', signal: controller.signal,
-      });
-      if (metadata.ok) {
-        const details = await metadata.json() as { id?: string; title?: string; author?: string };
-        if (details.id === share.id) {
-          title = typeof details.title === 'string' ? details.title : undefined;
-          author = typeof details.author === 'string' ? details.author : undefined;
-        }
+    if (metadata.ok) {
+      const details = await metadata.json() as { id?: string; title?: string; author?: string };
+      if (details.id === share.id) {
+        title = typeof details.title === 'string' ? details.title : undefined;
+        author = typeof details.author === 'string' ? details.author : undefined;
       }
     }
-    if (!['image.png', 'image.jpg'].some((file) => imageUrl === base + file)
-      || cardUrl !== base + 'card.jpg') return notConfirmed();
-    const [image, card] = await Promise.all([
-      fetch(imageUrl, { method: 'HEAD', cache: 'no-store', signal: controller.signal }),
-      fetch(cardUrl, { method: 'HEAD', cache: 'no-store', signal: controller.signal }),
-    ]);
-    if (!image.ok || !card.ok) return notConfirmed();
-    await markLocalSharePublished(share.id, share.deleteToken, title, author);
-    return 'published';
-  } finally {
-    clearTimeout(deadline);
   }
+  if (!['image.png', 'image.jpg'].some((file) => imageUrl === base + file)
+    || cardUrl !== base + 'card.jpg') return notConfirmed();
+  const [image, card] = await Promise.all([
+    fetch(imageUrl, { method: 'HEAD', cache: 'no-store', signal }),
+    fetch(cardUrl, { method: 'HEAD', cache: 'no-store', signal }),
+  ]);
+  if (!image.ok || !card.ok) return notConfirmed();
+  await markLocalSharePublished(share.id, share.deleteToken, title, author);
+  return 'published';
 }

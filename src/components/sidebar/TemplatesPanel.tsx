@@ -11,6 +11,7 @@ import { getTemplateDefinition, resolveTemplateForLanguage } from '../../templat
 import { groupGalleryTemplates, matchesGallerySearch } from '../../templates/gallery';
 import type { Language, TranslationKey } from '../../translations';
 import { getTemplateSyncMessages } from '../../templateSyncMessages';
+import { handleTemplateNameKey } from '../../templateNameKeyboard';
 
 const BUILT_IN_PREVIEW_LIMIT = 4;
 
@@ -205,11 +206,9 @@ export function TemplatesPanel({ t, language, templates, currentBackgroundType }
   }[templates.templateReconciliationStatus];
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter') {
-      event.preventDefault();
+    handleTemplateNameKey(event, () => {
       if (templates.canSaveCustomTemplate) void saveForm.onSubmit();
-    }
-    if (event.key === 'Escape') saveForm.onClose();
+    }, () => saveForm.onClose());
   };
 
   const startRenaming = (id: string, currentName: string) => {
@@ -227,8 +226,7 @@ export function TemplatesPanel({ t, language, templates, currentBackgroundType }
   };
 
   const handleRenameKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter') commitRename();
-    if (event.key === 'Escape') setRenamingId(null);
+    handleTemplateNameKey(event, commitRename, () => setRenamingId(null));
   };
 
   const handleApplyTemplate = (id: BuiltInTemplate['id']) => {

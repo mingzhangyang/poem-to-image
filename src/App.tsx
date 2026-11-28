@@ -355,10 +355,9 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
     // fingerprint. Public metadata alone could be somebody else's ID.
     // Both R2 images must also be publicly readable before reporting success.
     const confirmPublished = async (): Promise<boolean> => {
-      const controller = new AbortController();
       // One shared deadline covers the authenticated D1 check AND both R2 HEADs.
       // A stuck optional probe must not lock the creator's recovery dialog.
-      const deadline = window.setTimeout(() => controller.abort(), 8_000);
+      const signal = AbortSignal.timeout(8_000);
       try {
         const result = await fetch('/api/shares/' + encodeURIComponent(credentials.id) + '/verify', {
           method: 'POST',
@@ -367,7 +366,7 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
             'X-Share-Fingerprint': credentials.fingerprint,
           },
           cache: 'no-store',
-          signal: controller.signal,
+          signal,
         });
         if (!result.ok) return false;
         const share = await result.json() as { status?: string; imageUrl?: string; cardUrl?: string };
@@ -377,14 +376,12 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
         if (share.status !== 'published' || ![base + 'image.png', base + 'image.jpg'].includes(imageUrl)
           || cardUrl !== base + 'card.jpg') return false;
         const [image, card] = await Promise.all([
-          fetch(imageUrl, { method: 'HEAD', cache: 'no-store', signal: controller.signal }),
-          fetch(cardUrl, { method: 'HEAD', cache: 'no-store', signal: controller.signal }),
+          fetch(imageUrl, { method: 'HEAD', cache: 'no-store', signal }),
+          fetch(cardUrl, { method: 'HEAD', cache: 'no-store', signal }),
         ]);
         return image.ok && card.ok;
       } catch {
         return false;
-      } finally {
-        window.clearTimeout(deadline);
       }
     };
     const uncertainUnlessPublished = async (failureDetail: string): Promise<PublishedShare> =>
