@@ -52,7 +52,10 @@ test('vector postcards are local, self-contained, lightweight and text-free', as
     assert.equal(template.usesBackgroundImage, true);
     const bg = template.background.backgroundImage;
     const preview = template.previewImage;
-    assert.equal(bg, `/template-backgrounds/${id}.svg`);
+    assert.equal(bg, `/template-backgrounds/${id}.v2.svg`);
+    const legacy = await readFile(path.join(process.cwd(), 'public', 'template-backgrounds', `${id}.svg`));
+    assert.ok(legacy.length > 0);
+    assert.notDeepEqual(legacy, await readFile(path.join(process.cwd(), 'public', bg!.slice(1))));
     assert.match(preview!, new RegExp(`^/template-previews/${id}\\.[0-9a-f]{8}\\.svg$`));
     assert.notEqual(preview, bg);
 

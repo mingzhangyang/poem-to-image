@@ -85,7 +85,7 @@ test.describe('desktop navigation rail', () => {
     expect(labelSizes).toHaveLength(7);
     for (const width of labelSizes) expect(width).toBeLessThanOrEqual(1);
 
-    const sizeTooltip = tab(page, 'Size').locator('[data-rail-tooltip]');
+    const sizeTooltip = page.locator('[data-rail-tooltip]').filter({ hasText: 'Canvas Size' });
     await expect(sizeTooltip).toBeHidden();
     await tab(page, 'Size').hover();
     await expect(sizeTooltip).toBeVisible();
@@ -107,7 +107,18 @@ test.describe('desktop navigation rail', () => {
     await tab(page, 'Content').focus();
     await page.keyboard.press('ArrowDown');
     await expect(tab(page, 'Typography')).toBeFocused();
-    await expect(tab(page, 'Typography').locator('[data-rail-tooltip]')).toBeVisible();
+    await expect(page.locator('[data-rail-tooltip]').filter({ hasText: 'Typography' })).toBeVisible();
+
+    await page.setViewportSize({ width: 1280, height: 480 });
+    await tab(page, 'Size').hover();
+    await expect(sizeTooltip).toBeVisible();
+    await expect.poll(() => sizeTooltip.evaluate((node) => {
+      const rect = node.getBoundingClientRect();
+      (node as HTMLElement).style.pointerEvents = 'auto';
+      const hit = node.contains(document.elementFromPoint(rect.right - 4, rect.top + rect.height / 2));
+      (node as HTMLElement).style.pointerEvents = '';
+      return hit;
+    })).toBe(true);
   });
 
   test('the rail links to the public gallery outside the tab list', async ({ page }) => {

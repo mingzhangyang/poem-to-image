@@ -1,4 +1,5 @@
-import { useRef, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { Images } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { DesktopSidebarView, TranslateFn } from '../../types';
@@ -117,14 +118,49 @@ export function SidebarRail({ t, activeView, onViewChange, panelId, badges }: Si
  * item's accessible name, so it is hidden from assistive technology.
  */
 function RailTooltip({ children }: { children: string }) {
+  const anchorRef = useRef<HTMLSpanElement>(null);
+  const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
+
+  useEffect(() => {
+    const anchor = anchorRef.current?.parentElement;
+    if (!anchor) return;
+    const update = () => {
+      const rect = anchor.getBoundingClientRect();
+      const rail = anchor.closest('aside');
+      const bounds = rail?.getBoundingClientRect();
+      const visible = rect.width > 0 && rect.height > 0 &&
+        rect.bottom > (bounds?.top ?? 0) && rect.top < (bounds?.bottom ?? window.innerHeight);
+      setPosition(visible && (anchor.matches(':hover') || anchor.matches(':focus-visible'))
+        ? { left: rect.right + 12, top: rect.top + rect.height / 2 }
+        : null);
+    };
+    const events = ['mouseenter', 'mouseleave', 'focus', 'blur', 'keydown'] as const;
+    for (const event of events) anchor.addEventListener(event, update);
+    window.addEventListener('scroll', update, true);
+    window.addEventListener('resize', update);
+    update();
+    return () => {
+      for (const event of events) anchor.removeEventListener(event, update);
+      window.removeEventListener('scroll', update, true);
+      window.removeEventListener('resize', update);
+    };
+  }, []);
+
   return (
-    <span
-      aria-hidden="true"
-      data-rail-tooltip=""
-      className="pointer-events-none invisible absolute left-full top-1/2 z-30 ml-3 -translate-y-1/2 whitespace-nowrap rounded-lg bg-[rgba(24,36,40,0.92)] px-2.5 py-1.5 text-xs font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:visible group-hover:opacity-100 group-hover:delay-200 group-focus-visible:visible group-focus-visible:opacity-100"
-    >
-      {children}
-    </span>
+    <>
+      <span ref={anchorRef} hidden />
+      {position && createPortal(
+        <span
+          aria-hidden="true"
+          data-rail-tooltip=""
+          className="pointer-events-none fixed z-30 -translate-y-1/2 whitespace-nowrap rounded-lg bg-[rgba(24,36,40,0.92)] px-2.5 py-1.5 text-xs font-medium text-white shadow-lg"
+          style={position}
+        >
+          {children}
+        </span>,
+        document.body,
+      )}
+    </>
   );
 }
 

@@ -45,7 +45,7 @@ test('built-in image backgrounds use WebP or self-contained postcard SVGs while 
     assert.match(
       image,
       SVG_BACKGROUNDS.has(template.id)
-        ? /^\/template-backgrounds\/[a-z0-9-]+\.svg$/
+        ? /^\/template-backgrounds\/[a-z0-9-]+(?:\.v2)?\.svg$/
         : /^\/template-backgrounds\/.+\.webp$/,
     );
     assert.ok((await stat(path.join(process.cwd(), 'public', image.slice(1)))).size > 0);
