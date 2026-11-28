@@ -11,7 +11,7 @@
     "gallery:review": "node scripts/gallery-review.mjs",
     "preview": "npm run build && wrangler dev --port 8787",
     "deploy": "npm run build && wrangler deploy",
-    "cf:typegen": "wrangler types",
+    "cf:typegen": "wrangler types --strict-vars=false --env-file=/dev/null",
     "clean": "rm -rf dist",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",

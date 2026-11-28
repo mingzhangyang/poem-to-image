@@ -17,3 +17,25 @@ for (const path of ['wrangler.jsonc']) {
     assert.ok(patterns.includes('/api/*'), 'Every API request must invoke the Worker before SPA assets');
   });
 }
+
+test('production deploy carries the Clerk verification variables', () => {
+  const config = JSON.parse(readFileSync('wrangler.jsonc', 'utf8')) as {
+    keep_vars?: boolean;
+    vars?: Record<string, string>;
+  };
+  // Without these, every account route returns 503 before verifying the token
+  // (the 2026-11-28 incident). They are not secrets, so the config owns them.
+  assert.equal(config.vars?.CLERK_JWT_ISSUER, 'https://clerk.inkpoem.com');
+  // Both origins the Worker serves, and nothing else: a token minted on a
+  // missing origin is rejected with 401, an extra origin widens the allowlist.
+  const parties = (config.vars?.CLERK_ALLOWED_AUTHORIZED_PARTIES ?? '')
+    .split(',')
+    .map((s) => s.trim().replace(/\/+$/, ''))
+    .filter(Boolean)
+    .sort();
+  assert.deepEqual(parties, ['https://inkpoem.com', 'https://www.inkpoem.com']);
+  for (const name of ['CLERK_SECRET_KEY', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'SHARE_REPORT_SECRET']) {
+    assert.equal(config.vars?.[name], undefined, `${name} must stay an encrypted secret, not a plain var`);
+  }
+  assert.equal(config.keep_vars, true, 'Deploys must keep variables added in the Dashboard (e.g. CLERK_JWT_AUDIENCE)');
+});

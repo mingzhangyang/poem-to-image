@@ -2,6 +2,8 @@
 
 The root `wrangler.jsonc` is the production configuration. Never point staging commands at it. Create staging from `wrangler.staging.example.jsonc`, store the real file as ignored `wrangler.staging.jsonc`, and replace the placeholder with a separately created staging D1 database ID.
 
+The Clerk issuer and authorized parties are plain `vars` in `wrangler.jsonc`, so every deploy carries them. Change them there, not in the Dashboard: a deploy overwrites a Dashboard value with the same name. `keep_vars: true` keeps any other variable added in the Dashboard (for example CLERK_JWT_AUDIENCE). Keep secrets encrypted with `wrangler secret put` and out of Git. Build-time VITE_* settings are not Worker runtime bindings. See [account incident recovery](account-incident-2026-11-28.md).
+
 ## Release order
 
 1. Record the current Worker version and D1 recovery bookmark:
@@ -32,6 +34,8 @@ The root `wrangler.jsonc` is the production configuration. Never point staging c
    npm run deploy:dry-run
    npm run deploy
    ```
+
+   After deployment, check the four unauthenticated protected GETs (`/api/me`, `/api/me/shares`, `/api/templates`, `/api/billing/balance`) return JSON 401, not 503, and `/api/health/sharing` and `/api/gallery` return 200. Then verify a real signed-in account can list works and templates. A 503 ACCOUNT_CONFIG_UNAVAILABLE indicates missing account runtime configuration; correlate X-Request-ID with `api.account_configuration_missing` in Workers Logs. Do not treat a green build or anonymous publishing as proof of account service readiness.
 
    A deploy serves only the new build's static assets, and a missing path is answered with `index.html`. Tabs still running the previous bundle recover on the client: a failed lazy chunk reloads the page once, and a missing template thumbnail falls back to the template background.
 
