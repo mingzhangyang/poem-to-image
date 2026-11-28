@@ -17,6 +17,9 @@ export type { OrganicBorderStyle, VectorBorderStyle, OrganicBorderStroke, Border
 export { isOrganicBorderStyle, createOrganicBorderStrokes } from './organic';
 export { getDoubleBorderMetrics, createVectorBorderStrokes } from './vector';
 
+/** Bright, legible teal for a new document's optional border. */
+export const DEFAULT_BORDER_COLOR = '#0d9488';
+
 export function isInsetBorderStyle(borderStyle: BorderStyle) {
   return borderStyle === 'solid'
     || borderStyle === 'dashed'

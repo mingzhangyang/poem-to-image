@@ -39,8 +39,13 @@ test('major dialogs expose semantic dialog attributes', () => {
 
   for (const file of files) {
     const content = readRepoFile(file);
-    assert.match(content, /role="dialog"/, `${file} should include role="dialog"`);
-    assert.match(content, /aria-modal="true"/, `${file} should include aria-modal="true"`);
+    if (file.endsWith('OnboardingModal.tsx')) {
+      assert.match(content, /<dialog\b/, `${file} should use a native dialog`);
+      assert.match(content, /\.showModal\(\)/, `${file} should open the dialog modally`);
+    } else {
+      assert.match(content, /role="dialog"/, `${file} should include role="dialog"`);
+      assert.match(content, /aria-modal="true"/, `${file} should include aria-modal="true"`);
+    }
     assert.match(content, /aria-labelledby=/, `${file} should include aria-labelledby`);
   }
 });

@@ -12,7 +12,7 @@ import { groupGalleryTemplates, matchesGallerySearch } from '../../templates/gal
 import type { Language, TranslationKey } from '../../translations';
 import { getTemplateSyncMessages } from '../../templateSyncMessages';
 
-const BUILT_IN_PREVIEW_LIMIT = 2;
+const BUILT_IN_PREVIEW_LIMIT = 4;
 
 type BuiltInTemplate = TemplateSectionProps['templates'][number];
 

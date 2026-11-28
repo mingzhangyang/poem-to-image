@@ -1,227 +1,99 @@
-import { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { Sparkles, Check, X, ChevronLeft, ChevronRight, Zap } from 'lucide-react';
-import type { EditorTemplateId, TemplateSectionProps, TranslateFn } from '../types';
-import { useDialogA11y } from '../hooks/useDialogA11y';
-import { TemplatePreview } from './TemplatePreview';
+import { useEffect, useRef, type PointerEvent } from 'react';
+import { Download, LayoutTemplate, PencilLine, Sparkles, X } from 'lucide-react';
+import type { TranslateFn } from '../types';
 
 interface OnboardingModalProps {
   isOpen: boolean;
   onClose: () => void;
   onStartEditing: () => void;
   t: TranslateFn;
-  templates: TemplateSectionProps;
 }
 
-export function OnboardingModal({ isOpen, onClose, onStartEditing, t, templates }: OnboardingModalProps) {
-  const [mobilePage, setMobilePage] = useState(1);
-  const [isMobile, setIsMobile] = useState(false);
-  const dialogRef = useRef<HTMLDivElement>(null);
-
-  useDialogA11y({ isOpen, dialogRef, onClose });
+export function OnboardingModal({ isOpen, onClose, onStartEditing, t }: OnboardingModalProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const startButtonRef = useRef<HTMLButtonElement>(null);
+  const pressedOutside = useRef(false);
 
   useEffect(() => {
-    const checkMobile = () => setIsMobile(window.innerWidth < 1024);
-    checkMobile();
-    window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
-  }, []);
-
-  const handleApplyTemplate = (id: EditorTemplateId) => {
-    templates.onApplyTemplate(id);
-    onStartEditing();
-  };
-
-  const steps = [t('templates'), t('content'), t('exportImage')];
+    const dialog = dialogRef.current;
+    if (isOpen && dialog && !dialog.open) {
+      // React's autoFocus runs before the closed dialog can receive focus.
+      startButtonRef.current?.setAttribute('autofocus', '');
+      dialog.showModal();
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
+  const steps = [
+    { icon: LayoutTemplate, label: t('templates') },
+    { icon: PencilLine, label: t('content') },
+    { icon: Download, label: t('exportImage') },
+  ];
+  const isOutside = (event: PointerEvent<HTMLDialogElement>) => {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    return event.clientX < bounds.left || event.clientX > bounds.right
+      || event.clientY < bounds.top || event.clientY > bounds.bottom;
+  };
+
   return (
-    <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
+    <dialog
+      ref={dialogRef}
+      className="onboarding-dialog fixed m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[29rem] overflow-y-auto rounded-[1.75rem] border-0 bg-[#fffdf9] p-0 text-left shadow-[0_24px_80px_rgba(15,48,46,0.25)]"
+      aria-labelledby="onboarding-modal-title"
+      aria-describedby="onboarding-modal-description"
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      onPointerDown={(event) => { pressedOutside.current = isOutside(event); }}
+      onPointerUp={(event) => {
+        if (pressedOutside.current && isOutside(event)) onClose();
+        pressedOutside.current = false;
+      }}
+    >
+      <div className="relative p-5 sm:p-7 [@media(max-height:32rem)]:p-4">
+        <button
+          type="button"
           onClick={onClose}
-          className="fixed inset-0 bg-black/40 backdrop-blur-[2px]"
-        />
-
-        <motion.div
-          ref={dialogRef}
-          initial={{ opacity: 0, scale: 0.95, y: 20 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 20 }}
-          className="relative flex min-h-[500px] max-h-[calc(100dvh-2rem)] w-full max-w-4xl flex-col overflow-hidden rounded-[2rem] bg-white shadow-2xl lg:min-h-[600px] lg:flex-row"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="onboarding-modal-title"
-          aria-describedby="onboarding-modal-description"
-          tabIndex={-1}
+          className="absolute right-3 top-3 inline-flex h-11 w-11 items-center justify-center rounded-full text-(--app-accent-600) transition-colors hover:bg-(--app-accent-50) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--app-accent-700)"
+          aria-label={t('closeControls')}
         >
-          <button
-            type="button"
-            onClick={onClose}
-            className="absolute right-4 top-4 z-10 inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/20 text-white/80 transition-colors hover:bg-white/30 hover:text-white lg:bg-[rgba(237,244,243,0.7)] lg:text-(--app-accent-500) lg:hover:bg-(--app-accent-100) lg:hover:text-(--app-accent-800)"
-            aria-label={t('closeControls')}
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <X aria-hidden="true" className="h-5 w-5" />
+        </button>
 
-          <div
-            className={`
-              relative flex-1 flex-col justify-center overflow-y-auto bg-[#0d9488] p-8 text-white lg:flex lg:flex-[0.618] lg:p-12
-              ${isMobile && mobilePage !== 1 ? 'hidden' : 'flex'}
-            `}
-            style={{ background: 'linear-gradient(135deg, #0d9488 0%, #115e59 100%)' }}
-          >
-            <div className="mb-6 inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-md">
-              <Sparkles className="h-8 w-8 text-white" />
-            </div>
-            <h2 id="onboarding-modal-title" className="mb-4 text-3xl font-bold tracking-tight lg:text-4xl">
-              {t('onboardingWelcome')}
-            </h2>
-            <div className="space-y-6">
-              <p className="text-lg leading-relaxed font-medium text-white/90">
-                {t('onboardingTitle')}
-              </p>
-              <div className="h-1 w-12 rounded-full bg-white/40" />
-              <p id="onboarding-modal-description" className="text-base leading-relaxed text-white/80">
-                {t('onboardingSubtitle')}
-              </p>
-              <p className="text-sm leading-relaxed text-white/70 italic">
-                {t('onboardingDescription')}
-              </p>
-            </div>
+        <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-[#d9f3ed] text-[#0d746c] [@media(max-height:32rem)]:hidden">
+          <Sparkles aria-hidden="true" className="h-5 w-5" />
+        </div>
+        <h1 id="onboarding-modal-title" className="pr-9 text-2xl font-bold leading-tight tracking-tight text-(--app-ink) [@media(max-height:32rem)]:text-xl">
+          {t('onboardingWelcome')}
+        </h1>
+        <p id="onboarding-modal-description" className="mt-2 text-sm leading-relaxed text-(--app-accent-700)">
+          {t('onboardingSubtitle')}
+        </p>
 
-            <div className="mt-8 grid grid-cols-2 gap-3" aria-hidden="true">
-              <div className="rounded-2xl border border-white/15 bg-black/10 p-4">
-                <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/55">{t('bgAI')}</div>
-                <div className="mt-3 font-serif text-xl tracking-[0.18em] text-white/55 line-through decoration-white/40">P0?m A#t</div>
-              </div>
-              <div className="rounded-2xl border border-white/30 bg-white/15 p-4 shadow-lg">
-                <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/80">
-                  <span>{t('appTitle')}</span>
-                  <Check className="h-4 w-4" />
-                </div>
-                <div className="mt-3 font-serif text-xl tracking-[0.08em] text-white">Poem Art</div>
-              </div>
-            </div>
+        <div className="mt-5 rounded-2xl border border-[rgba(34,48,52,0.07)] bg-[#f0f8f5] p-3 sm:p-4 [@media(max-height:32rem)]:mt-3 [@media(max-height:32rem)]:p-2">
+          <h2 className="text-xs font-semibold text-(--app-accent-800)">{t('onboardingWorkflowTitle')}</h2>
+          <ol className="mt-3 grid grid-cols-3 gap-2 [@media(max-height:32rem)]:mt-2">
+            {steps.map(({ icon: Icon, label }, index) => (
+              <li key={label} className="flex min-w-0 flex-col items-center gap-1.5 text-center">
+                <span className="relative grid h-9 w-9 place-items-center rounded-xl bg-white text-(--app-accent-700) [@media(max-height:32rem)]:h-7 [@media(max-height:32rem)]:w-7">
+                  <Icon aria-hidden="true" className="h-4 w-4" />
+                  <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-(--app-accent-700) text-[10px] font-bold text-white">{index + 1}</span>
+                </span>
+                <span className="break-words text-xs font-medium leading-snug text-(--app-accent-800)">{label}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
 
-            {isMobile ? (
-              <div className="mt-12 flex items-center justify-between">
-                <div className="flex gap-2">
-                  <div className="h-1.5 w-6 rounded-full bg-white" />
-                  <div className="h-1.5 w-2 rounded-full bg-white/30" />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setMobilePage(2)}
-                  className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-[#0d9488] shadow-lg transition-transform active:scale-95"
-                >
-                  {t('onboardingNext')}
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
-            ) : null}
-          </div>
-
-          <div
-            className={`
-              flex-1 flex-col overflow-y-auto bg-white p-8 lg:flex lg:flex-[0.382] lg:p-10
-              ${isMobile && mobilePage !== 2 ? 'hidden' : 'flex'}
-            `}
-          >
-            <div className="flex-1">
-              <div className="mb-6">
-                <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#0d9488]">
-                  {t('appTitle')}
-                </div>
-                <h3 className="mt-2 text-xl font-bold text-(--app-ink)">
-                  {t('onboardingWorkflowTitle')}
-                </h3>
-              </div>
-
-              <div className="space-y-3">
-                {steps.map((step, index) => (
-                  <div
-                    key={step}
-                    className="flex items-center gap-4 rounded-2xl border border-[rgba(34,48,52,0.06)] bg-[rgba(237,244,243,0.5)] p-4"
-                  >
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#2dd4bf]/10 text-xs font-bold text-[#0d9488]">
-                      {index + 1}
-                    </div>
-                    <span className="flex-1 text-sm font-semibold text-(--app-accent-900)">{step}</span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-8">
-                <div className="mb-4 text-xs font-bold uppercase tracking-wider text-[rgba(34,48,52,0.4)]">
-                  {t('builtInTemplates')}
-                </div>
-                <div className="grid grid-cols-1 gap-3">
-                  {templates.templates.slice(0, 3).map((template) => (
-                    <button
-                      type="button"
-                      key={template.id}
-                      onClick={() => handleApplyTemplate(template.id)}
-                      className="group flex items-center gap-3 rounded-2xl border border-[rgba(34,48,52,0.06)] p-3 transition-all hover:translate-y-[-1px] hover:border-[#2dd4bf] hover:shadow-md"
-                    >
-                      <TemplatePreview template={template} className="h-10 w-10 rounded-xl shadow-sm" />
-                      <span className="flex-1 text-left text-sm font-medium text-(--app-accent-800) group-hover:text-(--app-ink)">
-                        {t(template.nameKey)}
-                      </span>
-                      <Check className="h-4 w-4 text-[#0d9488] opacity-0 transition-opacity group-hover:opacity-100" />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-6 rounded-2xl border border-[#2dd4bf]/20 bg-[#f0fdfc] p-4 space-y-2">
-              <div className="flex items-start gap-2.5">
-                <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#0d9488]" />
-                <p className="text-xs leading-relaxed text-(--app-accent-700)">{t('onboardingFreemiumFree')}</p>
-              </div>
-              <div className="flex items-start gap-2.5">
-                <Zap className="mt-0.5 h-4 w-4 shrink-0 text-[#0d9488]" />
-                <p className="text-xs leading-relaxed text-(--app-accent-700)">{t('onboardingFreemiumPaid')}</p>
-              </div>
-            </div>
-
-            <div className="mt-4">
-              {isMobile ? (
-                <div className="flex items-center justify-between">
-                  <button
-                    type="button"
-                    onClick={() => setMobilePage(1)}
-                    className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-(--app-accent-500) hover:text-(--app-accent-800)"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                    {t('onboardingPrevious')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onStartEditing}
-                    className="rounded-full bg-[#0d9488] px-8 py-3 text-sm font-bold text-white shadow-lg active:scale-95"
-                  >
-                    {t('onboardingStart')}
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={onStartEditing}
-                  className="w-full rounded-2xl bg-[#0d9488] py-4 text-sm font-bold text-white shadow-xl transition-all hover:bg-[#115e59] hover:shadow-[#0d9488]/20 focus:outline-none focus:ring-4 focus:ring-[#2dd4bf]/20 active:scale-[0.98]"
-                >
-                  {t('onboardingStart')}
-                </button>
-              )}
-            </div>
-          </div>
-        </motion.div>
+        <p className="mt-4 text-xs leading-relaxed text-(--app-accent-600) [@media(max-height:32rem)]:mt-2">{t('onboardingPricingNote')}</p>
+        <button
+          type="button"
+          ref={startButtonRef}
+          onClick={onStartEditing}
+          className="mt-4 min-h-11 w-full rounded-xl bg-(--app-accent-700) px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-(--app-accent-800) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--app-accent-700) [@media(max-height:32rem)]:mt-2"
+        >
+          {t('onboardingStart')}
+        </button>
       </div>
-    </AnimatePresence>
+    </dialog>
   );
 }

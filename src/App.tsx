@@ -694,7 +694,6 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
           onClose={handleCloseOnboarding}
           onStartEditing={handleStartFromOnboarding}
           t={t}
-          templates={sidebarProps.templates}
         />
       </Suspense>
     </div>

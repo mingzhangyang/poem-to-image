@@ -75,11 +75,11 @@ export function DecorationsPanel({ t, decorations }: DecorationsPanelProps) {
           <SealControls t={t} decorations={decorations} />
         </div>
 
-        <AddElementActions t={t} decorations={decorations} />
         <OrnamentLibrary t={t} decorations={decorations} />
+        <AddElementActions t={t} decorations={decorations} />
         <CustomTextList t={t} decorations={decorations} />
-        <LogoList t={t} decorations={decorations} />
         <SignatureList t={t} decorations={decorations} />
+        <LogoList t={t} decorations={decorations} />
       </div>
     </ControlSection>
   );

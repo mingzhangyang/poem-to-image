@@ -12,10 +12,13 @@ export { ALL_EDITOR_TEMPLATES } from './definitions';
 // Gallery entries only. Legacy templates remain in ALL_EDITOR_TEMPLATES so
 // drafts and saved active-template markers can still be restored.
 const CURATED_EDITOR_TEMPLATE_IDS: EditorTemplateId[] = [
+  'graceful-whitespace',
+  'modern-minimal',
+  'song-floral',
+  'illuminated-manuscript',
   'bluebird-manuscript',
   'blue-meadow-manuscript',
   'blue-butterfly-manuscript',
-  'song-floral',
   'blue-green-landscape',
   'art-nouveau',
   'midnight-star-chart',
@@ -70,10 +73,7 @@ const CURATED_EDITOR_TEMPLATE_IDS: EditorTemplateId[] = [
   'postcard-premium-botanical',
   'postcard-premium-letter-collage',
   'postcard-premium-seaside',
-  'graceful-whitespace',
   'wax-sealed-letter',
-  'illuminated-manuscript',
-  'modern-minimal',
   'minimal-rice-paper',
   'minimal-parchment',
   'minimal-mist-cotton',

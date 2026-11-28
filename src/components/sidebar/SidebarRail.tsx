@@ -30,7 +30,7 @@ interface SidebarRailProps {
 /**
  * Vertical tab list on the left edge of the desktop sidebar. Tabs show only
  * an icon, with the label as screen-reader text and a tooltip on hover or
- * keyboard focus. Panels sit at the top and Settings at the bottom; focus
+ * keyboard focus. Panels sit in the center and Settings at the bottom; focus
  * follows the roving tab index and arrow keys move and activate in one step.
  */
 export function SidebarRail({ t, activeView, onViewChange, panelId, badges }: SidebarRailProps) {
@@ -102,10 +102,12 @@ export function SidebarRail({ t, activeView, onViewChange, panelId, badges }: Si
       role="tablist"
       aria-orientation="vertical"
       aria-label={t('controlsNavigation')}
-      className="flex min-h-0 w-full flex-1 flex-col gap-1.5 px-1 pt-2 pb-2"
+      className="flex min-h-0 w-full flex-1 flex-col gap-1.5 px-1 pt-2 pb-2 [@media(max-height:34rem)]:min-h-fit"
     >
-      {RAIL_GROUP_ITEMS.map((item) => renderItem(item))}
-      {renderItem(RAIL_SETTINGS_ITEM, 'mt-auto')}
+      <div className="my-auto flex shrink-0 flex-col gap-1.5">
+        {RAIL_GROUP_ITEMS.map((item) => renderItem(item))}
+      </div>
+      {renderItem(RAIL_SETTINGS_ITEM)}
     </div>
   );
 }

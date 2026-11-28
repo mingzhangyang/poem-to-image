@@ -321,7 +321,7 @@ export function Sidebar({
 
       {/* Desktop sidebar: an opaque column holding the navigation rail and the active panel, flat against the page */}
       <aside className="hidden lg:flex lg:order-1 lg:h-screen shrink-0 bg-(--app-surface-strong) border-r border-[rgba(34,48,52,0.08)] z-10 flex-row">
-        <div className="flex w-16 shrink-0 flex-col border-r border-[rgba(34,48,52,0.06)] bg-(--app-surface)">
+        <div className="flex w-16 shrink-0 flex-col border-r border-[rgba(34,48,52,0.06)] bg-(--app-surface) [@media(max-height:34rem)]:overflow-y-auto">
           <RailBrand t={t} />
           <SidebarRail
             t={t}

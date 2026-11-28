@@ -6,6 +6,7 @@ import { reconcileStampGlyphEdits } from '../sealGlyphEditing';
 import { DEFAULT_SIGNATURE_FONT } from '../signatureRendering';
 import { mergePositionUpdate } from '../positioningRect';
 import { getNextLayerIndex, moveLayer, normalizeDecorationLayers } from '../decorationLayers';
+import { DEFAULT_BORDER_COLOR } from '../borders';
 import type { LayerDirection } from '../decorationLayers';
 import type { Language } from '../translations';
 import type { BorderStyle, CustomText, LogoConfig, PositionedElement, SignatureConfig, StampConfig, TemplateDecorationsConfig, TranslateFn, WritingMode } from '../types';
@@ -59,8 +60,8 @@ export function useDecorationsConfig({
   });
 
   const [showBorder, setShowBorder] = useState(() => initialDraft?.showBorder ?? false);
-  const [borderStyle, setBorderStyle] = useState<BorderStyle>(() => initialDraft?.borderStyle ?? 'solid');
-  const [borderColor, setBorderColor] = useState(() => initialDraft?.borderColor ?? textColor);
+  const [borderStyle, setBorderStyle] = useState<BorderStyle>(() => initialDraft?.borderStyle ?? 'double');
+  const [borderColor, setBorderColor] = useState(() => initialDraft ? (initialDraft.borderColor ?? textColor) : DEFAULT_BORDER_COLOR);
   const [borderWidth, setBorderWidth] = useState(() => initialDraft?.borderWidth ?? 4);
   const [showStamp, setShowStamp] = useState(() => initialDraft?.showStamp ?? false);
   const [stamp, setStamp] = useState<StampConfig>(() => initialDraft?.stamp ?? createDefaultStamp());

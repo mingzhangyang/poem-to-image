@@ -170,9 +170,21 @@ body {
 	border-color: var(--app-accent-300);
 }
 
+.onboarding-dialog:modal {
+	overscroll-behavior: contain;
+}
+
+.onboarding-dialog::backdrop {
+	background: rgba(15, 33, 32, 0.48);
+	backdrop-filter: blur(2px);
+	overflow: hidden;
+	overscroll-behavior: contain;
+}
+
 .app-action-button {
 	display: inline-flex;
 	min-width: 0;
+	min-height: 2.75rem;
 	align-items: center;
 	justify-content: center;
 	gap: 0.45rem;
@@ -182,7 +194,8 @@ body {
 	padding: 0.7rem 0.95rem;
 	font-size: 0.75rem;
 	font-weight: 600;
-	line-height: 1;
+	line-height: 1.3;
+	text-align: center;
 	color: var(--app-accent-700);
 	box-shadow: 0 8px 18px rgba(31, 52, 54, 0.06);
 	transition: transform 160ms ease, border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease, color 160ms ease;

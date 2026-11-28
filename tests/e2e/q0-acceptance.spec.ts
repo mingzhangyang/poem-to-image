@@ -169,11 +169,8 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 1440, height: 900 
         await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ packages: [] }) });
       });
       await page.goto('/', { waitUntil: 'domcontentloaded' });
-      const onboarding = page.locator('[role="dialog"][aria-labelledby="onboarding-modal-title"]');
+      const onboarding = page.locator('dialog[aria-labelledby="onboarding-modal-title"]');
       await expect(onboarding).toBeVisible();
-      if (viewport.width < 1024) {
-        await onboarding.getByRole('button', { name: 'Next' }).click();
-      }
       await onboarding.getByRole('button', { name: "Got it, let's start" }).click();
       await expect(onboarding).toBeHidden();
       await expect(page.getByRole('dialog', { name: 'Poem Editor' })).toBeVisible();

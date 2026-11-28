@@ -1,0 +1,56 @@
+import { expect, test } from '@playwright/test';
+import { openPanel } from './helpers/sidebarNavigation';
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('poem-to-image.onboarding-dismissed', 'true');
+    localStorage.setItem('poem-to-image.language', 'en');
+  });
+  await page.route('**/api/billing/packages', async (route) => {
+    await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ packages: [] }) });
+  });
+});
+
+test('desktop rail centers the controls and keeps its end items reachable at short heights', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'The rail is the desktop layout');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  const rail = page.getByRole('tablist', { name: 'Control panels' });
+  const first = (await rail.getByRole('tab', { name: 'Templates' }).boundingBox())!;
+  const last = (await rail.getByRole('tab', { name: 'Decor' }).boundingBox())!;
+  const settings = (await rail.getByRole('tab', { name: 'Settings' }).boundingBox())!;
+  const bounds = (await rail.boundingBox())!;
+  expect(Math.abs((first.y + last.y + last.height) / 2 - (bounds.y + settings.y) / 2)).toBeLessThan(8);
+
+  await page.setViewportSize({ width: 1280, height: 360 });
+  await rail.getByRole('tab', { name: 'Settings' }).click();
+  await expect(page.getByRole('tabpanel').getByText('Language', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Public gallery', exact: true }).first().scrollIntoViewIfNeeded();
+  await expect(page.getByRole('link', { name: 'Public gallery', exact: true }).first()).toBeInViewport();
+});
+
+test('decorations place ornaments before consistent, usable element actions', async ({ page }) => {
+  await page.goto('/');
+  await openPanel(page, 'Decor');
+  const panel = page.getByRole('region', { name: 'Decorations & Elements' });
+  const ornaments = panel.getByRole('button', { name: /^Ornaments/ });
+  const actions = panel.getByRole('group', { name: 'Add elements' });
+  await expect(ornaments).toBeVisible();
+  expect(await actions.evaluate((node) => Boolean(node.previousElementSibling?.querySelector('button[aria-expanded]')))).toBe(true);
+  for (const label of ['Add Text Box', 'Signature', 'Upload Logo']) {
+    await expect(actions.getByText(label, { exact: true })).toBeVisible();
+  }
+
+  await actions.getByRole('button', { name: 'Add Text Box' }).click();
+  await expect(panel.getByPlaceholder('Text content')).toBeVisible();
+  await actions.getByRole('button', { name: 'Signature' }).click();
+  await expect(panel.getByPlaceholder('Signature Text')).toBeVisible();
+  const upload = actions.getByLabel('Upload Logo');
+  await upload.focus();
+  await expect(upload).toBeFocused();
+  await upload.setInputFiles({
+    name: 'logo.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aXkAAAAASUVORK5CYII=', 'base64'),
+  });
+  await expect(panel.locator('img[alt="Logo"]')).toBeVisible();
+});

@@ -22,6 +22,36 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+test('compact recommendations include four featured templates and keep the selected template first', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  if ((page.viewportSize()?.width ?? 0) < 1024) {
+    await page.locator('#mobile-dock').getByRole('button', { name: 'Templates', exact: true }).waitFor();
+  }
+  await openPanel(page, 'Templates');
+  const panel = page.getByRole('region', { name: 'Templates', exact: true });
+  const cards = panel.locator('button[aria-pressed]');
+  await expect(cards).toHaveCount(4);
+  await expect(cards.nth(0)).toContainText('Graceful Whitespace');
+  await expect(cards.nth(1)).toContainText('Modern Minimal');
+  await expect(cards.nth(2)).toContainText('Song Floral');
+  await expect(cards.nth(3)).toContainText('Illuminated Manuscript');
+
+  await cards.nth(1).click();
+  await expect(cards.nth(0)).toContainText('Modern Minimal');
+  await expect(cards.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(cards.nth(1)).toContainText('Graceful Whitespace');
+  await expect(cards.nth(2)).toContainText('Song Floral');
+  await expect(cards.nth(3)).toContainText('Illuminated Manuscript');
+
+  await panel.getByRole('button', { name: /^More \(/ }).click();
+  await page.getByRole('dialog', { name: 'Built-in Templates' }).getByRole('button', { name: /Bluebird Manuscript/ }).click();
+  await expect(cards.nth(0)).toContainText('Bluebird Manuscript');
+  await expect(cards.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(cards.nth(1)).toContainText('Graceful Whitespace');
+  await expect(cards.nth(2)).toContainText('Modern Minimal');
+  await expect(cards.nth(3)).toContainText('Song Floral');
+});
+
 test('categories and search narrow the gallery and selecting a template still applies it', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   let library = await openLibrary(page);
