@@ -56,6 +56,20 @@ function hasRequiredAuthConfig(env: WorkerEnv): boolean {
   return !!(env.CLERK_SECRET_KEY && env.CLERK_JWT_ISSUER && allowedAuthorizedParties?.length);
 }
 
+function accountConfigUnavailable(): Response {
+  return json({ error: 'Account service is not configured.', code: 'ACCOUNT_CONFIG_UNAVAILABLE' }, 503);
+}
+
+function isAccountConfigRoute(pathname: string): boolean {
+  return pathname === '/api/me'
+    || pathname === '/api/me/shares'
+    || pathname.startsWith('/api/me/shares/')
+    || pathname === '/api/templates'
+    || pathname.startsWith('/api/templates/')
+    || pathname === '/api/billing/balance'
+    || pathname === '/api/billing/history';
+}
+
 function parseTemplateData(raw: string): Record<string, unknown> {
   try {
     const parsed = JSON.parse(raw) as unknown;
@@ -256,7 +270,7 @@ const MAX_TEMPLATE_NAME_LENGTH = 100;
 const MAX_TEMPLATE_DATA_BYTES = 32_000; // ~32 KB per template
 
 async function handleGetTemplates(request: Request, env: WorkerEnv): Promise<Response> {
-  if (!hasRequiredAuthConfig(env) || !env.DB) return json({ error: 'Not configured.' }, 503);
+  if (!hasRequiredAuthConfig(env) || !env.DB) return accountConfigUnavailable();
   const user = await getAuthenticatedRequestUser(request, env);
   if (!user) return unauthorized();
   await ensureUser(env.DB, user.userId, user.email);
@@ -271,7 +285,7 @@ async function handleGetTemplates(request: Request, env: WorkerEnv): Promise<Res
 }
 
 async function handleCreateTemplate(request: Request, env: WorkerEnv): Promise<Response> {
-  if (!hasRequiredAuthConfig(env) || !env.DB) return json({ error: 'Not configured.' }, 503);
+  if (!hasRequiredAuthConfig(env) || !env.DB) return accountConfigUnavailable();
   const user = await getAuthenticatedRequestUser(request, env);
   if (!user) return unauthorized();
 
@@ -311,7 +325,7 @@ async function handleCreateTemplate(request: Request, env: WorkerEnv): Promise<R
 }
 
 async function handleDeleteTemplate(templateId: string, request: Request, env: WorkerEnv): Promise<Response> {
-  if (!hasRequiredAuthConfig(env) || !env.DB) return json({ error: 'Not configured.' }, 503);
+  if (!hasRequiredAuthConfig(env) || !env.DB) return accountConfigUnavailable();
   const user = await getAuthenticatedRequestUser(request, env);
   if (!user) return unauthorized();
   const rateLimitResponse = await enforceRateLimit(env.DB, `template:${user.userId}`, 30, 60);
@@ -323,7 +337,7 @@ async function handleDeleteTemplate(templateId: string, request: Request, env: W
 }
 
 async function handleRenameTemplate(templateId: string, request: Request, env: WorkerEnv): Promise<Response> {
-  if (!hasRequiredAuthConfig(env) || !env.DB) return json({ error: 'Not configured.' }, 503);
+  if (!hasRequiredAuthConfig(env) || !env.DB) return accountConfigUnavailable();
   const user = await getAuthenticatedRequestUser(request, env);
   if (!user) return unauthorized();
 
@@ -352,7 +366,7 @@ async function handleRenameTemplate(templateId: string, request: Request, env: W
 
 async function handleMe(request: Request, env: WorkerEnv): Promise<Response> {
   if (!hasRequiredAuthConfig(env) || !env.DB) {
-    return json({ error: 'Auth not configured.' }, 503);
+    return accountConfigUnavailable();
   }
 
   const user = await getAuthenticatedRequestUser(request, env);
@@ -411,7 +425,7 @@ async function routeRequest(request: Request, env: WorkerEnv): Promise<Response>
 
     // ── Shares owned by the signed-in account ───────────────────────────
     if (pathname === '/api/me/shares' || pathname.startsWith('/api/me/shares/')) {
-      if (!hasRequiredAuthConfig(env) || !env.DB) return json({ error: 'Auth not configured.' }, 503);
+      if (!hasRequiredAuthConfig(env) || !env.DB) return accountConfigUnavailable();
       const user = await getAuthenticatedRequestUser(request, env);
       if (!user) return unauthorized();
       await ensureUser(env.DB, user.userId, user.email);
@@ -427,7 +441,7 @@ async function routeRequest(request: Request, env: WorkerEnv): Promise<Response>
     // ── Billing ─────────────────────────────────────────────────────────
     if (pathname === '/api/billing/balance') {
       if (request.method !== 'GET') return methodNotAllowed(['GET']);
-      if (!hasRequiredAuthConfig(env) || !env.DB) return json({ error: 'Billing not configured.' }, 503);
+      if (!hasRequiredAuthConfig(env) || !env.DB) return accountConfigUnavailable();
       const user = await getAuthenticatedRequestUser(request, env);
       if (!user) return unauthorized();
       return handleGetBalance(env.DB, user.userId, user.email);
@@ -475,7 +489,7 @@ async function routeRequest(request: Request, env: WorkerEnv): Promise<Response>
 
     if (pathname === '/api/billing/history') {
       if (request.method !== 'GET') return methodNotAllowed(['GET']);
-      if (!hasRequiredAuthConfig(env) || !env.DB) return json({ error: 'Billing not configured.' }, 503);
+      if (!hasRequiredAuthConfig(env) || !env.DB) return accountConfigUnavailable();
       const user = await getAuthenticatedRequestUser(request, env);
       if (!user) return unauthorized();
       return handleGetHistory(env.DB, user.userId, user.email);
@@ -498,6 +512,17 @@ export default {
 
     try {
       const response = await routeRequest(request, env);
+      if (response.status === 503 && isAccountConfigRoute(pathname) && (!hasRequiredAuthConfig(env) || !env.DB)) {
+        // Record presence only, never values, bearer tokens, or credentials.
+        logInfo('api.account_configuration_missing', {
+          requestId,
+          path: pathname,
+          clerkSecretConfigured: !!env.CLERK_SECRET_KEY,
+          clerkIssuerConfigured: !!env.CLERK_JWT_ISSUER,
+          clerkAuthorizedPartiesConfigured: !!parseCsvEnv(env.CLERK_ALLOWED_AUTHORIZED_PARTIES)?.length,
+          dbConfigured: !!env.DB,
+        });
+      }
       if (pathname.startsWith('/api/')) {
         logInfo('api.request_completed', {
           requestId,

@@ -17,3 +17,8 @@ for (const path of ['wrangler.jsonc']) {
     assert.ok(patterns.includes('/api/*'), 'Every API request must invoke the Worker before SPA assets');
   });
 }
+
+test('production deploy preserves Dashboard-managed runtime variables', () => {
+  const config = JSON.parse(readFileSync('wrangler.jsonc', 'utf8')) as { keep_vars?: boolean };
+  assert.equal(config.keep_vars, true, 'Deploys must retain the Clerk runtime variables managed in Cloudflare');
+});
