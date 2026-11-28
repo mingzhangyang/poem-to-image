@@ -26,9 +26,14 @@ test('production deploy carries the Clerk verification variables', () => {
   // Without these, every account route returns 503 before verifying the token
   // (the 2026-11-28 incident). They are not secrets, so the config owns them.
   assert.equal(config.vars?.CLERK_JWT_ISSUER, 'https://clerk.inkpoem.com');
-  const parties = (config.vars?.CLERK_ALLOWED_AUTHORIZED_PARTIES ?? '').split(',').map((s) => s.trim());
-  assert.ok(parties.includes('https://inkpoem.com'), 'The production origin must be an authorized party');
-  assert.ok(!parties.some((p) => p.startsWith('http://')), 'Production authorized parties must be HTTPS');
+  // Both origins the Worker serves, and nothing else: a token minted on a
+  // missing origin is rejected with 401, an extra origin widens the allowlist.
+  const parties = (config.vars?.CLERK_ALLOWED_AUTHORIZED_PARTIES ?? '')
+    .split(',')
+    .map((s) => s.trim().replace(/\/+$/, ''))
+    .filter(Boolean)
+    .sort();
+  assert.deepEqual(parties, ['https://inkpoem.com', 'https://www.inkpoem.com']);
   for (const name of ['CLERK_SECRET_KEY', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'SHARE_REPORT_SECRET']) {
     assert.equal(config.vars?.[name], undefined, `${name} must stay an encrypted secret, not a plain var`);
   }
