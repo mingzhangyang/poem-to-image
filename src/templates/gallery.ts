@@ -10,6 +10,11 @@ export interface TemplateGalleryCategory {
 // Keep every featured template in exactly one category; its id and series stay
 // unchanged so existing drafts and the more specific series badges still work.
 export const TEMPLATE_GALLERY_CATEGORIES: readonly TemplateGalleryCategory[] = [
+  { key: 'templateCategoryMinimal', ids: [
+    'graceful-whitespace', 'modern-minimal', 'minimal-rice-paper', 'minimal-parchment',
+    'minimal-mist-cotton', 'minimal-grid-paper', 'minimal-dot-paper', 'minimal-writing-paper',
+    'minimal-dawn-gradient',
+  ] },
   { key: 'templateCategoryChineseScenes', ids: [
     'blue-green-landscape', 'lone-fisherman', 'tower-reaching-stars', 'chrysanthemum-south-mountain',
     'great-river-east', 'willow-breeze', 'grassland-breeze', 'pine-snow', 'sunset-afterglow',
@@ -41,7 +46,6 @@ export const TEMPLATE_GALLERY_CATEGORIES: readonly TemplateGalleryCategory[] = [
     'vine-and-branches', 'resurrection-morning',
   ] },
   { key: 'templateCategoryNight', ids: ['midnight-star-chart', 'milky-way', 'midnight-tyger'] },
-  { key: 'templateCategoryMinimal', ids: ['graceful-whitespace', 'modern-minimal'] },
 ];
 
 export interface TemplateGalleryGroup {

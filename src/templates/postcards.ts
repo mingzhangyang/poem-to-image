@@ -52,19 +52,19 @@ export const postcardTemplates: EditorTemplateDefinition[] = [
   postcard({
     id: 'postcard-vintage-travel', nameKey: 'templatePostcardVintageTravel',
     descriptionKey: 'templatePostcardVintageTravelDesc',
-    previewHash: '159b68e3', accentFrom: '#e8d4af', accentTo: '#66868b',
+    previewHash: '0a79c651', accentFrom: '#e8d4af', accentTo: '#66868b',
     paperColor: '#f4e6cb', inkColor: '#443c32',
   }),
   postcard({
     id: 'postcard-poetry-minimal', nameKey: 'templatePostcardMinimalPoetry',
     descriptionKey: 'templatePostcardMinimalPoetryDesc',
-    previewHash: '12a92465', accentFrom: '#fffdf8', accentTo: '#a89882',
+    previewHash: 'f7e90fd9', accentFrom: '#fffdf8', accentTo: '#a89882',
     paperColor: '#fcf8f1', inkColor: '#45423e',
   }),
   postcard({
     id: 'postcard-botanical', nameKey: 'templatePostcardBotanical',
     descriptionKey: 'templatePostcardBotanicalDesc',
-    previewHash: '6cbadd94', accentFrom: '#f6e5da', accentTo: '#7a9880',
+    previewHash: '30908c14', accentFrom: '#f6e5da', accentTo: '#7a9880',
     paperColor: '#f9f0e3', inkColor: '#435348',
   }),
 ];

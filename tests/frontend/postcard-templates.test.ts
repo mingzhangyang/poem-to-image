@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
@@ -64,5 +65,9 @@ test('vector postcards are local, self-contained, lightweight and text-free', as
       assert.doesNotMatch(source, /<(?:script|foreignObject|image|text)\b/i);
       assert.doesNotMatch(source, /(?:href|url)\s*=\s*["']https?:/i);
     }
+    const artwork = await readFile(paths[0]);
+    const thumbnail = await readFile(paths[1]);
+    assert.deepEqual(thumbnail, artwork, `${id}: preview must match its artwork`);
+    assert.ok(preview!.includes(`.${createHash('sha256').update(thumbnail).digest('hex').slice(0, 8)}.svg`));
   }
 });

@@ -4,12 +4,14 @@ import { illustratedTemplates } from './illustrated';
 import { postcardTemplates } from './postcards';
 import { premiumPostcardTemplates } from './premium-postcards';
 import { listeningToRainTemplates } from './listening-to-rain';
+import { minimalTemplates } from './minimal';
 
 export const ALL_EDITOR_TEMPLATES: EditorTemplateDefinition[] = [
   ...illustratedTemplates,
   ...postcardTemplates,
   ...premiumPostcardTemplates,
   ...listeningToRainTemplates,
+  ...minimalTemplates,
   {
     id: 'parchment-scroll',
     nameKey: 'templateParchmentScroll',

@@ -74,6 +74,13 @@ const CURATED_EDITOR_TEMPLATE_IDS: EditorTemplateId[] = [
   'wax-sealed-letter',
   'illuminated-manuscript',
   'modern-minimal',
+  'minimal-rice-paper',
+  'minimal-parchment',
+  'minimal-mist-cotton',
+  'minimal-grid-paper',
+  'minimal-dot-paper',
+  'minimal-writing-paper',
+  'minimal-dawn-gradient',
 ];
 
 export const editorTemplates: EditorTemplateDefinition[] = CURATED_EDITOR_TEMPLATE_IDS

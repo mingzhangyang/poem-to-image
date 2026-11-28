@@ -128,6 +128,13 @@ const ILLUSTRATED_SERIF_FONTS: Record<Language, string> = {
 };
 
 const TEMPLATE_FONTS: Record<EditorTemplateId, Record<Language, string>> = {
+  'minimal-rice-paper': ILLUSTRATED_SERIF_FONTS,
+  'minimal-parchment': ILLUSTRATED_SERIF_FONTS,
+  'minimal-mist-cotton': ILLUSTRATED_SERIF_FONTS,
+  'minimal-grid-paper': ILLUSTRATED_SERIF_FONTS,
+  'minimal-dot-paper': ILLUSTRATED_SERIF_FONTS,
+  'minimal-writing-paper': ILLUSTRATED_SERIF_FONTS,
+  'minimal-dawn-gradient': ILLUSTRATED_SERIF_FONTS,
   'bluebird-manuscript': ILLUSTRATED_SERIF_FONTS,
   'postcard-vintage-travel': ILLUSTRATED_SERIF_FONTS,
   'postcard-poetry-minimal': ILLUSTRATED_SERIF_FONTS,

@@ -2,10 +2,11 @@
 
 The gallery now has two genuinely different visual offerings:
 
-- **Poetic Postcards / 诗意明信片 (SVG):** The existing three vector
-  templates (`postcard-vintage-travel`, `postcard-poetry-minimal`,
-  `postcard-botanical`) remain unchanged, including their original SVG
-  preview URLs and draft-compatible background URLs.
+- **Poetic Postcards / 诗意明信片 (SVG):** Three vector templates
+  (`postcard-vintage-travel`, `postcard-poetry-minimal`, and
+  `postcard-botanical`) use original, self-contained postal and botanical
+  artwork. Their background URLs remain stable for saved drafts; gallery
+  previews use content-hashed URLs.
 - **Premium Postcards / 精品明信片 (WebP):** Four distinct original
   image-generated backgrounds — not copies of the SVG designs.
 
@@ -29,10 +30,10 @@ The gallery now has two genuinely different visual offerings:
   ratios (notably 16:9) center-crop rather than distort architecture, seals,
   or flowers. Use a 4:5 canvas when all postcard corners must remain visible.
 - Avoid extra Chinese stamp over preprinted postal elements (`showStamp: false`).
-- A dedicated premium category is localized in all eight supported languages;
-  CJK vertical and Latin horizontal verse layouts reuse existing presets.
-- Remove the redundant SVG-to-WebP copies proposed in PR #38; keep the
-  original vector files and SVG defaults for legacy drafts and consistency.
+- Both series share the localized Postcards category; CJK vertical and Latin
+  horizontal verse layouts reuse existing presets.
+- Keep the SVG background paths stable for legacy drafts and use a new hashed
+  preview filename whenever the corresponding SVG artwork changes.
 
 ## Local-only verification
 
