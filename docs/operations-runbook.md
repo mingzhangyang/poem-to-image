@@ -2,7 +2,7 @@
 
 The root `wrangler.jsonc` is the production configuration. Never point staging commands at it. Create staging from `wrangler.staging.example.jsonc`, store the real file as ignored `wrangler.staging.jsonc`, and replace the placeholder with a separately created staging D1 database ID.
 
-Production uses `keep_vars: true` because the Clerk issuer and authorized-party variables are configured in the Cloudflare Worker runtime Dashboard. Do not remove this setting unless all required plaintext runtime variables are explicitly managed by Wrangler. Build-time VITE_* settings are not Worker runtime bindings. Keep secrets encrypted and out of Git. Retaining variables does not recreate missing settings; see [account incident recovery](account-incident-2026-11-28.md).
+The Clerk issuer and authorized parties are plain `vars` in `wrangler.jsonc`, so every deploy carries them. Change them there, not in the Dashboard: a deploy overwrites a Dashboard value with the same name. `keep_vars: true` keeps any other variable added in the Dashboard (for example CLERK_JWT_AUDIENCE). Keep secrets encrypted with `wrangler secret put` and out of Git. Build-time VITE_* settings are not Worker runtime bindings. See [account incident recovery](account-incident-2026-11-28.md).
 
 ## Release order
 

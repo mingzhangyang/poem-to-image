@@ -105,12 +105,12 @@ The Vite dev server proxies `/api/*` requests to the local Worker on port `8787`
    npx wrangler secret put OPENAI_API_KEY
    npx wrangler secret put SHARE_REPORT_SECRET   # openssl rand -hex 32
    ```
-7. Set Worker auth validation variables (must match your Clerk instance and frontend origins):
+7. Set the Worker auth validation variables under `vars` in `wrangler.jsonc`. They must match your Clerk instance and frontend origins; without them every account route returns 503. Production already sets them for `inkpoem.com`:
    ```
-   # Wrangler vars or equivalent dashboard environment variables
    CLERK_JWT_ISSUER=https://your-clerk-issuer
    CLERK_ALLOWED_AUTHORIZED_PARTIES=https://your-app-origin
-   # Optional, only if the session token has a custom aud claim:
+   # Optional, only if the session token has a custom aud claim
+   # (a Dashboard variable is kept on deploy because keep_vars is true):
    CLERK_JWT_AUDIENCE=your-clerk-audience
    ```
 8. Set the Stripe webhook endpoint to:

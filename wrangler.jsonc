@@ -6,6 +6,10 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": false,
   "keep_vars": true,
+  "vars": {
+    "CLERK_JWT_ISSUER": "https://clerk.inkpoem.com",
+    "CLERK_ALLOWED_AUTHORIZED_PARTIES": "https://inkpoem.com,https://www.inkpoem.com"
+  },
   "triggers": {
     "crons": ["0 * * * *"]
   },

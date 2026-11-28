@@ -18,7 +18,19 @@ for (const path of ['wrangler.jsonc']) {
   });
 }
 
-test('production deploy preserves Dashboard-managed runtime variables', () => {
-  const config = JSON.parse(readFileSync('wrangler.jsonc', 'utf8')) as { keep_vars?: boolean };
-  assert.equal(config.keep_vars, true, 'Deploys must retain the Clerk runtime variables managed in Cloudflare');
+test('production deploy carries the Clerk verification variables', () => {
+  const config = JSON.parse(readFileSync('wrangler.jsonc', 'utf8')) as {
+    keep_vars?: boolean;
+    vars?: Record<string, string>;
+  };
+  // Without these, every account route returns 503 before verifying the token
+  // (the 2026-11-28 incident). They are not secrets, so the config owns them.
+  assert.equal(config.vars?.CLERK_JWT_ISSUER, 'https://clerk.inkpoem.com');
+  const parties = (config.vars?.CLERK_ALLOWED_AUTHORIZED_PARTIES ?? '').split(',').map((s) => s.trim());
+  assert.ok(parties.includes('https://inkpoem.com'), 'The production origin must be an authorized party');
+  assert.ok(!parties.some((p) => p.startsWith('http://')), 'Production authorized parties must be HTTPS');
+  for (const name of ['CLERK_SECRET_KEY', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'SHARE_REPORT_SECRET']) {
+    assert.equal(config.vars?.[name], undefined, `${name} must stay an encrypted secret, not a plain var`);
+  }
+  assert.equal(config.keep_vars, true, 'Deploys must keep variables added in the Dashboard (e.g. CLERK_JWT_AUDIENCE)');
 });

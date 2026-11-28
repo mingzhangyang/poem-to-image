@@ -1,6 +1,6 @@
 # Production account incident — 2026-11-28
 
-Reported around 17:00 UTC: account linking, gallery submission, account listing and template refresh fail; anonymous publishing works. Root cause remains unverified without production logs or an authenticated request.
+Reported around 17:00 UTC: account linking, gallery submission, account listing and template refresh fail; anonymous publishing works. The root cause is below under "Root cause (confirmed 2026-11-28)".
 
 In Cloudflare Workers Logs for poem-to-image, filter api.request_completed and api.request_failed around 16:50–17:20 UTC for GET /api/me/shares, POST /api/me/shares/claim, PUT /api/me/shares/:id/gallery, GET /api/templates and GET /api/me. Compare status and requestId. 401: verify Clerk production issuer, audience, authorized parties and secret/JWKS match; 503: inspect required bindings; 500: inspect D1 errors and migration status. Do not print secrets or JWTs. Run read-only migration listing (npx wrangler d1 migrations list poem-to-image --remote) and verify schema before applying any pending migration with backup and operator approval. Do not manually assign owner_user_id from a public share ID.
 
@@ -10,21 +10,29 @@ After recovery, in the originating browser sign in, open My shares, add local wo
 
 A second logged-in retest reported HTTP_503 for My works, failed local-share claim, persistent cloud-template refresh failures, and failed gallery submission despite a working new public share. PR #52 restores the local recovery entry point, not the account service itself.
 
-### Leading cause (production confirmation pending)
+### Root cause (confirmed 2026-11-28)
 
-The account routes and template handlers return 503 before JWT verification if the Worker lacks DB, CLERK_SECRET_KEY, CLERK_JWT_ISSUER or a non-empty CLERK_ALLOWED_AUTHORIZED_PARTIES. Clerk/JWKS validation failures in the current implementation instead return 401; uncaught D1 exceptions return 500. Successful anonymous publication makes a total D1/R2 outage less likely. A gateway-generated 503 is still possible; compare the actual response body and X-Request-ID with Worker logs.
+The account routes and template handlers return 503 before JWT verification if the Worker lacks DB, CLERK_SECRET_KEY, CLERK_JWT_ISSUER or a non-empty CLERK_ALLOWED_AUTHORIZED_PARTIES. Clerk/JWKS validation failures return 401 instead; uncaught D1 exceptions return 500.
 
-Production Wrangler configuration previously omitted both Clerk runtime vars and keep_vars. Cloudflare documents that dashboard-managed plaintext variables can be removed on deploy unless keep_vars is true (https://developers.cloudflare.com/workers/wrangler/configuration/#source-of-truth). Encrypted secrets are preserved by default. The repository now retains dashboard-managed variables on deploy; this does NOT restore already deleted values.
+Read-only checks against production confirmed the gate was failing:
 
-### Restore and validate production runtime configuration
+- Unauthenticated `GET /api/me`, `/api/me/shares`, `/api/templates` and `/api/billing/balance` on both `inkpoem.com` and `www.inkpoem.com` returned the Worker's own JSON 503 (`Auth not configured.` and similar) with an X-Request-ID, so the response came from the Worker, not a gateway. `/api/health/sharing` and `/api/gallery` returned 200, so DB and ARTWORKS were fine.
+- `wrangler secret list` showed CLERK_SECRET_KEY present.
+- `wrangler versions view` of every retained version (2026-11-19 to 2026-11-28) showed **no** plain-text variables at all. CLERK_JWT_ISSUER and CLERK_ALLOWED_AUTHORIZED_PARTIES were missing from every one of them, so this was not a regression of one deploy. The gate has required both since March 2026.
 
-1. Cloudflare Dashboard → Workers & Pages → poem-to-image → Settings → Variables and Secrets. Inspect **runtime** bindings on the active production deployment, not Workers Builds variables. Compare with the last working deployment or approved configuration. Verify:
-   - CLERK_SECRET_KEY is present as a Secret for the same production Clerk instance as the frontend.
-   - CLERK_JWT_ISSUER is the exact HTTPS issuer from that production Clerk instance (not an example or a guessed domain).
-   - CLERK_ALLOWED_AUTHORIZED_PARTIES includes https://inkpoem.com and only other explicitly approved origins.
-   - CLERK_JWT_AUDIENCE is set only if the production token has an expected custom audience.
-   - DB and ARTWORKS target the existing production database and bucket. Do not recreate them.
-2. Restore only confirmed missing or wrong settings, then deploy the corrected version. Do not print or copy secrets, bearer tokens, or private share removal keys into logs or issues. Do not rotate unrelated secrets.
+### Fix
+
+The two variables are not secrets, so `wrangler.jsonc` now sets them under `vars` and every deploy carries them:
+
+- `CLERK_JWT_ISSUER = https://clerk.inkpoem.com`. This is the Frontend API host encoded in the production publishable key (`VITE_CLERK_PUBLISHABLE_KEY`, `pk_live_…`), and it matches the `issuer` in `https://clerk.inkpoem.com/.well-known/openid-configuration`.
+- `CLERK_ALLOWED_AUTHORIZED_PARTIES = https://inkpoem.com,https://www.inkpoem.com`, the two origins the Worker serves.
+
+`keep_vars: true` stays, so a variable added only in the Dashboard (for example CLERK_JWT_AUDIENCE) survives deploys. A Dashboard value with the same name as one in `vars` is overwritten on deploy; change these two in `wrangler.jsonc`. `tests/frontend/share-wrangler-routes.test.ts` fails if they are removed or if a secret is moved into `vars`.
+
+### Validate after deploying
+
+1. Check the runtime bindings of the new version: `npx wrangler versions view <version-id>` must list CLERK_JWT_ISSUER and CLERK_ALLOWED_AUTHORIZED_PARTIES as plain text and CLERK_SECRET_KEY as a secret. DB and ARTWORKS must target the existing production database and bucket. Do not recreate them.
+2. Do not print or copy secrets, bearer tokens, or private share removal keys into logs or issues. Do not rotate unrelated secrets.
 3. From a browser without a session or terminal without any token, run these read-only probes:
    ```sh
    curl -i https://inkpoem.com/api/me

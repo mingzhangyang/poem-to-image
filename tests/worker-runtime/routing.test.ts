@@ -107,7 +107,8 @@ describe('Account runtime configuration', () => {
   });
 
   it('keeps public gallery reads independent of Clerk configuration', async () => {
-    const bindings = { ...configured(), CLERK_JWT_ISSUER: undefined };
+    const override: Partial<WorkerEnv> = { CLERK_JWT_ISSUER: undefined };
+    const bindings = { ...configured(), ...override };
     const response = await worker.fetch(new Request('https://inkpoem.test/api/gallery'), bindings);
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ items: [] });
