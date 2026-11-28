@@ -100,7 +100,8 @@ CREATE TABLE IF NOT EXISTS shared_artworks (
   gallery_listed_at TEXT,
   gallery_reviewed_at TEXT,
   owner_user_id TEXT,
-  gallery_review_generation INTEGER NOT NULL DEFAULT 0
+  gallery_review_generation INTEGER NOT NULL DEFAULT 0,
+  gallery_moderation_hold INTEGER NOT NULL DEFAULT 0 CHECK (gallery_moderation_hold IN (0, 1))
 );
 
 CREATE TABLE IF NOT EXISTS rate_limits (
@@ -166,3 +167,14 @@ CREATE TABLE IF NOT EXISTS share_reports (
 CREATE INDEX IF NOT EXISTS idx_shared_artworks_owner
   ON shared_artworks(owner_user_id, published_at)
   WHERE owner_user_id IS NOT NULL;
+
+-- Post-publication notification outbox (migration 0009).
+CREATE TABLE IF NOT EXISTS gallery_notifications (
+  share_id TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  sent_at TEXT,
+  lease_until TEXT,
+  lease_token TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_gallery_notifications_unsent
+  ON gallery_notifications(created_at, share_id) WHERE sent_at IS NULL;

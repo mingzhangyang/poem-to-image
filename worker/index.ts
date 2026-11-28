@@ -378,7 +378,7 @@ async function handleMe(request: Request, env: WorkerEnv): Promise<Response> {
   return json({ userId: user.userId, email: user.email, balance });
 }
 
-async function routeRequest(request: Request, env: WorkerEnv): Promise<Response> {
+async function routeRequest(request: Request, env: WorkerEnv, ctx?: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     const { pathname } = url;
 
@@ -429,7 +429,7 @@ async function routeRequest(request: Request, env: WorkerEnv): Promise<Response>
       const user = await getAuthenticatedRequestUser(request, env);
       if (!user) return unauthorized();
       await ensureUser(env.DB, user.userId, user.email);
-      return routeAccountShares(request, env, user.userId, pathname);
+      return routeAccountShares(request, env, user.userId, pathname, ctx);
     }
 
     // ── Auth ────────────────────────────────────────────────────────────
@@ -505,13 +505,13 @@ async function routeRequest(request: Request, env: WorkerEnv): Promise<Response>
 }
 
 export default {
-  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
+  async fetch(request: Request, env: WorkerEnv, ctx?: ExecutionContext): Promise<Response> {
     const requestId = requestIdFor(request);
     const startedAt = Date.now();
     const pathname = new URL(request.url).pathname;
 
     try {
-      const response = await routeRequest(request, env);
+      const response = await routeRequest(request, env, ctx);
       if (response.status === 503 && isAccountConfigRoute(pathname) && (!hasRequiredAuthConfig(env) || !env.DB)) {
         // Record presence only, never values, bearer tokens, or credentials.
         logInfo('api.account_configuration_missing', {

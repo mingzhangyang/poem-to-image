@@ -89,7 +89,7 @@ export const sql = {
   approve(ids) {
     return [
       `UPDATE shared_artworks
-       SET gallery_status = 'listed',
+       SET gallery_status = 'listed', gallery_moderation_hold = 0,
            gallery_listed_at = COALESCE(gallery_listed_at, CURRENT_TIMESTAMP),
            ${REVIEWED}
        WHERE id IN (${idList(ids)}) AND gallery_status = 'pending' AND ${LIVE} AND ${PERMANENT}

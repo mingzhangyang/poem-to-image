@@ -10,7 +10,7 @@ async function openRecovery(page: Page) {
   await page.goto(fixture);
   const dialog = page.getByRole('dialog', { name: 'Publish this artwork' });
   await dialog.getByRole('combobox').selectOption('never');
-  await dialog.getByRole('checkbox', { name: /Also submit to the public gallery/ }).check();
+  await dialog.getByRole('checkbox', { name: /Also publish in the public gallery/ }).check();
   await dialog.getByRole('button', { name: 'Publish artwork', exact: true }).click();
   const recovery = page.getByRole('dialog', { name: 'Published, but removal key was not saved' });
   await expect(recovery).toBeVisible();
@@ -35,14 +35,14 @@ test('retrying local persistence completes the original account and gallery publ
     expect(new URL(route.request().url()).pathname).toBe('/api/me/shares/' + shareId + '/gallery');
     expect(route.request().headers().authorization).toBe('Bearer account-a');
     calls.push('gallery');
-    await route.fulfill({ json: { status: 'pending', eligible: true } });
+    await route.fulfill({ json: { status: 'listed', eligible: true } });
   });
   const recovery = await openRecovery(page);
   expect(calls).toEqual([]);
   await recovery.getByRole('button', { name: 'Retry saving this key' }).click();
   const done = page.getByRole('dialog', { name: 'Your artwork is published' });
   await expect(done.getByText('Saved to your account. You can manage it on any device.')).toBeVisible();
-  await expect(done.getByText(/Submitted to the public gallery/)).toBeVisible();
+  await expect(done.getByText(/Published in the public gallery/)).toBeVisible();
   expect(calls).toEqual(['claim', 'gallery']);
 });
 
@@ -97,7 +97,7 @@ test('local keys stay accessible on failed ownership lookup after account switch
 async function publishConfirmed(page: Page) {
   const dialog = page.getByRole('dialog', { name: 'Publish this artwork' });
   await dialog.getByRole('combobox').selectOption('never');
-  await dialog.getByRole('checkbox', { name: /Also submit to the public gallery/ }).check();
+  await dialog.getByRole('checkbox', { name: /Also publish in the public gallery/ }).check();
   await dialog.getByRole('button', { name: 'Publish artwork', exact: true }).click();
   return page.getByRole('dialog', { name: 'Your artwork is published' });
 }
@@ -108,7 +108,7 @@ test('a stalled account claim neither hides the published link nor blocks closin
   await page.route('**/api/me/shares/claim', (route) => { stalled.push(route); });
   await page.route('**/api/me/shares/*/gallery', async (route) => {
     galleryCalls += 1;
-    await route.fulfill({ json: { status: 'pending', eligible: true } });
+    await route.fulfill({ json: { status: 'listed', eligible: true } });
   });
   await page.goto(fixture + '?mode=ok');
   const done = await publishConfirmed(page);
@@ -151,7 +151,7 @@ test('recovery shows the result at once and reports a claim that fails after sta
     await claimReleased;
     await route.fulfill({ status: 503, json: {} });
   });
-  await page.route('**/api/me/shares/*/gallery', (route) => route.fulfill({ json: { status: 'pending', eligible: true } }));
+  await page.route('**/api/me/shares/*/gallery', (route) => route.fulfill({ json: { status: 'listed', eligible: true } }));
   const recovery = await openRecovery(page);
   await recovery.getByRole('button', { name: 'Retry saving this key' }).click();
   const done = page.getByRole('dialog', { name: 'Your artwork is published' });

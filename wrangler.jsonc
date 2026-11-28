@@ -10,6 +10,12 @@
     "CLERK_JWT_ISSUER": "https://clerk.inkpoem.com",
     "CLERK_ALLOWED_AUTHORIZED_PARTIES": "https://inkpoem.com,https://www.inkpoem.com"
   },
+  "send_email": [
+    {
+      "name": "GALLERY_REVIEW_EMAIL",
+      "destination_address": "contact@orangeky.xyz"
+    }
+  ],
   "triggers": {
     "crons": ["0 * * * *"]
   },

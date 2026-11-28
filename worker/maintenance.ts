@@ -3,6 +3,7 @@ import { logError, logInfo } from './observability';
 import type { WorkerEnv } from './env';
 import { pruneOrphanedShareAttempts, pruneRevokedShareAssets } from './shares';
 import { REPORT_RETENTION_DAYS } from './gallery';
+import { drainGalleryNotifications } from './galleryNotifications';
 
 export async function runOperationalChecks(env: WorkerEnv): Promise<void> {
   await env.DB.prepare(`UPDATE shared_artworks SET revoked_at = CURRENT_TIMESTAMP, title = '', author = '', assets_deleted_at = CASE WHEN image_key IS NULL AND card_key IS NULL THEN CURRENT_TIMESTAMP ELSE assets_deleted_at END WHERE revoked_at IS NULL AND expires_at IS NOT NULL AND expires_at <= CURRENT_TIMESTAMP`).run();
@@ -13,6 +14,7 @@ export async function runOperationalChecks(env: WorkerEnv): Promise<void> {
     WHERE NOT EXISTS (SELECT 1 FROM shared_artworks s WHERE s.id = share_reports.share_id AND s.revoked_at IS NULL)
       OR review_generation < (SELECT s.gallery_review_generation FROM shared_artworks s WHERE s.id = share_reports.share_id)
       OR created_at < datetime('now', ?)`).bind('-' + REPORT_RETENTION_DAYS + ' days').run();
+  await drainGalleryNotifications(env).catch((error) => logError('gallery.notification_drain_failed', error));
   const [health, prunedRateLimits, cleanedShareAssets, cleanedOrphanedAttempts] = await Promise.all([
     getOperationalHealth(env.DB),
     pruneExpiredRateLimits(env.DB),
