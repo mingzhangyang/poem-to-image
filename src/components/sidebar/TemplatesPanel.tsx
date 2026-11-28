@@ -207,6 +207,7 @@ export function TemplatesPanel({ t, language, templates, currentBackgroundType }
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') {
       event.preventDefault();
+      if (event.nativeEvent.isComposing || event.keyCode === 229) return;
       if (templates.canSaveCustomTemplate) void saveForm.onSubmit();
     }
     if (event.key === 'Escape') saveForm.onClose();
@@ -227,7 +228,11 @@ export function TemplatesPanel({ t, language, templates, currentBackgroundType }
   };
 
   const handleRenameKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter') commitRename();
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+      commitRename();
+    }
     if (event.key === 'Escape') setRenamingId(null);
   };
 
