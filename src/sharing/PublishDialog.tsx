@@ -71,7 +71,7 @@ export function PublishDialog({ language, isOpen, onClose, publish, initialLibra
   // `pending` while the requests run in the background; the result page and
   // closing the dialog never wait for them.
   const [afterPublish, setAfterPublish] = useState<
-    { pending: true } | { pending: false; linked: boolean; gallery: 'submitted' | 'failed' | null } | null
+    { pending: true } | { pending: false; linked: boolean; gallery: 'submitted' | 'failed' | 'pending' | 'rejected' | null } | null
   >(null);
   const [accountOwnership, setAccountOwnership] = useState<{ userId: string; ids: ReadonlySet<string> } | null>(null);
   const libraryLoadRef = useRef(0);
@@ -157,7 +157,7 @@ export function PublishDialog({ language, isOpen, onClose, publish, initialLibra
 
   const completeAccountPublication = async (
     published: PublishedShare, intent: { userId: string; submitToGallery: boolean },
-  ): Promise<{ linked: boolean; gallery: 'submitted' | 'failed' | null }> => {
+  ): Promise<{ linked: boolean; gallery: 'submitted' | 'failed' | 'pending' | 'rejected' | null }> => {
     // A recovery may happen after a session change. Never claim or submit on
     // behalf of a different account; show the existing failure notice instead.
     const getPublicationToken = async () => {
@@ -169,7 +169,7 @@ export function PublishDialog({ language, isOpen, onClose, publish, initialLibra
     // Both requests time out (accountSharesApi), which counts as a failure:
     // the creator can add the share or resubmit it from My shares.
     let linked: boolean;
-    let galleryOutcome: 'submitted' | 'failed' | null = null;
+    let galleryOutcome: 'submitted' | 'failed' | 'pending' | 'rejected' | null = null;
     try {
       linked = (await claimShares(getPublicationToken, [published])).claimed.includes(published.id);
     } catch {
@@ -178,8 +178,8 @@ export function PublishDialog({ language, isOpen, onClose, publish, initialLibra
     if (intent.submitToGallery) {
       try {
         if (!linked) throw new Error('NOT_LINKED');
-        await requestGalleryListing(getPublicationToken, published.id);
-        galleryOutcome = 'submitted';
+        const status = await requestGalleryListing(getPublicationToken, published.id);
+        galleryOutcome = status === 'listed' ? 'submitted' : status === 'none' ? 'failed' : status;
       } catch {
         // The share itself is live; the creator can resubmit from My shares.
         galleryOutcome = 'failed';
@@ -553,7 +553,9 @@ export function PublishDialog({ language, isOpen, onClose, publish, initialLibra
                   : 'border-amber-300 bg-amber-50 text-amber-950')}>
                 <p>{afterPublish.linked ? gallery.linked : gallery.linkFailed}</p>
                 {afterPublish.gallery ? (
-                  <p>{afterPublish.gallery === 'submitted' ? gallery.submitted : gallery.submitFailed}</p>
+                  <p>{afterPublish.gallery === 'submitted' ? gallery.submitted
+                    : afterPublish.gallery === 'failed' ? gallery.submitFailed
+                      : gallery.label + ': ' + gallery.status[afterPublish.gallery]}</p>
                 ) : null}
               </div>
             ) : (

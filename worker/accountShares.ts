@@ -3,6 +3,8 @@ import { bodyErrorResponse, jsonResponse, methodNotAllowed, readJsonBody } from 
 import type { WorkerEnv } from './env';
 import { deleteRevokedShareAssets, hasAllowedOrigin, imagePath, isShareId, tokenHash } from './shares';
 import { decodeCursor, encodeCursor, parseLimit } from './cursor';
+import { GALLERY_REPORT_HIDE_THRESHOLD } from './gallery';
+import { notifyGalleryPublication } from './galleryNotifications';
 
 /**
  * Shares tied to a signed-in account (`/api/me/shares`).
@@ -203,16 +205,28 @@ async function revokeShare(env: WorkerEnv, userId: string, id: string): Promise<
   return jsonResponse({ revoked: true });
 }
 
-async function updateGallery(request: Request, env: WorkerEnv, userId: string, id: string): Promise<Response> {
+async function updateGallery(request: Request, env: WorkerEnv, userId: string, id: string, ctx?: ExecutionContext): Promise<Response> {
   if (request.method === 'PUT') {
-    // A rejected or already-listed artwork keeps its status: resubmitting
-    // must not put a rejected artwork back into the review queue.
-    await env.DB.prepare(
-      `UPDATE shared_artworks
-       SET gallery_status = 'pending', gallery_requested_at = CURRENT_TIMESTAMP
-       WHERE id = ? AND ${LIVE_OWNED}
-         AND expiry_policy = 'never' AND expires_at IS NULL AND gallery_status IS NULL`,
-    ).bind(id, userId).run();
+    // Only the verified owner of a permanent live share can opt in.
+    // A moderation hold survives withdrawal; rejected shares stay rejected.
+    const eligible = `id = ? AND ${LIVE_OWNED}
+      AND expiry_policy = 'never' AND expires_at IS NULL AND gallery_status IS NULL`;
+    const safe = `gallery_moderation_hold = 0 AND
+      (SELECT COUNT(*) FROM share_reports r WHERE r.share_id = shared_artworks.id
+        AND r.review_generation = shared_artworks.gallery_review_generation) < ?`;
+    // D1 batch is atomic; duplicate PUTs/re-listings don't enqueue duplicate mail.
+    await env.DB.batch([
+      env.DB.prepare(`INSERT OR IGNORE INTO gallery_notifications (share_id)
+        SELECT id FROM shared_artworks WHERE ${eligible} AND ${safe}`)
+        .bind(id, userId, GALLERY_REPORT_HIDE_THRESHOLD),
+      env.DB.prepare(`UPDATE shared_artworks SET gallery_status = 'listed',
+        gallery_requested_at = CURRENT_TIMESTAMP, gallery_listed_at = CURRENT_TIMESTAMP
+        WHERE ${eligible} AND ${safe}`)
+        .bind(id, userId, GALLERY_REPORT_HIDE_THRESHOLD),
+      env.DB.prepare(`UPDATE shared_artworks SET gallery_status = 'pending',
+        gallery_requested_at = CURRENT_TIMESTAMP, gallery_moderation_hold = 1
+        WHERE ${eligible}`).bind(id, userId),
+    ]);
   } else {
     await env.DB.prepare(
       `UPDATE shared_artworks
@@ -230,6 +244,9 @@ async function updateGallery(request: Request, env: WorkerEnv, userId: string, i
       code: 'SHARE_NOT_PERMANENT',
     }, 409);
   }
+  if (request.method === 'PUT' && row.gallery_status === 'listed' && ctx) {
+    ctx.waitUntil(notifyGalleryPublication(env, id));
+  }
   return jsonResponse({ status: row.gallery_status ?? 'none', eligible: isPermanent(row) });
 }
 
@@ -242,6 +259,7 @@ export async function routeAccountShares(
   env: WorkerEnv,
   userId: string,
   pathname: string,
+  ctx?: ExecutionContext,
 ): Promise<Response> {
   if (!env.DB || !env.ARTWORKS) return jsonResponse({ error: 'Sharing is not configured.' }, 503);
   if (request.method !== 'GET' && !hasAllowedOrigin(request)) {
@@ -264,7 +282,7 @@ export async function routeAccountShares(
   if (gallery) {
     if (request.method !== 'PUT' && request.method !== 'DELETE') return methodNotAllowed(['PUT', 'DELETE']);
     if (!isShareId(gallery[1]!)) return notFound();
-    return (await accountLimit(env.DB, userId)) ?? updateGallery(request, env, userId, gallery[1]!);
+    return (await accountLimit(env.DB, userId)) ?? updateGallery(request, env, userId, gallery[1]!, ctx);
   }
   const share = /^\/api\/me\/shares\/([A-Za-z0-9_-]+)$/.exec(pathname);
   if (share) {

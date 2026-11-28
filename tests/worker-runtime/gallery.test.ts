@@ -5,6 +5,7 @@ import {
   GALLERY_REPORT_HIDE_THRESHOLD, REPORT_RETENTION_DAYS, reportShare, reporterHash, reporterNetwork,
 } from '../../worker/gallery';
 import { routeAccountShares } from '../../worker/accountShares';
+import { drainGalleryNotifications, notifyGalleryPublication } from '../../worker/galleryNotifications';
 import { getShareReadiness, tokenHash } from '../../worker/shares';
 import { sql } from '../../scripts/gallery-review-sql.mjs';
 import type { WorkerEnv } from '../../worker/env';
@@ -120,11 +121,12 @@ describe('public gallery', () => {
     await env.DB.batch([
       env.DB.prepare('DELETE FROM rate_limits'),
       env.DB.prepare('DELETE FROM share_reports'),
+      env.DB.prepare('DELETE FROM gallery_notifications'),
       env.DB.prepare('DELETE FROM shared_artworks'),
     ]);
   });
 
-  it('lists a permanent share only after its account owner submits it and a maintainer approves', async () => {
+  it('lists a permanent share immediately after its account owner opts in', async () => {
     const share = await publish('Quiet night');
     // An anonymous share cannot be submitted: it has no account yet.
     expect((await gallery(share, 'PUT')).status).toBe(404);
@@ -133,10 +135,8 @@ describe('public gallery', () => {
     expect(await accountShares()).toEqual([expect.objectContaining({ id: share.id, permanent: true, galleryStatus: 'none' })]);
 
     const requested = await gallery(share, 'PUT');
-    expect(await requested.json()).toEqual({ status: 'pending', eligible: true });
-    expect((await listedIds()).ids).toEqual([]);
-
-    await review(sql.approve([share.id]));
+    expect(await requested.json()).toEqual({ status: 'listed', eligible: true });
+    expect((await listedIds()).ids).toEqual([share.id]);
     expect((await accountShares())[0]).toMatchObject({ galleryStatus: 'listed' });
     const response = await SELF.fetch(ORIGIN + '/api/gallery');
     expect(await response.json()).toEqual({
@@ -151,6 +151,109 @@ describe('public gallery', () => {
     expect(await (await gallery(share, 'PUT')).json()).toEqual({ status: 'listed', eligible: true });
     // Another account cannot change it.
     expect((await gallery(share, 'DELETE', 'user_someone_else')).status).toBe(404);
+  });
+
+  it('queues one email per artwork, retries failures and never blocks listing', async () => {
+    const share = await submitted('Email alert');
+    const count = async () => (await env.DB.prepare('SELECT COUNT(*) AS n FROM gallery_notifications').first<{ n: number }>())?.n;
+    expect(await count()).toBe(1);
+    await gallery(share, 'PUT');
+    await gallery(share, 'DELETE');
+    await gallery(share, 'PUT');
+    expect(await count()).toBe(1);
+    const messages: EmailMessageBuilder[] = [];
+    let fails = true;
+    const mailEnv = {
+      ...env,
+      GALLERY_REVIEW_EMAIL: { send: async (message: EmailMessageBuilder) => {
+        messages.push(message);
+        if (fails) throw new Error('mail unavailable');
+        return { messageId: 'test-message' };
+      } },
+    } as unknown as WorkerEnv;
+    await notifyGalleryPublication(mailEnv, share.id);
+    expect((await listedIds()).ids).toEqual([share.id]);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toMatchObject({
+      from: 'gallery@inkpoem.com', to: 'contact@orangeky.xyz',
+      text: expect.stringContaining('https://inkpoem.com/s/' + share.id),
+    });
+    expect(JSON.stringify(messages[0])).not.toContain(share.deleteToken);
+    await notifyGalleryPublication(mailEnv, share.id);
+    expect(messages).toHaveLength(1);
+    await env.DB.prepare("UPDATE gallery_notifications SET lease_until = datetime('now', '-1 minute')").run();
+    fails = false;
+    await Promise.all([drainGalleryNotifications(mailEnv), notifyGalleryPublication(mailEnv, share.id)]);
+    expect(messages).toHaveLength(2);
+    await drainGalleryNotifications(mailEnv);
+    expect(messages).toHaveLength(2);
+    expect((await env.DB.prepare('SELECT sent_at FROM gallery_notifications WHERE share_id = ?')
+      .bind(share.id).first<{ sent_at: string }>())?.sent_at).toBeTruthy();
+
+    // The emailed reject command must work even if the creator withdraws first.
+    expect(await (await gallery(share, 'DELETE')).json()).toEqual({ status: 'none', eligible: true });
+    const unlisted = await publish('Never opted in');
+    await claim([unlisted]);
+    const rejected = await env.DB.prepare(sql.reject([share.id, unlisted.id])[0]!).all<{ id: string }>();
+    expect(rejected.results.map((row) => row.id)).toEqual([share.id]);
+    expect(await (await gallery(share, 'PUT')).json()).toEqual({ status: 'rejected', eligible: true });
+    expect(await (await gallery(share, 'DELETE')).json()).toEqual({ status: 'rejected', eligible: true });
+    expect((await listedIds()).ids).toEqual([]);
+    expect((await SELF.fetch(ORIGIN + '/api/shares/' + share.id)).status).toBe(200);
+    expect((await accountShares()).find((row) => row.id === unlisted.id)?.galleryStatus).toBe('none');
+    await drainGalleryNotifications(mailEnv);
+    expect(messages).toHaveLength(2);
+    expect(await count()).toBe(1);
+  });
+
+  it('reconciles old Worker writes after migration without bypassing moderation', async () => {
+    // This is the legacy PUT statement running against the migrated schema.
+    const legacyPut = (share: Share) => env.DB.prepare(`UPDATE shared_artworks
+      SET gallery_status = 'pending', gallery_requested_at = CURRENT_TIMESTAMP
+      WHERE id = ? AND owner_user_id = ? AND published_at IS NOT NULL AND revoked_at IS NULL
+        AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)
+        AND expiry_policy = 'never' AND expires_at IS NULL AND gallery_status IS NULL`)
+      .bind(share.id, USER).run();
+    const legacy = await publish('Legacy opt-in');
+    const reported = await publish('Legacy reported opt-in');
+    await claim([legacy, reported]);
+    expect((await report(reported.id, 'privacy', '203.0.113.10')).status).toBe(202);
+    await legacyPut(legacy);
+    await legacyPut(reported);
+    expect((await listedIds()).ids).toEqual([legacy.id]);
+    expect(await (await gallery(legacy, 'PUT')).json()).toEqual({ status: 'listed', eligible: true });
+    expect(await (await gallery(reported, 'PUT')).json()).toEqual({ status: 'pending', eligible: true });
+    const queued = await env.DB.prepare('SELECT share_id FROM gallery_notifications').all<{ share_id: string }>();
+    expect(queued.results.map((row) => row.share_id)).toEqual([legacy.id]);
+
+    // An old Worker may also hide a listed work without setting the new hold.
+    await env.DB.prepare("UPDATE shared_artworks SET gallery_status = 'pending' WHERE id = ? AND gallery_status = 'listed'")
+      .bind(legacy.id).run();
+    // Even after withdrawal and report retention, neither may be auto-listed.
+    for (const share of [legacy, reported]) {
+      expect(await (await gallery(share, 'DELETE')).json()).toEqual({ status: 'none', eligible: true });
+    }
+    await env.DB.prepare('DELETE FROM share_reports').run();
+    for (const share of [legacy, reported]) {
+      expect(await (await gallery(share, 'PUT')).json()).toEqual({ status: 'pending', eligible: true });
+    }
+    expect((await listedIds()).ids).toEqual([]);
+    const remaining = await env.DB.prepare('SELECT share_id FROM gallery_notifications').all<{ share_id: string }>();
+    expect(remaining.results.map((row) => row.share_id)).toEqual([legacy.id]);
+  });
+
+  it('holds an unlisted share with enough open reports and queues no mail', async () => {
+    const share = await publish('Reported before listing');
+    await claim([share]);
+    for (let i = 1; i <= GALLERY_REPORT_HIDE_THRESHOLD; i++) {
+      expect((await report(share.id, 'privacy', '203.0.113.' + i)).status).toBe(202);
+    }
+    expect(await (await gallery(share, 'PUT')).json()).toEqual({ status: 'pending', eligible: true });
+    expect((await listedIds()).ids).toEqual([]);
+    expect(await env.DB.prepare('SELECT share_id FROM gallery_notifications WHERE share_id = ?').bind(share.id).first()).toBeNull();
+    await gallery(share, 'DELETE');
+    await env.DB.prepare('DELETE FROM share_reports').run();
+    expect(await (await gallery(share, 'PUT')).json()).toEqual({ status: 'pending', eligible: true });
   });
 
   it('refuses expiring shares, and the review script refuses shares without an owner', async () => {
@@ -263,6 +366,11 @@ describe('public gallery', () => {
       id: share.id, report_count: GALLERY_REPORT_HIDE_THRESHOLD, owner_user_id: USER,
     })]);
     expect(pending[0]!.gallery_listed_at).not.toBeNull();
+    expect(await (await gallery(share, 'PUT')).json()).toEqual({ status: 'pending', eligible: true });
+    // Withdrawal must respect the creator's choice without bypassing the hold.
+    expect(await (await gallery(share, 'DELETE')).json()).toEqual({ status: 'none', eligible: true });
+    expect(await (await gallery(share, 'PUT')).json()).toEqual({ status: 'pending', eligible: true });
+    expect((await listedIds()).ids).toEqual([]);
 
     // Approving again resolves the reports and restores the original position.
     await review(sql.approve([share.id]));
@@ -278,6 +386,7 @@ describe('public gallery', () => {
     const listed = await submitted('Already listed');
     await review(sql.approve([listed.id]));
     const pending = await submitted('Waiting');
+    await env.DB.prepare("UPDATE shared_artworks SET gallery_status = 'pending', gallery_moderation_hold = 1 WHERE id = ?").bind(pending.id).run();
     expect((await report(listed.id, 'copyright', '203.0.113.50')).status).toBe(202);
 
     const approved = await env.DB.prepare(sql.approve([listed.id, pending.id])[0]!).all<{ id: string }>();

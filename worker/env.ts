@@ -11,4 +11,7 @@ export interface SecretBindings {
   SHARE_REPORT_SECRET?: string;
 }
 
-export type WorkerEnv = Env & SecretBindings;
+// Missing email configuration must not prevent listing or enqueueing.
+export type WorkerEnv = Omit<Env, 'GALLERY_REVIEW_EMAIL'> & SecretBindings & {
+  GALLERY_REVIEW_EMAIL?: SendEmail;
+};

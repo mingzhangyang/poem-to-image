@@ -6,7 +6,7 @@
 //   npm run gallery:review -- listed       列出已在图库中的作品
 //   npm run gallery:review -- reports      列出被举报的作品
 //   npm run gallery:review -- show <id>    查看一件作品的状态
-//   npm run gallery:review -- approve <id...>   通过，进入图库
+//   npm run gallery:review -- approve <id...>   解除审核限制，进入图库
 //   npm run gallery:review -- reject <id...>    拒绝 / 撤出图库（链接保留，不能再申请）
 //   npm run gallery:review -- dismiss <id...>   清除不成立的举报
 //   npm run gallery:review -- remove <id...>    彻底下架：撤销分享链接并删除图片
@@ -280,7 +280,7 @@ async function run(options) {
       console.log(`已通过 ${d1Changes(options, sql.approve(options.ids))} / ${options.ids.length} 件（只处理待审核、仍有效、属于登录账号的永久作品）。`);
       return;
     case 'reject':
-      console.log(`已拒绝 ${d1Changes(options, sql.reject(options.ids))} / ${options.ids.length} 件（只处理待审核或已入库的作品）。`);
+      console.log(`已拒绝 ${d1Changes(options, sql.reject(options.ids))} / ${options.ids.length} 件（含待审核、已入库或曾通知/受审核限制后撤回的作品）。`);
       return;
     case 'dismiss':
       console.log(`已清除 ${d1Changes(options, sql.dismissReports(options.ids))} 件作品的举报。`);

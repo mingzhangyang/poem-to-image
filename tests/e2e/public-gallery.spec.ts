@@ -52,7 +52,7 @@ test('anonymous creators publish without an account and are not offered the gall
 
   const dialog = await openPublishDialog(page, testInfo.project.name === 'chromium-mobile');
   await dialog.getByRole('combobox').selectOption('never');
-  await expect(dialog.getByRole('checkbox', { name: /Also submit to the public gallery/ })).toBeDisabled();
+  await expect(dialog.getByRole('checkbox', { name: /Also publish in the public gallery/ })).toBeDisabled();
   await expect(dialog.getByText('Sign in to submit artworks to the public gallery.')).toBeVisible();
 
   await dialog.getByRole('button', { name: 'Publish artwork', exact: true }).click();
@@ -98,7 +98,7 @@ test('signed-in creators save shares to their account and can submit them to the
     } else if (path === '/api/me/shares/owned') {
       await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ owned: claimedOnce ? [published.id] : [] }) });
     } else if (path.endsWith('/gallery')) {
-      galleryStatus = request.method() === 'PUT' ? 'pending' : 'none';
+      galleryStatus = request.method() === 'PUT' ? 'listed' : 'none';
       await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ status: galleryStatus, eligible: true }) });
     } else {
       // Two pages: the published share, then an older one behind the cursor.
@@ -119,7 +119,7 @@ test('signed-in creators save shares to their account and can submit them to the
   await page.route('**/s/*/card.jpg', (route) => route.fulfill({ status: 404 }));
 
   const dialog = await openPublishDialog(page, testInfo.project.name === 'chromium-mobile');
-  const optIn = dialog.getByRole('checkbox', { name: /Also submit to the public gallery/ });
+  const optIn = dialog.getByRole('checkbox', { name: /Also publish in the public gallery/ });
   // The default one-month expiry cannot be listed.
   await expect(optIn).toBeDisabled();
   await expect(dialog.getByText('Only shares that never expire can be submitted to the gallery.')).toBeVisible();
@@ -130,7 +130,7 @@ test('signed-in creators save shares to their account and can submit them to the
   const done = page.getByRole('dialog', { name: 'Your artwork is published' });
   await expect(done).toBeVisible({ timeout: 45_000 });
   await expect(done.getByText('Saved to your account. You can manage it on any device.')).toBeVisible();
-  await expect(done.getByText(/Submitted to the public gallery/)).toBeVisible();
+  await expect(done.getByText(/Published in the public gallery/)).toBeVisible();
 
   const claim = calls.find((call) => call.path === '/api/me/shares/claim');
   expect(claim?.auth).toBe('Bearer e2e-token');
@@ -141,7 +141,7 @@ test('signed-in creators save shares to their account and can submit them to the
   await done.getByRole('button', { name: 'My shares' }).click();
   const library = page.getByRole('dialog', { name: 'My shares' });
   await expect(library.getByRole('heading', { name: 'My artworks' })).toBeVisible();
-  await expect(library.getByText('Public gallery: In review')).toBeVisible();
+  await expect(library.getByText('Public gallery: In the gallery')).toBeVisible();
   // The account share is not listed again as a browser-only share.
   await expect(library.getByText('Shares saved only in this browser')).toBeHidden();
   await library.getByRole('button', { name: 'Withdraw from gallery' }).click();
@@ -151,7 +151,7 @@ test('signed-in creators save shares to their account and can submit them to the
   await expect(library.getByRole('button', { name: 'Load more' })).toBeHidden();
 });
 
-test('the gallery page lists approved artworks and loads more', async ({ page }) => {
+test('the gallery page lists public artworks and loads more', async ({ page }) => {
   const item = (id: string, title: string) => ({
     id, title, author: 'Poet', listedAt: '2026-11-27 10:00:00',
     url: '/s/' + id, imageUrl: '/s/' + id + '/image.png', cardUrl: '/s/' + id + '/card.jpg',

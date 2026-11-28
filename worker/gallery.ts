@@ -8,9 +8,8 @@ import { reportSecret } from './reportSecret';
 /**
  * Public gallery of shared artworks.
  *
- * A share is listed only when (1) it belongs to a signed-in account whose
- * owner submits it (`worker/accountShares.ts`), (2) it is permanent
- * (`expiry_policy = 'never'`), and (3) a maintainer approves it with
+ * Permanent shares are listed immediately when their signed-in owner opts in,
+ * unless held for moderation. Maintainers review after publication with
  * `scripts/gallery-review.mjs`. Revoking the share removes it from the
  * gallery, because every gallery query also requires a live, published row.
  */
@@ -41,7 +40,7 @@ function notFound(): Response {
   return jsonResponse({ error: 'Artwork not found.', code: 'NOT_FOUND' }, 404);
 }
 
-/** `GET /api/gallery?cursor=&limit=`: approved artworks, newest first. */
+/** `GET /api/gallery?cursor=&limit=`: publicly listed artworks, newest first. */
 export async function listGallery(request: Request, env: WorkerEnv): Promise<Response> {
   if (request.method !== 'GET') return methodNotAllowed(['GET']);
   if (!available(env)) return jsonResponse({ error: 'Sharing is not configured.' }, 503);
@@ -190,7 +189,7 @@ export async function reportShare(request: Request, env: WorkerEnv, id: string):
          WHERE share_reports.review_generation < excluded.review_generation`,
     ).bind(id, reporter, reason, id),
     env.DB.prepare(
-      `UPDATE shared_artworks SET gallery_status = 'pending'
+      `UPDATE shared_artworks SET gallery_status = 'pending', gallery_moderation_hold = 1
        WHERE id = ? AND gallery_status = 'listed'
          AND (SELECT COUNT(*) FROM share_reports r WHERE r.share_id = shared_artworks.id
            AND r.review_generation = shared_artworks.gallery_review_generation) >= ?`,

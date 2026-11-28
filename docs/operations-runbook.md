@@ -64,7 +64,11 @@ Use the Stripe session ID as the support-safe lookup identifier. Do not copy car
 
 ## Public gallery review
 
-Signed-in creators submit permanent shares to the public gallery at `/gallery`; nothing appears there until a maintainer approves it. Review the queue with the script in the repository root. It runs SQL through `wrangler d1 execute`, so it needs `npm ci` and a `npx wrangler login` for the production Cloudflare account. It targets the production database unless you pass `--local`.
+Signed-in creators who explicitly opt in publish permanent shares immediately to the public gallery at `/gallery`. Review happens after publication. Reported/held and rejected shares cannot bypass moderation. Review the queue with the script in the repository root. It runs SQL through `wrangler d1 execute`, so it needs `npm ci` and a `npx wrangler login` for the production Cloudflare account. It targets the production database unless you pass `--local`.
+
+Before deploying migration 0009 and the new Worker, enable Cloudflare Email Service for `inkpoem.com` and verify `contact@orangeky.xyz` as a destination address. Wrangler binds `GALLERY_REVIEW_EMAIL` to that fixed recipient; mail is sent from `gallery@inkpoem.com`. Apply D1 migrations before deploying the Worker. On a new public listing, check the artwork is immediately visible, then check the inbox and Worker logs for `gallery.notification_sent`. Failed notifications remain in `gallery_notifications` for hourly retries (at-least-once delivery, so a provider-success/D1-failure race can duplicate mail). Inspect `SELECT share_id, created_at, lease_until FROM gallery_notifications WHERE sent_at IS NULL ORDER BY created_at` if alerts are missing. Use `listed`, `show`, `reject` or `remove` with the share ID in the email; `pending` is reserved for moderation-held works.
+
+Migration 0009 installs a compatibility trigger for old Worker writes during rollout: eligible, unreported opt-ins are listed and queued atomically, while legacy moderation hides retain a hold. Use the upgraded review script after applying the migration. The new Worker drains queued notifications after deployment; `reject` remains effective for previously notified or held works even if the creator withdraws them first.
 
 ```sh
 npm run gallery:review                # step through pending submissions one by one

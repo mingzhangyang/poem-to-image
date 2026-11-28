@@ -3,10 +3,10 @@ import type { GalleryStatus, ReportReason } from './galleryApi';
 
 const english = {
   // Publish dialog and My shares
-  submit: 'Also submit to the public gallery',
-  submitHint: 'After review, the artwork appears in a gallery anyone can browse. You can withdraw it at any time.',
+  submit: 'Also publish in the public gallery',
+  submitHint: 'The artwork appears immediately in a gallery anyone can browse. It may be reviewed or removed later. You can withdraw it at any time.',
   needsPermanent: 'Only shares that never expire can be submitted to the gallery.',
-  submitted: 'Submitted to the public gallery. It will appear there once approved.',
+  submitted: 'Published in the public gallery.',
   submitFailed: 'The artwork is published, but the gallery submission failed. You can submit it again from My shares.',
   label: 'Public gallery',
   status: {
@@ -36,7 +36,7 @@ const english = {
   expiresOn: 'Expires {date}',
   // Gallery page
   title: 'Public gallery',
-  intro: 'Poem artworks InkPoem creators chose to share publicly, shown after review.',
+  intro: 'Poem artworks InkPoem creators chose to share publicly.',
   empty: 'No artworks in the gallery yet.',
   loading: 'Loading…',
   loadMore: 'Load more',
@@ -61,18 +61,18 @@ const english = {
 type GalleryCopy = typeof english;
 
 const zhCN: GalleryCopy = {
-  submit: '同时申请展示到公开图库',
-  submitHint: '审核通过后，作品会出现在所有人都能浏览的公开图库中，之后可随时撤出。',
-  needsPermanent: '只有“永不过期”的分享可以申请进入公开图库。',
-  submitted: '已提交公开图库申请，审核通过后即会展示。',
-  submitFailed: '作品已发布，但公开图库申请未能提交。可以在“我的分享”中重新申请。',
+  submit: '同时发布到公开图库',
+  submitHint: '作品将立即展示在所有人都能浏览的公开图库中，之后可能被审核或下架；你也可随时撤出。',
+  needsPermanent: '只有“永不过期”的分享可以发布到公开图库。',
+  submitted: '作品已发布到公开图库。',
+  submitFailed: '作品已发布，但未能展示到公开图库。可以在“我的分享”中重试。',
   label: '公开图库',
-  status: { none: '未申请', pending: '审核中', listed: '已展示', rejected: '未通过' },
-  request: '申请入库',
+  status: { none: '未展示', pending: '已隐藏，审核中', listed: '已展示', rejected: '已下架' },
+  request: '发布到图库',
   withdraw: '撤出图库',
   notEligible: '仅限永久分享',
   actionFailed: '公开图库操作失败，请重试。',
-  loginToSubmit: '登录后才能申请进入公开图库。',
+  loginToSubmit: '登录后才能发布到公开图库。',
   accountTitle: '我的作品',
   accountHint: '登录后再发布，作品会保存到你的账号：可以在任何设备上管理，也能申请进入公开图库。',
   accountEmpty: '你的账号里还没有已发布的作品。',
@@ -91,7 +91,7 @@ const zhCN: GalleryCopy = {
   permanent: '永久有效',
   expiresOn: '{date} 到期',
   title: '公开图库',
-  intro: 'InkPoem 创作者自愿公开、经审核后展示的诗画作品。',
+  intro: 'InkPoem 创作者自愿公开的诗画作品。',
   empty: '图库里还没有作品。',
   loading: '正在加载…',
   loadMore: '加载更多',
@@ -111,18 +111,18 @@ const zhCN: GalleryCopy = {
 };
 
 const zhTW: GalleryCopy = {
-  submit: '同時申請展示到公開圖庫',
-  submitHint: '審核通過後，作品會出現在所有人都能瀏覽的公開圖庫中，之後可隨時撤出。',
-  needsPermanent: '只有「永不過期」的分享可以申請進入公開圖庫。',
-  submitted: '已提交公開圖庫申請，審核通過後即會展示。',
-  submitFailed: '作品已發佈，但公開圖庫申請未能提交。可以在「我的分享」中重新申請。',
+  submit: '同時發布到公開圖庫',
+  submitHint: '作品將立即展示在所有人都能瀏覽的公開圖庫中，之後可能被審核或下架；你也可隨時撤出。',
+  needsPermanent: '只有「永不過期」的分享可以發布到公開圖庫。',
+  submitted: '作品已發布到公開圖庫。',
+  submitFailed: '作品已發布，但未能展示到公開圖庫。可以在「我的分享」中重試。',
   label: '公開圖庫',
-  status: { none: '未申請', pending: '審核中', listed: '已展示', rejected: '未通過' },
-  request: '申請入庫',
+  status: { none: '未展示', pending: '已隱藏，審核中', listed: '已展示', rejected: '已下架' },
+  request: '發布到圖庫',
   withdraw: '撤出圖庫',
   notEligible: '僅限永久分享',
   actionFailed: '公開圖庫操作失敗，請重試。',
-  loginToSubmit: '登入後才能申請進入公開圖庫。',
+  loginToSubmit: '登入後才能發布到公開圖庫。',
   accountTitle: '我的作品',
   accountHint: '登入後再發佈，作品會保存到你的帳號：可在任何裝置上管理，也能申請進入公開圖庫。',
   accountEmpty: '你的帳號裡還沒有已發佈的作品。',
@@ -141,7 +141,7 @@ const zhTW: GalleryCopy = {
   permanent: '永久有效',
   expiresOn: '{date} 到期',
   title: '公開圖庫',
-  intro: 'InkPoem 創作者自願公開、經審核後展示的詩畫作品。',
+  intro: 'InkPoem 創作者自願公開的詩畫作品。',
   empty: '圖庫裡還沒有作品。',
   loading: '正在載入…',
   loadMore: '載入更多',
@@ -161,10 +161,10 @@ const zhTW: GalleryCopy = {
 };
 
 const ja: GalleryCopy = {
-  submit: '公開ギャラリーにも応募する',
-  submitHint: '審査に通ると、誰でも閲覧できる公開ギャラリーに掲載されます。いつでも取り下げられます。',
+  submit: '公開ギャラリーにも掲載する',
+  submitHint: '作品はすぐに誰でも閲覧できる公開ギャラリーに掲載されます。後から審査や削除が行われる場合があります。いつでも取り下げられます。',
   needsPermanent: 'ギャラリーに応募できるのは「無期限」の共有だけです。',
-  submitted: '公開ギャラリーに応募しました。承認後に掲載されます。',
+  submitted: '公開ギャラリーに掲載されました。',
   submitFailed: '作品は公開されましたが、ギャラリーへの応募に失敗しました。「自分の共有」から再度応募できます。',
   label: '公開ギャラリー',
   status: { none: '未応募', pending: '審査中', listed: '掲載中', rejected: '不承認' },
@@ -191,7 +191,7 @@ const ja: GalleryCopy = {
   permanent: '無期限',
   expiresOn: '{date} に期限切れ',
   title: '公開ギャラリー',
-  intro: 'InkPoem のクリエイターが公開を選び、審査を経て掲載された詩画作品です。',
+  intro: 'InkPoem のクリエイターが自ら公開した詩画作品です。',
   empty: 'ギャラリーにはまだ作品がありません。',
   loading: '読み込み中…',
   loadMore: 'さらに読み込む',
@@ -211,10 +211,10 @@ const ja: GalleryCopy = {
 };
 
 const ko: GalleryCopy = {
-  submit: '공개 갤러리에도 신청하기',
-  submitHint: '검토를 통과하면 누구나 볼 수 있는 공개 갤러리에 표시됩니다. 언제든 철회할 수 있습니다.',
+  submit: '공개 갤러리에도 게시하기',
+  submitHint: '작품은 누구나 볼 수 있는 공개 갤러리에 즉시 표시됩니다. 이후 검토 또는 삭제될 수 있으며 언제든 철회할 수 있습니다.',
   needsPermanent: '만료되지 않는 공유만 갤러리에 신청할 수 있습니다.',
-  submitted: '공개 갤러리에 신청했습니다. 승인되면 표시됩니다.',
+  submitted: '공개 갤러리에 게시되었습니다.',
   submitFailed: '작품은 게시되었지만 갤러리 신청에 실패했습니다. 내 공유에서 다시 신청할 수 있습니다.',
   label: '공개 갤러리',
   status: { none: '미신청', pending: '검토 중', listed: '전시 중', rejected: '승인되지 않음' },
@@ -241,7 +241,7 @@ const ko: GalleryCopy = {
   permanent: '만료 없음',
   expiresOn: '{date} 만료',
   title: '공개 갤러리',
-  intro: 'InkPoem 창작자가 공개하기로 선택하고 검토를 거쳐 전시된 시화 작품입니다.',
+  intro: 'InkPoem 창작자가 자발적으로 공개한 시화 작품입니다.',
   empty: '아직 갤러리에 작품이 없습니다.',
   loading: '불러오는 중…',
   loadMore: '더 보기',
@@ -261,10 +261,10 @@ const ko: GalleryCopy = {
 };
 
 const es: GalleryCopy = {
-  submit: 'Enviar también a la galería pública',
-  submitHint: 'Tras la revisión, la obra aparece en una galería que cualquiera puede ver. Puedes retirarla cuando quieras.',
+  submit: 'Publicar también en la galería pública',
+  submitHint: 'La obra aparece de inmediato en una galería que cualquiera puede ver. Puede revisarse o retirarse después. Puedes retirarla cuando quieras.',
   needsPermanent: 'Solo se pueden enviar a la galería los enlaces que no caducan.',
-  submitted: 'Enviada a la galería pública. Aparecerá cuando se apruebe.',
+  submitted: 'Publicada en la galería pública.',
   submitFailed: 'La obra está publicada, pero no se pudo enviar a la galería. Puedes volver a enviarla desde Mis enlaces.',
   label: 'Galería pública',
   status: { none: 'Sin enviar', pending: 'En revisión', listed: 'En la galería', rejected: 'No aceptada' },
@@ -291,7 +291,7 @@ const es: GalleryCopy = {
   permanent: 'No caduca',
   expiresOn: 'Caduca el {date}',
   title: 'Galería pública',
-  intro: 'Obras de poesía que sus creadores decidieron compartir en InkPoem, mostradas tras una revisión.',
+  intro: 'Obras de poesía que sus creadores decidieron compartir públicamente en InkPoem.',
   empty: 'Aún no hay obras en la galería.',
   loading: 'Cargando…',
   loadMore: 'Cargar más',
@@ -314,10 +314,10 @@ const es: GalleryCopy = {
 };
 
 const fr: GalleryCopy = {
-  submit: 'Proposer aussi à la galerie publique',
-  submitHint: 'Après examen, l’œuvre apparaît dans une galerie ouverte à tous. Vous pouvez la retirer à tout moment.',
+  submit: 'Publier aussi dans la galerie publique',
+  submitHint: 'L’œuvre apparaît immédiatement dans une galerie ouverte à tous. Elle peut être examinée ou retirée ensuite. Vous pouvez la retirer à tout moment.',
   needsPermanent: 'Seuls les liens sans expiration peuvent être proposés à la galerie.',
-  submitted: 'Proposée à la galerie publique. Elle y apparaîtra une fois approuvée.',
+  submitted: 'Publiée dans la galerie publique.',
   submitFailed: 'L’œuvre est publiée, mais la proposition à la galerie a échoué. Vous pouvez la reproposer depuis Mes partages.',
   label: 'Galerie publique',
   status: { none: 'Non proposée', pending: 'En cours d’examen', listed: 'Dans la galerie', rejected: 'Non retenue' },
@@ -344,7 +344,7 @@ const fr: GalleryCopy = {
   permanent: 'Sans expiration',
   expiresOn: 'Expire le {date}',
   title: 'Galerie publique',
-  intro: 'Des œuvres poétiques que leurs auteurs ont choisi de partager sur InkPoem, publiées après examen.',
+  intro: 'Des œuvres poétiques que leurs auteurs ont choisi de partager publiquement sur InkPoem.',
   empty: 'La galerie ne contient encore aucune œuvre.',
   loading: 'Chargement…',
   loadMore: 'Afficher plus',
@@ -367,10 +367,10 @@ const fr: GalleryCopy = {
 };
 
 const de: GalleryCopy = {
-  submit: 'Auch für die öffentliche Galerie einreichen',
-  submitHint: 'Nach der Prüfung erscheint das Werk in einer Galerie, die alle ansehen können. Du kannst es jederzeit zurückziehen.',
+  submit: 'Auch in der öffentlichen Galerie veröffentlichen',
+  submitHint: 'Das Werk erscheint sofort in einer Galerie, die alle ansehen können. Es kann später geprüft oder entfernt werden. Du kannst es jederzeit zurückziehen.',
   needsPermanent: 'Nur Links ohne Ablaufdatum können eingereicht werden.',
-  submitted: 'Für die öffentliche Galerie eingereicht. Es erscheint dort nach der Freigabe.',
+  submitted: 'In der öffentlichen Galerie veröffentlicht.',
   submitFailed: 'Das Werk ist veröffentlicht, aber die Einreichung ist fehlgeschlagen. Du kannst es unter Meine Freigaben erneut einreichen.',
   label: 'Öffentliche Galerie',
   status: { none: 'Nicht eingereicht', pending: 'In Prüfung', listed: 'In der Galerie', rejected: 'Nicht angenommen' },
@@ -397,7 +397,7 @@ const de: GalleryCopy = {
   permanent: 'Läuft nicht ab',
   expiresOn: 'Läuft am {date} ab',
   title: 'Öffentliche Galerie',
-  intro: 'Gedichtbilder, die ihre Urheber auf InkPoem öffentlich teilen wollten, gezeigt nach einer Prüfung.',
+  intro: 'Gedichtbilder, die ihre Urheber auf InkPoem öffentlich teilen wollten.',
   empty: 'In der Galerie sind noch keine Werke.',
   loading: 'Wird geladen…',
   loadMore: 'Mehr laden',
