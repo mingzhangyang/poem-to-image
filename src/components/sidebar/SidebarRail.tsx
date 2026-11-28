@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Images } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -119,6 +119,7 @@ export function SidebarRail({ t, activeView, onViewChange, panelId, badges }: Si
  */
 function RailTooltip({ children }: { children: string }) {
   const anchorRef = useRef<HTMLSpanElement>(null);
+  const tooltipRef = useRef<HTMLSpanElement>(null);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
 
   useEffect(() => {
@@ -128,10 +129,11 @@ function RailTooltip({ children }: { children: string }) {
       const rect = anchor.getBoundingClientRect();
       const rail = anchor.closest('aside');
       const bounds = rail?.getBoundingClientRect();
-      const visible = rect.width > 0 && rect.height > 0 &&
-        rect.bottom > (bounds?.top ?? 0) && rect.top < (bounds?.bottom ?? window.innerHeight);
+      const visibleTop = Math.max(rect.top, bounds?.top ?? 0, 0);
+      const visibleBottom = Math.min(rect.bottom, bounds?.bottom ?? window.innerHeight, window.innerHeight);
+      const visible = rect.width > 0 && visibleBottom > visibleTop;
       setPosition(visible && (anchor.matches(':hover') || anchor.matches(':focus-visible'))
-        ? { left: rect.right + 12, top: rect.top + rect.height / 2 }
+        ? { left: rect.right + 12, top: (visibleTop + visibleBottom) / 2 }
         : null);
     };
     const events = ['mouseenter', 'mouseleave', 'focus', 'blur', 'keydown'] as const;
@@ -146,14 +148,31 @@ function RailTooltip({ children }: { children: string }) {
     };
   }, []);
 
+  // The portal escapes rail clipping; measure it before paint and keep its
+  // entire box inside the viewport, even when only a sliver of the tab is visible.
+  useLayoutEffect(() => {
+    const tooltip = tooltipRef.current;
+    if (!position || !tooltip) return;
+    const clamp = () => {
+      const { width, height } = tooltip.getBoundingClientRect();
+      tooltip.style.left = `${Math.max(0, Math.min(position.left, window.innerWidth - width))}px`;
+      tooltip.style.top = `${Math.max(0, Math.min(position.top - height / 2, window.innerHeight - height))}px`;
+    };
+    clamp();
+    const observer = new ResizeObserver(clamp);
+    observer.observe(tooltip);
+    return () => observer.disconnect();
+  }, [position, children]);
+
   return (
     <>
       <span ref={anchorRef} hidden />
       {position && createPortal(
         <span
+          ref={tooltipRef}
           aria-hidden="true"
           data-rail-tooltip=""
-          className="pointer-events-none fixed z-30 -translate-y-1/2 whitespace-nowrap rounded-lg bg-[rgba(24,36,40,0.92)] px-2.5 py-1.5 text-xs font-medium text-white shadow-lg"
+          className="pointer-events-none fixed z-30 whitespace-nowrap rounded-lg bg-[rgba(24,36,40,0.92)] px-2.5 py-1.5 text-xs font-medium text-white shadow-lg"
           style={position}
         >
           {children}
