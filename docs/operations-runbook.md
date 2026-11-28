@@ -68,6 +68,8 @@ Signed-in creators who explicitly opt in publish permanent shares immediately to
 
 Before deploying migration 0009 and the new Worker, enable Cloudflare Email Service for `inkpoem.com` and verify `contact@orangeky.xyz` as a destination address. Wrangler binds `GALLERY_REVIEW_EMAIL` to that fixed recipient; mail is sent from `gallery@inkpoem.com`. Apply D1 migrations before deploying the Worker. On a new public listing, check the artwork is immediately visible, then check the inbox and Worker logs for `gallery.notification_sent`. Failed notifications remain in `gallery_notifications` for hourly retries (at-least-once delivery, so a provider-success/D1-failure race can duplicate mail). Inspect `SELECT share_id, created_at, lease_until FROM gallery_notifications WHERE sent_at IS NULL ORDER BY created_at` if alerts are missing. Use `listed`, `show`, `reject` or `remove` with the share ID in the email; `pending` is reserved for moderation-held works.
 
+Migration 0009 installs a compatibility trigger for old Worker writes during rollout: eligible, unreported opt-ins are listed and queued atomically, while legacy moderation hides retain a hold. Use the upgraded review script after applying the migration. The new Worker drains queued notifications after deployment; `reject` remains effective for previously notified or held works even if the creator withdraws them first.
+
 ```sh
 npm run gallery:review                # step through pending submissions one by one
 npm run gallery:review -- pending     # list pending submissions

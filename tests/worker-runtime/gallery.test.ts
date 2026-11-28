@@ -189,6 +189,57 @@ describe('public gallery', () => {
     expect(messages).toHaveLength(2);
     expect((await env.DB.prepare('SELECT sent_at FROM gallery_notifications WHERE share_id = ?')
       .bind(share.id).first<{ sent_at: string }>())?.sent_at).toBeTruthy();
+
+    // The emailed reject command must work even if the creator withdraws first.
+    expect(await (await gallery(share, 'DELETE')).json()).toEqual({ status: 'none', eligible: true });
+    const unlisted = await publish('Never opted in');
+    await claim([unlisted]);
+    const rejected = await env.DB.prepare(sql.reject([share.id, unlisted.id])[0]!).all<{ id: string }>();
+    expect(rejected.results.map((row) => row.id)).toEqual([share.id]);
+    expect(await (await gallery(share, 'PUT')).json()).toEqual({ status: 'rejected', eligible: true });
+    expect(await (await gallery(share, 'DELETE')).json()).toEqual({ status: 'rejected', eligible: true });
+    expect((await listedIds()).ids).toEqual([]);
+    expect((await SELF.fetch(ORIGIN + '/api/shares/' + share.id)).status).toBe(200);
+    expect((await accountShares()).find((row) => row.id === unlisted.id)?.galleryStatus).toBe('none');
+    await drainGalleryNotifications(mailEnv);
+    expect(messages).toHaveLength(2);
+    expect(await count()).toBe(1);
+  });
+
+  it('reconciles old Worker writes after migration without bypassing moderation', async () => {
+    // This is the legacy PUT statement running against the migrated schema.
+    const legacyPut = (share: Share) => env.DB.prepare(`UPDATE shared_artworks
+      SET gallery_status = 'pending', gallery_requested_at = CURRENT_TIMESTAMP
+      WHERE id = ? AND owner_user_id = ? AND published_at IS NOT NULL AND revoked_at IS NULL
+        AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)
+        AND expiry_policy = 'never' AND expires_at IS NULL AND gallery_status IS NULL`)
+      .bind(share.id, USER).run();
+    const legacy = await publish('Legacy opt-in');
+    const reported = await publish('Legacy reported opt-in');
+    await claim([legacy, reported]);
+    expect((await report(reported.id, 'privacy', '203.0.113.10')).status).toBe(202);
+    await legacyPut(legacy);
+    await legacyPut(reported);
+    expect((await listedIds()).ids).toEqual([legacy.id]);
+    expect(await (await gallery(legacy, 'PUT')).json()).toEqual({ status: 'listed', eligible: true });
+    expect(await (await gallery(reported, 'PUT')).json()).toEqual({ status: 'pending', eligible: true });
+    const queued = await env.DB.prepare('SELECT share_id FROM gallery_notifications').all<{ share_id: string }>();
+    expect(queued.results.map((row) => row.share_id)).toEqual([legacy.id]);
+
+    // An old Worker may also hide a listed work without setting the new hold.
+    await env.DB.prepare("UPDATE shared_artworks SET gallery_status = 'pending' WHERE id = ? AND gallery_status = 'listed'")
+      .bind(legacy.id).run();
+    // Even after withdrawal and report retention, neither may be auto-listed.
+    for (const share of [legacy, reported]) {
+      expect(await (await gallery(share, 'DELETE')).json()).toEqual({ status: 'none', eligible: true });
+    }
+    await env.DB.prepare('DELETE FROM share_reports').run();
+    for (const share of [legacy, reported]) {
+      expect(await (await gallery(share, 'PUT')).json()).toEqual({ status: 'pending', eligible: true });
+    }
+    expect((await listedIds()).ids).toEqual([]);
+    const remaining = await env.DB.prepare('SELECT share_id FROM gallery_notifications').all<{ share_id: string }>();
+    expect(remaining.results.map((row) => row.share_id)).toEqual([legacy.id]);
   });
 
   it('holds an unlisted share with enough open reports and queues no mail', async () => {

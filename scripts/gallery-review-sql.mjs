@@ -99,8 +99,8 @@ export const sql = {
   },
 
   /**
-   * Keep pending or listed artworks out of the gallery. The share link stays
-   * up, and the creator cannot resubmit.
+   * Reject a pending, listed or previously notified/held withdrawn artwork.
+   * The share link stays up, and the creator cannot resubmit.
    * @param {string[]} ids
    */
   reject(ids) {
@@ -108,7 +108,12 @@ export const sql = {
       `UPDATE shared_artworks
        SET gallery_status = 'rejected', gallery_listed_at = NULL,
            ${REVIEWED}
-       WHERE id IN (${idList(ids)}) AND gallery_status IN ('pending', 'listed') AND ${LIVE}
+       WHERE id IN (${idList(ids)}) AND ${LIVE} AND (
+         gallery_status IN ('pending', 'listed') OR (gallery_status IS NULL AND (
+           gallery_moderation_hold = 1 OR EXISTS (SELECT 1 FROM gallery_notifications n
+             WHERE n.share_id = shared_artworks.id)
+         ))
+       )
        RETURNING id`,
     ];
   },
