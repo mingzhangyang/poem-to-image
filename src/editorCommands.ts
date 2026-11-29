@@ -34,7 +34,7 @@ export interface EditorCommandTargets {
   setCanvasWidth: (value: number) => void;
   setCanvasHeight: (value: number) => void;
   setPresetSize: (value: string) => void;
-  applyBackground: (value: TemplateBackgroundConfig) => void;
+  applyBackground: (value: TemplateBackgroundConfig, restoreDormantImage?: boolean) => void;
   applyTypography: (value: TemplateTypographyConfig) => void;
   applyDecorations: (value: TemplateDecorationsConfig, preserveOrnaments?: boolean) => void;
 }
@@ -58,7 +58,7 @@ export function executeEditorCommand(command: EditorCommand, targets: EditorComm
       targets.setCanvasWidth(document.canvasWidth);
       targets.setCanvasHeight(document.canvasHeight);
       targets.setPresetSize(document.presetSize);
-      targets.applyBackground(document.background);
+      targets.applyBackground(document.background, true);
       targets.applyTypography(document.typography);
       targets.applyDecorations(document.decorations);
       return;

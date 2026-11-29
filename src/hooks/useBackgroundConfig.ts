@@ -246,7 +246,7 @@ export function useBackgroundConfig({ text, canvasWidth, canvasHeight, t, getTok
     setBackgroundType(value);
   };
 
-  const applyBackgroundTemplate = (template: TemplateBackgroundConfig) => {
+  const applyBackgroundTemplate = (template: TemplateBackgroundConfig, restoreDormantImage = false) => {
     invalidateAiBackground();
     invalidateImageConversion();
     setBackgroundType(template.backgroundType);
@@ -257,7 +257,9 @@ export function useBackgroundConfig({ text, canvasWidth, canvasHeight, t, getTok
     setGradientDirection(template.gradientDirection);
     setBgBrightness(template.bgBrightness);
     setBgBlur(template.bgBlur);
-    const imageUrl = template.backgroundType === 'image' ? (migrateLegacyTemplateBackground(template.backgroundImage) ?? null) : null;
+    // History snapshots include dormant images; non-image presets still replace them.
+    const imageUrl = restoreDormantImage || template.backgroundType === 'image'
+      ? (migrateLegacyTemplateBackground(template.backgroundImage) ?? null) : null;
     updateBackgroundImage(imageUrl);
     setBackgroundImageSource(imageUrl ? (template.backgroundImageSource ?? inferBackgroundImageSource(imageUrl)) : null);
     setBackgroundSize(template.backgroundSize ?? 'cover');
