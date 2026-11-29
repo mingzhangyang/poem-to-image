@@ -7,6 +7,7 @@ import { AccountShareList } from './AccountShareList';
 import { claimShares, requestGalleryListing } from './accountSharesApi';
 import { galleryCopy } from './galleryCopy';
 import { removePublishCredentialsSafely } from './publishProtocol';
+import { RevokeConfirm } from './RevokeConfirm';
 import {
   checkLocalShareStatus, listLocalShares, markLocalSharePublished,
   markLocalShareRevokedSafely, type LocalShare,
@@ -64,6 +65,7 @@ export function PublishDialog({ language, isOpen, onClose, publish, initialLibra
   const [libraryBusy, setLibraryBusy] = useState(false);
   const [libraryAction, setLibraryAction] = useState('');
   const [libraryError, setLibraryError] = useState('');
+  const [confirmingRemoveId, setConfirmingRemoveId] = useState('');
   const [exposedKey, setExposedKey] = useState<string | null>(null);
   const [submitToGallery, setSubmitToGallery] = useState(false);
   // What happened after a confirmed publication: saving it to the signed-in
@@ -115,6 +117,7 @@ export function PublishDialog({ language, isOpen, onClose, publish, initialLibra
       setBackupConfirmed(false);
       setError('');
       setLibraryError('');
+      setConfirmingRemoveId('');
       setExposedKey(null);
       setSubmitToGallery(false);
       afterPublishRef.current += 1;
@@ -316,7 +319,8 @@ export function PublishDialog({ language, isOpen, onClose, publish, initialLibra
   };
 
   const handleRemoveLocal = async (share: LocalShare) => {
-    if (libraryAction || !window.confirm(copy.revokeConfirm)) return;
+    if (libraryAction) return;
+    setConfirmingRemoveId('');
     setLibraryAction(share.id);
     setLibraryError('');
     try {
@@ -442,8 +446,12 @@ export function PublishDialog({ language, isOpen, onClose, publish, initialLibra
                       className="app-button-secondary rounded-lg px-3 py-2 text-xs disabled:opacity-50">
                       {libraryAction === share.id ? copy.loading : copy.libraryCheck}
                     </button>
-                    <button type="button" disabled={!!libraryAction} onClick={() => void handleRemoveLocal(share)}
-                      className="rounded-lg border border-red-200 px-3 py-2 text-xs text-red-800 disabled:opacity-50">{copy.revoke}</button>
+                    <RevokeConfirm confirming={confirmingRemoveId === share.id} disabled={!!libraryAction}
+                      onRequest={() => setConfirmingRemoveId(share.id)} onCancel={() => setConfirmingRemoveId('')}
+                      onConfirm={() => void handleRemoveLocal(share)}
+                      triggerClassName="rounded-lg border border-red-200 px-3 py-2 text-xs text-red-800 disabled:opacity-50"
+                      trigger={libraryAction === share.id ? copy.revoking : copy.revoke}
+                      message={copy.revokeConfirm} confirmLabel={copy.revokeConfirmAction} cancelLabel={copy.cancel} />
                   </div>
                   <details className="text-xs text-(--app-accent-700)">
                     <summary className="cursor-pointer select-none">{gallery.advancedKey}</summary>

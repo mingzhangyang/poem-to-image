@@ -197,8 +197,17 @@ test('My Shares persists a published link and its removal key after closing and 
   await expect(library.getByRole('alert')).toContainText('Publication could not be confirmed');
   expect((await savedShare(page, publishedId))?.state).toBe('unverified');
   expect((await savedShare(page, publishedId))?.deleteToken).toBe(publishedToken);
-  page.once('dialog', async (dialog) => { await dialog.accept(); });
+  // Removal asks inline. Escape cancels only the confirmation, not the dialog.
   await library.getByRole('button', { name: 'Remove this share' }).click();
+  const confirmation = library.getByRole('group', { name: /Remove this public share\?/ });
+  await expect(confirmation.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(confirmation).toHaveCount(0);
+  await expect(library).toBeVisible();
+  await expect(library.getByRole('button', { name: 'Remove this share' })).toBeFocused();
+  expect(deleted).toBe(false);
+  await library.getByRole('button', { name: 'Remove this share' }).click();
+  await confirmation.getByRole('button', { name: 'Remove share', exact: true }).click();
   await expect(library.getByText('No saved shares yet.')).toBeVisible();
   expect(deleted).toBe(true);
   const revokedRecord = await savedShare(page, publishedId);
@@ -498,8 +507,8 @@ test('uses a securely retained removal key to revoke a share from another browse
   await page.getByText('Have a private removal key?').click();
   await page.getByPlaceholder('Paste the 64-character private removal key').fill(deletionToken);
   await expect(page.getByRole('button', { name: 'Remove this share' })).toBeVisible();
-  page.once('dialog', async (dialog) => { await dialog.accept(); });
   await page.getByRole('button', { name: 'Remove this share' }).click();
+  await page.getByRole('button', { name: 'Remove share', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Artwork unavailable' })).toBeVisible();
 });
 
@@ -532,8 +541,8 @@ test('revocation succeeds even if browser policy blocks localStorage access', as
       get() { throw new DOMException('Storage denied', 'SecurityError'); },
     });
   });
-  page.once('dialog', async (dialog) => { await dialog.accept(); });
   await page.getByRole('button', { name: 'Remove this share' }).click();
+  await page.getByRole('button', { name: 'Remove share', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Artwork unavailable' })).toBeVisible();
   await expect(page.getByText('Could not remove this share. Try again.')).toHaveCount(0);
 });
@@ -568,8 +577,8 @@ test('public read-only viewer needs no account and creator can revoke from the o
   await expect(page.getByRole('link', { name: /Make your own with InkPoem/ }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open Editor' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Remove this share' })).toBeVisible();
-  page.once('dialog', async (dialog) => { await dialog.accept(); });
   await page.getByRole('button', { name: 'Remove this share' }).click();
+  await page.getByRole('button', { name: 'Remove share', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Artwork unavailable' })).toBeVisible();
   expect(await page.evaluate((id) => localStorage.getItem('inkpoem.share.owner.' + id), shareId)).toBeNull();
   expect((await savedShare(page, shareId))?.state).toBe('revoked');

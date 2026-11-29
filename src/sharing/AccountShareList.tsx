@@ -9,6 +9,7 @@ import {
 } from './accountSharesApi';
 import { shareCopy } from './copy';
 import { galleryCopy } from './galleryCopy';
+import { RevokeConfirm } from './RevokeConfirm';
 import { removePublishCredentialsSafely } from './publishProtocol';
 import { checkLocalShareStatus, listLocalShares, markLocalShareRevokedSafely, type LocalShare } from './shareLibrary';
 
@@ -54,6 +55,7 @@ function SignedInAccountShareList({
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [copiedId, setCopiedId] = useState('');
+  const [confirmingId, setConfirmingId] = useState('');
   const loadTicket = useRef(0);
   const active = useRef(false);
   const knownOwned = useRef(new Set<string>());
@@ -165,7 +167,7 @@ function SignedInAccountShareList({
   }, gallery.claimFailed);
 
   const revoke = (share: AccountShare) => {
-    if (!window.confirm(copy.revokeConfirm)) return;
+    setConfirmingId('');
     void run(share.id, async () => {
       await revokeAccountShare(getToken, share.id);
       // Retire this browser's copy of the key too, so it is not offered again.
@@ -251,10 +253,12 @@ function SignedInAccountShareList({
                     {copiedId === share.id ? <Check size={13} /> : <Copy size={13} />}
                     {copiedId === share.id ? copy.copied : copy.copy}
                   </button>
-                  <button type="button" onClick={() => revoke(share)} disabled={!!busy || disabled}
-                    className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1.5 text-xs text-red-800 disabled:opacity-50">
-                    <Trash2 size={13} />{busy === share.id ? copy.revoking : copy.revoke}
-                  </button>
+                  <RevokeConfirm confirming={confirmingId === share.id} disabled={!!busy || disabled}
+                    onRequest={() => setConfirmingId(share.id)} onCancel={() => setConfirmingId('')}
+                    onConfirm={() => revoke(share)}
+                    triggerClassName="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1.5 text-xs text-red-800 disabled:opacity-50"
+                    trigger={<><Trash2 size={13} />{busy === share.id ? copy.revoking : copy.revoke}</>}
+                    message={copy.revokeConfirm} confirmLabel={copy.revokeConfirmAction} cancelLabel={copy.cancel} />
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-(--app-accent-50) px-2.5 py-1.5 text-xs text-(--app-accent-800)">
                   <span>{gallery.label}: {share.permanent ? gallery.status[share.galleryStatus] : gallery.notEligible}</span>
