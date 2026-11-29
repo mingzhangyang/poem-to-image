@@ -13,6 +13,7 @@ const ClerkProvider = lazy(async () => ({ default: (await import('@clerk/react')
 const ClerkAuthBridge = lazy(async () => ({ default: (await import('./components/auth/ClerkAuthBridge')).ClerkAuthBridge }));
 const AccountPage = lazy(async () => ({ default: (await import('./pages/AccountPage.tsx')).AccountPage }));
 const PrivacyPage = lazy(async () => ({ default: (await import('./pages/PrivacyPage.tsx')).PrivacyPage }));
+const SharesPage = lazy(async () => ({ default: (await import('./pages/SharesPage.tsx')).SharesPage }));
 const AboutPage = lazy(async () => ({ default: (await import('./pages/AboutPage.tsx')).AboutPage }));
 
 const ShareViewerPage = lazy(async () => ({ default: (await import('./pages/ShareViewerPage.tsx')).default }));
@@ -53,6 +54,8 @@ function AppRoutes() {
       <Routes>
         <Route path="/" element={<App />} />
         <Route path="/account" element={<AccountPage />} />
+        <Route path="/shares" element={<SharesPage />} />
+        <Route path="/shares/:id" element={<SharesPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/about" element={<AboutPage />} />
       </Routes>

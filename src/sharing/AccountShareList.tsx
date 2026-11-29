@@ -1,17 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Copy, ExternalLink, Loader2, Trash2 } from 'lucide-react';
 import { useAppAuth } from '../context/auth';
 import type { Language } from '../translations';
-import {
-  claimShares, fetchAccountShares, fetchOwnedShareIds, readOwnedElsewhere, rememberOwnedElsewhere,
-  requestGalleryListing, revokeAccountShare, withdrawGalleryListing,
-  AccountShareError, type AccountShare,
-} from './accountSharesApi';
 import { shareCopy } from './copy';
 import { galleryCopy } from './galleryCopy';
 import { RevokeConfirm } from './RevokeConfirm';
-import { removePublishCredentialsSafely } from './publishProtocol';
-import { checkLocalShareStatus, listLocalShares, markLocalShareRevokedSafely, type LocalShare } from './shareLibrary';
+import { formatShareDate, isInGallery, useAccountShares } from './useAccountShares';
 
 interface Props {
   language: Language;
@@ -20,11 +13,6 @@ interface Props {
   /** Disables actions while the caller is busy. */
   disabled?: boolean;
   headingClassName?: string;
-}
-
-function formatDate(value: string, language: Language): string {
-  const date = new Date(value.replace(' ', 'T') + 'Z');
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(language, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 /**
@@ -41,161 +29,12 @@ function SignedInAccountShareList({
   language, onAccountIds, disabled = false,
   headingClassName = 'text-sm font-semibold text-(--app-accent-900)',
 }: Props) {
-  const { getToken } = useAppAuth();
   const copy = shareCopy[language];
   const gallery = galleryCopy[language];
-  const [shares, setShares] = useState<AccountShare[] | null>(null);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [unclaimed, setUnclaimed] = useState<LocalShare[]>([]);
-  const [localById, setLocalById] = useState<Map<string, LocalShare>>(new Map());
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [loadDiagnostic, setLoadDiagnostic] = useState('');
-  const [busy, setBusy] = useState('');
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [copiedId, setCopiedId] = useState('');
-  const [confirmingId, setConfirmingId] = useState('');
-  const loadTicket = useRef(0);
-  const active = useRef(false);
-  const knownOwned = useRef(new Set<string>());
-  const onAccountIdsRef = useRef(onAccountIds);
-  useEffect(() => { onAccountIdsRef.current = onAccountIds; }, [onAccountIds]);
-
-  const load = useCallback(async () => {
-    if (!active.current) return;
-    const ticket = ++loadTicket.current;
-    setLoadFailed(false);
-    setLoadDiagnostic('');
-    // Do not describe unverified local ownership as anonymous while loading.
-    setUnclaimed([]);
-    let local: LocalShare[] = [];
-    try {
-      local = await listLocalShares().catch(() => [] as LocalShare[]);
-      if (ticket !== loadTicket.current) return;
-      setLocalById(new Map(local.map((share) => [share.id, share])));
-      const page = await fetchAccountShares(getToken);
-      if (ticket !== loadTicket.current) return;
-      for (const share of page.shares) knownOwned.current.add(share.id);
-      // The first page does not show every share, including revoked shares.
-      const owned = local.length ? await fetchOwnedShareIds(getToken, local.map((share) => share.id)) : new Set<string>();
-      if (ticket !== loadTicket.current) return;
-      for (const id of owned) knownOwned.current.add(id);
-      setShares(page.shares);
-      setNextCursor(page.nextCursor);
-    } catch (caught) {
-      if (ticket === loadTicket.current) {
-        setLoadFailed(true);
-        setLoadDiagnostic(caught instanceof AccountShareError ? caught.message : 'NETWORK_OR_RESPONSE_ERROR');
-      }
-    } finally {
-      if (ticket === loadTicket.current) {
-        const elsewhere = readOwnedElsewhere();
-        const owned = knownOwned.current;
-        setUnclaimed(local.filter((share) => share.state === 'published'
-          && !owned.has(share.id) && !elsewhere.has(share.id)));
-        onAccountIdsRef.current?.(new Set(owned));
-      }
-    }
-  }, [getToken]);
-
-  useEffect(() => {
-    active.current = true;
-    setShares(null);
-    setUnclaimed([]);
-    setLocalById(new Map());
-    void load();
-    // Invalidate in-flight loads and prevent old-account mutations from reloading.
-    const tickets = loadTicket;
-    const lifetime = active;
-    return () => { lifetime.current = false; tickets.current++; };
-  }, [load]);
-
-  const loadMore = async () => {
-    if (!nextCursor || loadingMore) return;
-    const ticket = loadTicket.current;
-    setLoadingMore(true);
-    setError('');
-    try {
-      const page = await fetchAccountShares(getToken, nextCursor);
-      if (ticket !== loadTicket.current) return;
-      setShares((current) => {
-        const seen = new Set(current?.map((share) => share.id));
-        return [...(current ?? []), ...page.shares.filter((share) => !seen.has(share.id))];
-      });
-      setNextCursor(page.nextCursor);
-    } catch {
-      if (ticket === loadTicket.current) setError(gallery.accountLoadError);
-    } finally {
-      setLoadingMore(false);
-    }
-  };
-
-  const run = async (id: string, action: () => Promise<void>, failure: string) => {
-    if (busy || disabled) return;
-    setBusy(id);
-    setError('');
-    setNotice('');
-    try {
-      await action();
-    } catch (caught) {
-      setError(caught instanceof Error && caught.message === 'NOT_PERMANENT' ? gallery.needsPermanent : failure);
-    } finally {
-      setBusy('');
-    }
-  };
-
-  const claimAll = () => run('claim', async () => {
-    const { claimed, ownedElsewhere } = await claimShares(getToken, unclaimed);
-    if (!active.current) return;
-    rememberOwnedElsewhere(ownedElsewhere);
-    for (const id of claimed) knownOwned.current.add(id);
-    onAccountIdsRef.current?.(new Set(knownOwned.current));
-    // Neither claimed nor held elsewhere: the share was revoked or expired, or
-    // the key no longer matches. Re-check it so its local state stops saying
-    // "published" and the banner does not offer it again.
-    const settled = new Set([...claimed, ...ownedElsewhere]);
-    const unavailable = unclaimed.filter((share) => !settled.has(share.id));
-    setUnclaimed((current) => current.filter((share) => !settled.has(share.id)));
-    const messages = [];
-    if (claimed.length) messages.push(gallery.linked);
-    if (ownedElsewhere.length) messages.push(gallery.claimOwnedElsewhere.replace('{count}', String(ownedElsewhere.length)));
-    if (unavailable.length) messages.push(gallery.claimUnavailable.replace('{count}', String(unavailable.length)));
-    setNotice(messages.join(' '));
-    await Promise.all(unavailable.map((share) => checkLocalShareStatus(share).catch(() => null)));
-    await load();
-  }, gallery.claimFailed);
-
-  const revoke = (share: AccountShare) => {
-    setConfirmingId('');
-    void run(share.id, async () => {
-      await revokeAccountShare(getToken, share.id);
-      // Retire this browser's copy of the key too, so it is not offered again.
-      const local = localById.get(share.id);
-      if (local) {
-        await markLocalShareRevokedSafely(share.id, local.deleteToken);
-        removePublishCredentialsSafely(share.id, local.deleteToken);
-      }
-      setShares((current) => current?.filter((item) => item.id !== share.id) ?? null);
-    }, copy.revokeError);
-  };
-
-  const toggleGallery = (share: AccountShare) => void run(share.id, async () => {
-    const inGallery = share.galleryStatus === 'pending' || share.galleryStatus === 'listed';
-    const status = inGallery
-      ? await withdrawGalleryListing(getToken, share.id)
-      : await requestGalleryListing(getToken, share.id);
-    setShares((current) => current?.map((item) => (item.id === share.id ? { ...item, galleryStatus: status } : item)) ?? null);
-  }, gallery.actionFailed);
-
-  const copyLink = async (share: AccountShare) => {
-    try {
-      await navigator.clipboard.writeText(new URL(share.url, window.location.origin).toString());
-      setCopiedId(share.id);
-    } catch {
-      setError(copy.copyFailed);
-    }
-  };
+  const {
+    shares, nextCursor, loadingMore, unclaimed, loadFailed, loadDiagnostic, busy, error, notice, copiedId,
+    confirmingId, setConfirmingId, load, loadMore, claimAll, revoke, toggleGallery, copyLink,
+  } = useAccountShares({ language, onAccountIds, disabled });
 
   return (
     <section className="space-y-3" aria-labelledby="account-shares-title">
@@ -227,7 +66,7 @@ function SignedInAccountShareList({
       ) : (
         <ul className="space-y-3">
           {shares.map((share) => {
-            const inGallery = share.galleryStatus === 'pending' || share.galleryStatus === 'listed';
+            const inGallery = isInGallery(share);
             return (
               <li key={share.id} className="space-y-2.5 rounded-xl border border-(--app-accent-200) bg-white/75 p-3">
                 <div className="flex items-center gap-3">
@@ -238,8 +77,8 @@ function SignedInAccountShareList({
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium text-(--app-accent-900)">{share.title || gallery.untitled}</p>
                     <p className="text-xs text-(--app-accent-600)">
-                      {formatDate(share.publishedAt, language)} · {share.permanent || !share.expiresAt
-                        ? gallery.permanent : gallery.expiresOn.replace('{date}', formatDate(share.expiresAt, language))}
+                      {formatShareDate(share.publishedAt, language)} · {share.permanent || !share.expiresAt
+                        ? gallery.permanent : gallery.expiresOn.replace('{date}', formatShareDate(share.expiresAt, language))}
                     </p>
                   </div>
                 </div>

@@ -401,12 +401,19 @@ export function PublishDialog({ language, isOpen, onClose, publish, initialLibra
           <div className="space-y-4">
             <div className="max-h-[60vh] space-y-5 overflow-y-auto">
             {activeAccountId ? (
+              <>
+              {/* A new tab keeps the editor and this dialog where they are. */}
+              <a href="/shares" target="_blank" rel="noopener"
+                className="inline-flex items-center gap-1 text-xs font-medium text-(--app-accent-800) underline">
+                {gallery.managerOpen}<ExternalLink size={12} />
+              </a>
               <AccountShareList key={activeAccountId} language={language} disabled={!!libraryAction}
                 onAccountIds={(ids) => {
                   if (authRef.current.isSignedIn && authRef.current.userId === activeAccountId) {
                     setAccountOwnership({ userId: activeAccountId, ids });
                   }
                 }} />
+              </>
             ) : (
               <p className="rounded-xl border border-(--app-accent-200) bg-(--app-accent-50) px-3 py-2 text-xs leading-5 text-(--app-accent-800)">
                 {gallery.accountHint}

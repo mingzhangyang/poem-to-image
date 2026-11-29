@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, CreditCard, Loader2, LogIn } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CreditCard, Loader2, LogIn } from 'lucide-react';
 import { AuthSignInButton, AuthUserButton } from '../components/auth/ClerkUi';
 import { useAppAuth } from '../context/auth';
 import { useBalance } from '../hooks/useBalance';
@@ -11,6 +11,7 @@ import { useLang } from '../hooks/useLang';
 import { usePageMetadata } from '../hooks/usePageMetadata';
 import { Logo } from '../components/logo';
 import { AccountShareList } from '../sharing/AccountShareList';
+import { galleryCopy } from '../sharing/galleryCopy';
 
 const CLERK_CONFIGURED = !!import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
@@ -178,6 +179,9 @@ export function AccountPage() {
                 language={language}
                 headingClassName="text-sm font-semibold uppercase tracking-wider text-gray-400 mb-4"
               />
+              <Link to="/shares" className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-(--app-accent-800) underline">
+                {galleryCopy[language].managerOpen}<ArrowRight className="w-4 h-4" />
+              </Link>
             </section>
 
             {/* Transaction history */}
