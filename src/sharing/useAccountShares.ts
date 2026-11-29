@@ -128,8 +128,9 @@ export function useAccountShares({ language, onAccountIds, disabled = false }: U
     }
   };
 
-  const claimAll = () => run('claim', async () => {
-    const { claimed, ownedElsewhere } = await claimShares(getToken, unclaimed);
+  /** Claims `targets` (by default every unclaimed local share) for this account. */
+  const claimAll = (targets: LocalShare[] = unclaimed) => run('claim', async () => {
+    const { claimed, ownedElsewhere } = await claimShares(getToken, targets);
     if (!active.current) return;
     rememberOwnedElsewhere(ownedElsewhere);
     for (const id of claimed) knownOwned.current.add(id);
@@ -138,7 +139,7 @@ export function useAccountShares({ language, onAccountIds, disabled = false }: U
     // the key no longer matches. Re-check it so its local state stops saying
     // "published" and the banner does not offer it again.
     const settled = new Set([...claimed, ...ownedElsewhere]);
-    const unavailable = unclaimed.filter((share) => !settled.has(share.id));
+    const unavailable = targets.filter((share) => !settled.has(share.id));
     setUnclaimed((current) => current.filter((share) => !settled.has(share.id)));
     const messages = [];
     if (claimed.length) messages.push(gallery.linked);

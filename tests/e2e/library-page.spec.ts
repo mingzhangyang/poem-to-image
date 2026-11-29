@@ -1,0 +1,202 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const KEY_A = 'a'.repeat(64);
+const KEY_B = 'b'.repeat(64);
+
+const accountShare = (id: string, title: string, galleryStatus: string) => ({
+  id, title, author: 'Li Bai',
+  publishedAt: '2026-11-27 10:00:00', expiresAt: null, permanent: true, galleryStatus,
+  url: '/s/' + id, imageUrl: '/s/' + id + '/image.jpg', cardUrl: '/s/' + id + '/card.jpg',
+});
+
+const localShare = (id: string, deleteToken: string, title: string, state: string) => ({
+  id, deleteToken, fingerprint: null, expiry: 'never', title, author: 'Du Fu', state,
+  createdAt: '2026-11-26T08:00:00.000Z', updatedAt: '2026-11-26T08:00:00.000Z',
+});
+
+async function setUp(page: Page, signedIn: boolean) {
+  await page.addInitScript((account) => {
+    localStorage.setItem('poem-to-image.onboarding-dismissed', 'true');
+    localStorage.setItem('poem-to-image.language', 'en');
+    if (account) {
+      (window as Window & { __INKPOEM_DEV_TEST_ACCOUNT?: unknown }).__INKPOEM_DEV_TEST_ACCOUNT = {
+        userId: 'user_e2e_library', token: 'e2e-token',
+      };
+    }
+  }, signedIn);
+  await page.route('**/s/*/*.jpg', (route) => route.fulfill({ status: 404 }));
+}
+
+/** Seeds this browser's share library, as if it had published these shares. */
+async function seedLocalShares(page: Page, shares: ReturnType<typeof localShare>[]) {
+  await page.goto('/about', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(async (records) => new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open('inkpoem-share-library', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('shares', { keyPath: 'id' });
+    request.onerror = () => reject(new Error('Share library failed to open'));
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction('shares', 'readwrite');
+      for (const record of records) tx.objectStore('shares').put(record);
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = () => reject(new Error('Seeding failed'));
+    };
+  }), shares);
+}
+
+async function mockAccount(page: Page) {
+  const state = {
+    shares: [accountShare('NEWESTSHARE1', 'Quiet Night Thought', 'listed'), accountShare('OLDERSHARE01', 'Moon Over the Mountain', 'none')],
+    revoked: [] as string[],
+    claimed: [] as string[],
+  };
+  await page.route('**/api/me/shares**', async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const id = path.split('/')[4];
+    if (path.endsWith('/gallery')) {
+      const status = request.method() === 'PUT' ? 'listed' : 'none';
+      state.shares = state.shares.map((item) => (item.id === id ? { ...item, galleryStatus: status } : item));
+      await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ status, eligible: true }) });
+    } else if (path === '/api/me/shares/claim') {
+      const ids = (JSON.parse(request.postData() ?? '{}') as { shares: { id: string }[] }).shares.map((share) => share.id);
+      state.claimed.push(...ids);
+      state.shares = [...ids.map((claimed) => accountShare(claimed, 'Spring View', 'none')), ...state.shares];
+      await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ claimed: ids, ownedElsewhere: [] }) });
+    } else if (request.method() === 'DELETE') {
+      state.revoked.push(id);
+      state.shares = state.shares.filter((item) => item.id !== id);
+      await route.fulfill({ contentType: 'application/json', body: '{"revoked":true}' });
+    } else if (path === '/api/me/shares/owned') {
+      await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ owned: state.claimed }) });
+    } else {
+      await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ shares: state.shares, nextCursor: null }) });
+    }
+  });
+  return state;
+}
+
+test('signed-in creators manage account shares in the library with a preview', async ({ page }, testInfo) => {
+  const mobile = testInfo.project.name === 'chromium-mobile';
+  await setUp(page, true);
+  const state = await mockAccount(page);
+  await page.goto('/library', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('heading', { name: 'Library', level: 1 })).toBeVisible();
+  const list = page.getByRole('navigation', { name: 'All artworks' });
+  await expect(list.getByRole('link', { name: /Quiet Night Thought/ })).toBeVisible();
+  // With only account shares, the list needs no group headings.
+  await expect(list.getByRole('heading')).toHaveCount(0);
+
+  // Wide screens preview the newest share straight away; narrow screens list first.
+  await expect(page.getByRole('heading', { name: 'Quiet Night Thought', level: 2 })).toBeVisible({ visible: !mobile });
+
+  await list.getByRole('link', { name: /Moon Over the Mountain/ }).click();
+  await expect(page).toHaveURL(/\/library\/OLDERSHARE01$/);
+  if (!mobile) await expect(list.getByRole('link', { name: /Moon Over the Mountain/ })).toHaveAttribute('aria-current', 'page');
+  const detail = page.getByRole('article');
+  await expect(detail.getByRole('heading', { name: 'Moon Over the Mountain' })).toBeVisible();
+  await expect(detail.getByRole('textbox', { name: 'Share link' })).toHaveValue('http://127.0.0.1:3000/s/OLDERSHARE01');
+  await expect(list).toBeVisible({ visible: !mobile });
+
+  await detail.getByRole('button', { name: 'Submit to gallery' }).click();
+  await expect(detail.getByText('Public gallery: In the gallery')).toBeVisible();
+
+  await detail.getByRole('button', { name: 'Remove this share' }).click();
+  await detail.getByRole('button', { name: 'Remove share', exact: true }).click();
+  // The revoked share leaves the list and the page returns to it.
+  await expect(page).toHaveURL(/\/library$/);
+  expect(state.revoked).toEqual(['OLDERSHARE01']);
+  await expect(page.getByRole('link', { name: /Moon Over the Mountain/ })).toHaveCount(0);
+
+  if (mobile) {
+    await page.goto('/library/NEWESTSHARE1', { waitUntil: 'domcontentloaded' });
+    await page.getByRole('link', { name: 'All artworks' }).click();
+    await expect(page).toHaveURL(/\/library$/);
+  }
+});
+
+test('signed in, browser-only shares are listed separately and can be added to the account', async ({ page }) => {
+  await setUp(page, true);
+  const state = await mockAccount(page);
+  await page.route('**/api/shares/LOCALSHARE01', (route) => route.fulfill({
+    contentType: 'application/json',
+    body: JSON.stringify({ id: 'LOCALSHARE01', title: 'Spring View', imageUrl: '/s/LOCALSHARE01/image.jpg' }),
+  }));
+  await seedLocalShares(page, [
+    localShare('LOCALSHARE01', KEY_A, 'Spring View', 'published'),
+    localShare('PENDINGSHR01', KEY_B, 'Unconfirmed', 'pending'),
+  ]);
+  await page.goto('/library', { waitUntil: 'domcontentloaded' });
+  const list = page.getByRole('navigation', { name: 'All artworks' });
+  await expect(list.getByRole('heading', { name: 'My artworks' })).toBeVisible();
+  const browserOnly = list.getByRole('region', { name: 'Shares saved only in this browser' });
+  await expect(browserOnly.getByRole('link', { name: /Unconfirmed/ })).toBeVisible();
+  await browserOnly.getByRole('link', { name: /Spring View/ }).click();
+
+  const detail = page.getByRole('article');
+  await expect(detail.getByRole('heading', { name: 'Spring View' })).toBeVisible();
+  await expect(detail.getByRole('img', { name: 'Spring View' })).toHaveAttribute('src', '/s/LOCALSHARE01/image.jpg');
+  await detail.getByRole('button', { name: 'Add to my account' }).click();
+  // The share moves into the account group and stays open.
+  await expect(page.getByRole('article').getByText('Public gallery: Not submitted')).toBeVisible();
+  expect(state.claimed).toEqual(['LOCALSHARE01']);
+  await expect(page).toHaveURL(/\/library\/LOCALSHARE01$/);
+  await page.goto('/library', { waitUntil: 'domcontentloaded' });
+  await expect(list.getByRole('region', { name: 'My artworks' }).getByRole('link', { name: /Spring View/ })).toBeVisible();
+  await expect(browserOnly.getByRole('link', { name: /Spring View/ })).toHaveCount(0);
+
+  // A share whose publication is unconfirmed offers recovery, not a preview or a claim.
+  await page.goto('/library/PENDINGSHR01', { waitUntil: 'domcontentloaded' });
+  const pending = page.getByRole('article');
+  await expect(pending.getByText('No preview until the publication is confirmed. Check its status, or remove it.')).toBeVisible();
+  await expect(pending.getByRole('button', { name: 'Check status' })).toBeVisible();
+  await expect(pending.getByRole('button', { name: 'Add to my account' })).toHaveCount(0);
+});
+
+test('signed out, the library lists and removes this browser\'s shares', async ({ page }) => {
+  await setUp(page, false);
+  let deleted = '';
+  await page.route('**/api/shares/LOCALSHARE01', async (route) => {
+    if (route.request().method() === 'DELETE') {
+      deleted = route.request().headers()['x-share-delete-token'] ?? '';
+      await route.fulfill({ contentType: 'application/json', body: '{"revoked":true}' });
+    } else {
+      await route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({ id: 'LOCALSHARE01', title: 'Spring View', imageUrl: 'https://evil.example/x.jpg' }),
+      });
+    }
+  });
+  const accountCalls: string[] = [];
+  await page.route('**/api/me/**', async (route) => {
+    accountCalls.push(route.request().url());
+    await route.fulfill({ status: 401, contentType: 'application/json', body: '{}' });
+  });
+  await seedLocalShares(page, [localShare('LOCALSHARE01', KEY_A, 'Spring View', 'published')]);
+  await page.goto('/library/LOCALSHARE01', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByText(/Signed out, the library shows the artworks published in this browser/)).toBeVisible();
+  const detail = page.getByRole('article');
+  await expect(detail.getByRole('heading', { name: 'Spring View' })).toBeVisible();
+  // A foreign image URL from the metadata is never loaded.
+  await expect(detail.getByRole('img')).toHaveCount(0);
+  await expect(detail.getByRole('button', { name: 'Add to my account' })).toHaveCount(0);
+
+  const copyKey = detail.getByRole('button', { name: 'Copy private removal key' });
+  await expect(copyKey).toBeHidden();
+  await detail.getByText('Back up removal key (for another device)').click();
+  await expect(copyKey).toBeVisible();
+
+  await detail.getByRole('button', { name: 'Remove this share' }).click();
+  await detail.getByRole('button', { name: 'Remove share', exact: true }).click();
+  await expect(page).toHaveURL(/\/library$/);
+  await expect(page.getByText('No saved shares yet.')).toBeVisible();
+  expect(deleted).toBe(KEY_A);
+  expect(accountCalls).toEqual([]);
+});
+
+test('an unknown share ID says it is not in the library', async ({ page }) => {
+  await setUp(page, true);
+  await mockAccount(page);
+  await page.goto('/library/MISSINGSHARE', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByText('This artwork is not in your account, or it was removed.')).toBeVisible();
+});

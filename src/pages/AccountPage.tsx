@@ -179,7 +179,7 @@ export function AccountPage() {
                 language={language}
                 headingClassName="text-sm font-semibold uppercase tracking-wider text-gray-400 mb-4"
               />
-              <Link to="/shares" className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-(--app-accent-800) underline">
+              <Link to="/library" className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-(--app-accent-800) underline">
                 {galleryCopy[language].managerOpen}<ArrowRight className="w-4 h-4" />
               </Link>
             </section>
