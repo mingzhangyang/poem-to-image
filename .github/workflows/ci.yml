@@ -34,8 +34,12 @@ jobs:
       - run: npm run audit:production
       - run: npm run audit:full
 
-  browser-smoke:
+  browser-smoke-shard:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     # Chromium and its Linux dependencies are bundled to avoid apt mirror/DNS failures.
     # Keep this version in sync with the package-lock.json Playwright version.
     container:
@@ -51,4 +55,15 @@ jobs:
           cache: npm
 
       - run: npm ci
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
+
+  # Preserve a single stable check that fails if any shard fails or is cancelled.
+  browser-smoke:
+    if: ${{ always() }}
+    needs: browser-smoke-shard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check browser shards
+        env:
+          SHARD_RESULT: ${{ needs.browser-smoke-shard.result }}
+        run: test "$SHARD_RESULT" = success
