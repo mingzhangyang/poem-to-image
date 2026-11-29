@@ -1,11 +1,15 @@
 import { LEGACY_TEMPLATE_STAMP_FONT } from '../fontOptions';
-import manifest from '../ornaments/manifest.json';
 import type { EditorTemplateDefinition, LogoConfig } from '../types';
 
-function ornament(ornamentId: string, positionX: number, positionY: number, size: number, opacity: number, zIndex: number): LogoConfig {
-  const item = manifest.find(entry => entry.id === ornamentId);
-  if (!item) throw new Error('Missing Xunyang ornament: ' + ornamentId);
-  return { id: 'xunyang-' + ornamentId, ornamentId, imageUrl: item.file, positionX, positionY, size, opacity, rotation: 0, aboveText: false, zIndex };
+const ORNAMENT_IMAGES = {
+  'maple-leaf': '/ornaments/maple-leaf.webp',
+  'full-moon': '/ornaments/full-moon.webp',
+  'fishing-boat': '/ornaments/fishing-boat.webp',
+  silvergrass: '/ornaments/silvergrass.svg',
+} as const;
+
+function ornament(ornamentId: keyof typeof ORNAMENT_IMAGES, positionX: number, positionY: number, size: number, opacity: number, zIndex: number): LogoConfig {
+  return { id: 'xunyang-' + ornamentId, ornamentId, imageUrl: ORNAMENT_IMAGES[ornamentId], positionX, positionY, size, opacity, rotation: 0, aboveText: false, zIndex };
 }
 
 // Moonlit river paper with four independent, reusable ornament layers.
