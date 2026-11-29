@@ -87,8 +87,9 @@ test('signed-in creators manage account shares in the library with a preview', a
   // With only account shares, the list needs no group headings.
   await expect(list.getByRole('heading')).toHaveCount(0);
 
-  // Wide screens preview the newest share straight away; narrow screens list first.
+  // Wide screens open the newest share and record it in the URL. Narrow screens list first.
   await expect(page.getByRole('heading', { name: 'Quiet Night Thought', level: 2 })).toBeVisible({ visible: !mobile });
+  if (!mobile) await expect(page).toHaveURL(/\/library\/NEWESTSHARE1$/);
 
   await list.getByRole('link', { name: /Moon Over the Mountain/ }).click();
   await expect(page).toHaveURL(/\/library\/OLDERSHARE01$/);
@@ -103,8 +104,9 @@ test('signed-in creators manage account shares in the library with a preview', a
 
   await detail.getByRole('button', { name: 'Remove this share' }).click();
   await detail.getByRole('button', { name: 'Remove share', exact: true }).click();
-  // The revoked share leaves the list and the page returns to it.
-  await expect(page).toHaveURL(/\/library$/);
+  // The revoked share leaves the list. A phone returns to the list; a wide
+  // screen opens the next artwork so the address still matches the preview.
+  await expect(page).toHaveURL(mobile ? /\/library$/ : /\/library\/NEWESTSHARE1$/);
   expect(state.revoked).toEqual(['OLDERSHARE01']);
   await expect(page.getByRole('link', { name: /Moon Over the Mountain/ })).toHaveCount(0);
 
