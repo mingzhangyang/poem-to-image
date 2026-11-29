@@ -54,6 +54,7 @@ async function mockAccount(page: Page, shares = [
     listRequests: [] as (string | null)[],
     detailRequests: [] as string[],
     detailFailure: 0,
+    holdPage: null as (() => Promise<void>) | null,
   };
   await page.route('**/api/me/shares**', async (route) => {
     const request = route.request();
@@ -85,7 +86,11 @@ async function mockAccount(page: Page, shares = [
       const offset = cursor ? Number(cursor) : 0;
       const shares = state.shares.slice(offset, offset + 50);
       const nextCursor = offset + 50 < state.shares.length ? String(offset + 50) : null;
-      await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ shares, nextCursor }) });
+      // Capture the page before holding its response, like a server that
+      // has already read the rows while a mutation is still in flight.
+      const body = JSON.stringify({ shares, nextCursor });
+      if (cursor) await state.holdPage?.();
+      await route.fulfill({ contentType: 'application/json', body });
     }
   });
   return state;
@@ -160,6 +165,57 @@ test('a direct artwork lookup distinguishes a transient failure from not found',
   await expect(page.getByRole('article')).toHaveCount(0);
   expect(state.detailRequests.at(-1)).toBe(missingId);
 });
+
+for (const operation of ['revoke', 'submit', 'withdraw'] as const) {
+  test(`delayed pagination cannot undo a successful ${operation} of a deep-linked artwork`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'chromium-mobile', 'Concurrent list and detail controls are desktop-only.');
+    await setUp(page, true);
+    const shares = [...pagedShares(), accountShare('PAGED0000052', 'Artwork 52', 'none')];
+    if (operation === 'withdraw') shares[50]!.galleryStatus = 'listed';
+    const state = await mockAccount(page, shares);
+    let releasePage!: () => void;
+    const heldPage = new Promise<void>((resolve) => { releasePage = resolve; });
+    state.holdPage = () => heldPage;
+
+    await page.goto('/library/' + oldestId, { waitUntil: 'domcontentloaded' });
+    const list = page.getByRole('navigation', { name: 'All artworks' });
+    const detail = page.getByRole('article');
+    const oldest = list.getByRole('link', { name: /^Artwork 51\b/ });
+    await expect(detail.getByRole('heading', { name: 'Artwork 51' })).toBeVisible();
+    expect(state.detailRequests).toEqual([oldestId]);
+    await expect(list.getByRole('link', { name: /^Artwork 52\b/ })).toHaveCount(0);
+
+    const expectedStatus = operation === 'submit' ? 'In the gallery' : 'Not submitted';
+    try {
+      await list.getByRole('button', { name: 'Load more' }).click();
+      await expect.poll(() => state.listRequests).toEqual([null, '50']);
+      if (operation === 'revoke') {
+        await detail.getByRole('button', { name: 'Remove this share' }).click();
+        await detail.getByRole('button', { name: 'Remove share', exact: true }).click();
+        await expect(page).toHaveURL(/\/library\/PAGED0000001$/);
+        expect(state.revoked).toEqual([oldestId]);
+        await expect(oldest).toHaveCount(0);
+      } else {
+        await detail.getByRole('button', { name: operation === 'submit' ? 'Submit to gallery' : 'Withdraw from gallery' }).click();
+        await expect(detail.getByText('Public gallery: ' + expectedStatus)).toBeVisible();
+      }
+    } finally {
+      releasePage();
+    }
+
+    // A second row proves the delayed page was actually merged, not discarded.
+    await expect(list.getByRole('link', { name: /^Artwork 52\b/ })).toBeVisible();
+    await expect(list.getByRole('button', { name: 'Load more' })).toHaveCount(0);
+    if (operation === 'revoke') {
+      await expect(oldest).toHaveCount(0);
+      await expect(page).toHaveURL(/\/library\/PAGED0000001$/);
+    } else {
+      await expect(oldest).toHaveCount(1);
+      await expect(detail.getByText('Public gallery: ' + expectedStatus)).toBeVisible();
+      await expect(detail.getByRole('button', { name: operation === 'submit' ? 'Withdraw from gallery' : 'Submit to gallery' })).toBeEnabled();
+    }
+  });
+}
 
 test('signed-in creators manage account shares in the library with a preview', async ({ page }, testInfo) => {
   const mobile = testInfo.project.name === 'chromium-mobile';

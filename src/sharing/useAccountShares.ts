@@ -45,6 +45,9 @@ export function useAccountShares({ language, detailId, onAccountIds, disabled = 
   const [copiedId, setCopiedId] = useState('');
   const [confirmingId, setConfirmingId] = useState('');
   const loadTicket = useRef(0);
+  // A page may have been read before a concurrent mutation completed. Only
+  // retain overrides for that request; future pages can use fresh server data.
+  const pageMutations = useRef<Map<string, AccountShare['galleryStatus'] | null> | null>(null);
   const active = useRef(false);
   const knownOwned = useRef(new Set<string>());
   const onAccountIdsRef = useRef(onAccountIds);
@@ -132,21 +135,31 @@ export function useAccountShares({ language, detailId, onAccountIds, disabled = 
   };
 
   const loadMore = async () => {
-    if (!nextCursor || loadingMore) return;
+    if (!nextCursor || loadingMore || pageMutations.current) return;
     const ticket = loadTicket.current;
+    const mutations = new Map<string, AccountShare['galleryStatus'] | null>();
+    pageMutations.current = mutations;
     setLoadingMore(true);
     setError('');
     try {
       const page = await fetchAccountShares(getToken, nextCursor);
       if (ticket !== loadTicket.current) return;
+      // Snapshot the reconciliation before scheduling the React update. A
+      // later mutation will update the merged list through its own setter.
+      const incoming = page.shares.flatMap((share) => {
+        const status = mutations.get(share.id);
+        if (status === null) return []; // Successfully revoked during this request.
+        return [status === undefined ? share : { ...share, galleryStatus: status }];
+      });
       setShares((current) => {
         const seen = new Set(current?.map((share) => share.id));
-        return [...(current ?? []), ...page.shares.filter((share) => !seen.has(share.id))];
+        return [...(current ?? []), ...incoming.filter((share) => !seen.has(share.id))];
       });
       setNextCursor(page.nextCursor);
     } catch {
       if (ticket === loadTicket.current) setError(gallery.accountLoadError);
     } finally {
+      pageMutations.current = null;
       setLoadingMore(false);
     }
   };
@@ -197,6 +210,7 @@ export function useAccountShares({ language, detailId, onAccountIds, disabled = 
         await markLocalShareRevokedSafely(share.id, local.deleteToken);
         removePublishCredentialsSafely(share.id, local.deleteToken);
       }
+      pageMutations.current?.set(share.id, null);
       setRemovedId(share.id);
       setShares((current) => current?.filter((item) => item.id !== share.id) ?? null);
       setDetailLookup((current) => current?.id === share.id ? null : current);
@@ -207,6 +221,7 @@ export function useAccountShares({ language, detailId, onAccountIds, disabled = 
     const status = isInGallery(share)
       ? await withdrawGalleryListing(getToken, share.id)
       : await requestGalleryListing(getToken, share.id);
+    pageMutations.current?.set(share.id, status);
     setShares((current) => current?.map((item) => (item.id === share.id ? { ...item, galleryStatus: status } : item)) ?? null);
     setDetailLookup((current) => current?.share?.id === share.id
       ? { ...current, share: { ...current.share, galleryStatus: status } } : current);
