@@ -82,6 +82,7 @@ interface UseTemplateManagerParams {
   poemStyle: PoemLayerStyle;
   editorDocument: EditorDocument;
   applyEditorTemplate: (template: EditorTemplateParts, sections?: EditorTemplateSections) => void;
+  selectCanvasPreset: (id: string) => void;
   /** Shows a sidebar panel on the user's behalf. */
   showPanel: ShowPanel;
   customTemplates: CustomTemplatesState;
@@ -191,6 +192,7 @@ export function useTemplateManager({
   poemStyle,
   editorDocument,
   applyEditorTemplate,
+  selectCanvasPreset,
   showPanel,
   customTemplates,
 }: UseTemplateManagerParams) {
@@ -234,10 +236,11 @@ export function useTemplateManager({
   const handleApplyTemplate = useCallback(
     (templateId: EditorTemplateId) => {
       if (!applyTemplateById(templateId)) return;
+      if (templateId === 'xunyang-autumn-moon') selectCanvasPreset('classic-16x9');
       selectionIntentRef.current.invalidate();
       customTemplates.clearActiveCustomTemplate();
     },
-    [applyTemplateById, customTemplates],
+    [applyTemplateById, customTemplates, selectCanvasPreset],
   );
 
   const handleApplyCustomTemplate = useCallback(

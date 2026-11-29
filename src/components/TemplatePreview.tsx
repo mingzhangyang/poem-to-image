@@ -103,6 +103,12 @@ export function TemplatePreview({
           }}
         />
       ) : null}
+      {template.id === 'xunyang-autumn-moon' && template.decorations.logos.map((logo) => (
+        <img key={logo.id} src={logo.imageUrl} alt="" aria-hidden="true" loading="lazy"
+          data-testid="xunyang-preview-ornament"
+          className="pointer-events-none absolute object-contain"
+          style={{ left: `${logo.positionX}%`, top: `${logo.positionY}%`, width: `${logo.size / 1920 * 100}%`, opacity: logo.opacity, transform: `translate(-${logo.positionX}%, -${logo.positionY}%) rotate(${logo.rotation}deg)` }} />
+      ))}
       {showPoemSample ? (
         <div
           aria-hidden="true"
@@ -117,8 +123,8 @@ export function TemplatePreview({
             color: template.typography.textColor,
             fontFamily: template.typography.fontFamily,
             fontSize: template.typography.writingMode === 'vertical-rl' ? '16px' : '17px',
-            lineHeight: 1.75,
-            letterSpacing: template.typography.writingMode === 'vertical-rl' ? '2px' : '1px',
+            lineHeight: template.id === 'xunyang-autumn-moon' ? 1.15 : 1.75,
+            letterSpacing: template.id === 'xunyang-autumn-moon' ? '0px' : template.typography.writingMode === 'vertical-rl' ? '2px' : '1px',
             writingMode: template.typography.writingMode,
             textAlign: 'center',
             textShadow: getPreviewTextShadow(template),
