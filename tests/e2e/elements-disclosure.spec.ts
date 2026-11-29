@@ -1,17 +1,18 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { openPanel } from './helpers/sidebarNavigation';
 
-test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
+async function openElements(page: Page, language: 'en' | 'zh-CN') {
+  await page.addInitScript((language) => {
     localStorage.setItem('poem-to-image.onboarding-dismissed', 'true');
-    localStorage.setItem('poem-to-image.language', 'en');
-  });
+    localStorage.setItem('poem-to-image.language', language);
+  }, language);
   await page.route('**/api/billing/packages', route => route.fulfill({ json: { packages: [] } }));
   await page.goto('/');
-  await openPanel(page, 'Decor');
-});
+  await openPanel(page, language === 'en' ? 'Decor' : '元素');
+}
 
 test('selecting and duplicating placed ornaments keeps the asset library collapsed', async ({ page }) => {
+  await openElements(page, 'en');
   const library = page.getByRole('region', { name: 'Asset library' });
   const placed = page.getByRole('region', { name: 'Added elements' });
   const gallery = library.getByRole('button', { name: /^Ornaments/ });
@@ -49,13 +50,15 @@ test('selecting and duplicating placed ornaments keeps the asset library collaps
 });
 
 test('seal visibility toggle retains collapsed fine-tuning and seal values', async ({ page }) => {
-  const actions = page.getByRole('group', { name: 'Add elements' });
-  const placed = page.getByRole('region', { name: 'Added elements' });
-  const toggle = actions.getByRole('checkbox', { name: 'Show Stamp' });
-  const advanced = placed.getByRole('button', { name: 'Fine-tune seal settings' });
-  const size = placed.getByRole('slider', { name: 'Stamp Size' });
-  const rotation = placed.getByRole('slider', { name: 'Stamp Rotation' });
-  const opacity = placed.getByRole('slider', { name: 'Stamp Opacity' });
+  // The seal editor is intentionally available only in CJK locales.
+  await openElements(page, 'zh-CN');
+  const actions = page.getByRole('group', { name: '添加元素' });
+  const placed = page.getByRole('region', { name: '已添加元素' });
+  const toggle = actions.getByRole('checkbox', { name: '显示印章' });
+  const advanced = placed.getByRole('button', { name: '精细调整' });
+  const size = placed.getByRole('slider', { name: '印章大小' });
+  const rotation = placed.getByRole('slider', { name: '印章角度' });
+  const opacity = placed.getByRole('slider', { name: '印章透明度' });
 
   await toggle.check();
   await expect(advanced).toHaveAttribute('aria-expanded', 'true');
@@ -67,7 +70,7 @@ test('seal visibility toggle retains collapsed fine-tuning and seal values', asy
   await expect(rotation).toHaveCount(0);
   await toggle.uncheck();
   await expect(advanced).toHaveCount(0);
-  await expect(placed.getByText('No elements yet')).toBeVisible();
+  await expect(placed.getByText('尚未添加元素')).toBeVisible();
 
   await toggle.check();
   await expect(advanced).toHaveAttribute('aria-expanded', 'false');
