@@ -27,8 +27,8 @@ export const xunyangAutumnMoonTemplates: EditorTemplateDefinition[] = [{
   },
   typography: {
     fontFamily: '"Noto Serif SC", serif', fontSize: 28, textColor: '#243d42',
-    textAlign: 'center', writingMode: 'horizontal-tb', padding: 130,
-    lineHeight: 1.65, letterSpacing: 1, columns: 1, columnGap: 28,
+    textAlign: 'center', writingMode: 'vertical-rl', padding: 90,
+    lineHeight: 1, letterSpacing: 0, columns: 1, columnGap: 12,
     textShadowEnabled: false, textShadowColor: '#f3eee0', textShadowBlur: 0,
     textShadowOffsetX: 0, textShadowOffsetY: 0,
   },

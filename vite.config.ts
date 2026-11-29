@@ -10,7 +10,7 @@ export default defineConfig({
       name: 'ornament-thumbnails',
       buildStart: generateOrnamentThumbnails,
       async handleHotUpdate({ file }) {
-        if (file.endsWith('/src/ornaments/manifest.json') || /\/public\/ornaments\/[^/]+\.(png|webp)$/i.test(file)) {
+        if (file.endsWith('/src/ornaments/manifest.json') || /\/public\/ornaments\/[^/]+\.(png|webp|svg)$/i.test(file)) {
           await generateOrnamentThumbnails();
         }
       },
