@@ -191,10 +191,10 @@ export function TypographyPanel({ language, t, typography }: TypographyPanelProp
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-(--app-accent-500) mb-1">{t('lineHeight')} ({typography.lineHeight})</label>
+                  <label className="block text-xs text-(--app-accent-500) mb-1">{t(typography.writingMode === 'vertical-rl' ? 'verticalCharacterPitch' : 'lineHeight')} ({typography.lineHeight})</label>
                   <input
                     type="range"
-                    aria-label={t('lineHeight')}
+                    aria-label={t(typography.writingMode === 'vertical-rl' ? 'verticalCharacterPitch' : 'lineHeight')}
                     aria-valuetext={String(typography.lineHeight)}
                     min="0.85"
                     max="3"
