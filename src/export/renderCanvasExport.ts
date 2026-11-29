@@ -147,7 +147,7 @@ function drawHorizontalLine(
   startY: number,
   letterSpacing: number,
 ) {
-  if (letterSpacing <= 0) {
+  if (letterSpacing === 0) {
     ctx.fillText(text || ' ', startX, startY);
     return;
   }

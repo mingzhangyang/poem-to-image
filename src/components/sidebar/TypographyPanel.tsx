@@ -196,9 +196,9 @@ export function TypographyPanel({ language, t, typography }: TypographyPanelProp
                     type="range"
                     aria-label={t('lineHeight')}
                     aria-valuetext={String(typography.lineHeight)}
-                    min="1"
+                    min="0.85"
                     max="3"
-                    step="0.1"
+                    step="0.05"
                     value={typography.lineHeight}
                     onChange={(event) => typography.onLineHeightChange(Number(event.target.value))}
                     className="app-range"
@@ -213,7 +213,7 @@ export function TypographyPanel({ language, t, typography }: TypographyPanelProp
                     type="range"
                     aria-label={t('letterSpacing')}
                     aria-valuetext={`${typography.letterSpacing}px`}
-                    min="0"
+                    min="-8"
                     max="20"
                     value={typography.letterSpacing}
                     onChange={(event) => typography.onLetterSpacingChange(Number(event.target.value))}
