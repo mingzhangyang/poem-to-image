@@ -58,10 +58,10 @@ test('anonymous creators publish without an account and are not offered the gall
   await dialog.getByRole('button', { name: 'Publish artwork', exact: true }).click();
   const done = page.getByRole('dialog', { name: 'Your artwork is published' });
   await expect(done).toBeVisible({ timeout: 45_000 });
-  await expect(done.getByText('You can remove this share at any time from My shares in this browser.')).toBeVisible();
+  await expect(done.getByText('You can remove this share at any time from the Library in this browser.')).toBeVisible();
 
-  await done.getByRole('button', { name: 'My shares' }).click();
-  const library = page.getByRole('dialog', { name: 'My shares' });
+  await done.getByRole('button', { name: 'Library' }).click();
+  const library = page.getByRole('dialog', { name: 'Library' });
   await expect(library.getByText(/Sign in before publishing to keep artworks in your account/)).toBeVisible();
   // The removal key stays available, but out of the way.
   const copyKey = library.getByRole('button', { name: 'Copy private removal key' });
@@ -138,8 +138,8 @@ test('signed-in creators save shares to their account and can submit them to the
   expect(calls.some((call) => call.method === 'PUT' && call.path === '/api/me/shares/' + published.id + '/gallery')).toBe(true);
   expect(calls.every((call) => !call.path.includes(published.token))).toBe(true);
 
-  await done.getByRole('button', { name: 'My shares' }).click();
-  const library = page.getByRole('dialog', { name: 'My shares' });
+  await done.getByRole('button', { name: 'Library' }).click();
+  const library = page.getByRole('dialog', { name: 'Library' });
   await expect(library.getByRole('heading', { name: 'My artworks' })).toBeVisible();
   await expect(library.getByText('Public gallery: In the gallery')).toBeVisible();
   // The account share is not listed again as a browser-only share.

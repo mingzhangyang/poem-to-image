@@ -7,6 +7,7 @@ import { removePublishCredentialsSafely } from '../sharing/publishProtocol';
 import { findLocalShare, markLocalShareRevokedSafely } from '../sharing/shareLibrary';
 import { REPORT_REASONS, reportShare, type ReportReason } from '../sharing/galleryApi';
 import { galleryCopy } from '../sharing/galleryCopy';
+import { RevokeConfirm } from '../sharing/RevokeConfirm';
 
 interface PublicArtwork {
   id: string; title: string; author: string; createdAt: string;
@@ -25,6 +26,7 @@ export default function ShareViewerPage() {
   const [retryCount, setRetryCount] = useState(0);
   const [copied, setCopied] = useState(false);
   const [revoking, setRevoking] = useState(false);
+  const [confirmingRevoke, setConfirmingRevoke] = useState(false);
   const [error, setError] = useState('');
   const [deleteToken, setDeleteToken] = useState<string | null>(null);
   const [manualToken, setManualToken] = useState('');
@@ -79,7 +81,8 @@ export default function ShareViewerPage() {
   };
   const handleRevoke = async () => {
     const token = deleteToken ?? manualToken.trim();
-    if (!/^[a-f0-9]{64}$/.test(token) || !artwork || revoking || !window.confirm(copy.revokeConfirm)) return;
+    if (!/^[a-f0-9]{64}$/.test(token) || !artwork || revoking) return;
+    setConfirmingRevoke(false);
     setRevoking(true); setError('');
     try {
       const response = await fetch('/api/shares/' + artwork.id, {
@@ -156,11 +159,15 @@ export default function ShareViewerPage() {
                 </details>
               ) : null}
               {deleteToken || /^[a-f0-9]{64}$/.test(manualToken.trim()) ? (
-                <button type="button" onClick={() => void handleRevoke()} disabled={revoking}
-                  className="mt-4 inline-flex items-center gap-2 text-xs text-red-700 underline disabled:opacity-50">
-                  {revoking ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
-                  {revoking ? copy.revoking : copy.revoke}
-                </button>
+                <div className="mt-4">
+                  <RevokeConfirm confirming={confirmingRevoke} disabled={revoking}
+                    onRequest={() => setConfirmingRevoke(true)} onCancel={() => setConfirmingRevoke(false)}
+                    onConfirm={() => void handleRevoke()}
+                    triggerClassName="inline-flex items-center gap-2 text-xs text-red-700 underline disabled:opacity-50"
+                    trigger={<>{revoking ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+                      {revoking ? copy.revoking : copy.revoke}</>}
+                    message={copy.revokeConfirm} confirmLabel={copy.revokeConfirmAction} cancelLabel={copy.cancel} />
+                </div>
               ) : null}
               {error ? <p role="alert" className="mt-2 text-sm text-red-700">{error}</p> : null}
             </div>

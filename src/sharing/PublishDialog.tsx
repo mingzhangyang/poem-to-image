@@ -7,10 +7,11 @@ import { AccountShareList } from './AccountShareList';
 import { claimShares, requestGalleryListing } from './accountSharesApi';
 import { galleryCopy } from './galleryCopy';
 import { removePublishCredentialsSafely } from './publishProtocol';
+import { RevokeConfirm } from './RevokeConfirm';
 import {
-  checkLocalShareStatus, listLocalShares, markLocalSharePublished,
-  markLocalShareRevokedSafely, type LocalShare,
+  markLocalSharePublished, markLocalShareRevokedSafely,
 } from './shareLibrary';
+import { useLocalShares } from './useLocalShares';
 import type { Language } from '../translations';
 
 export interface PublishedShare {
@@ -60,11 +61,6 @@ export function PublishDialog({ language, isOpen, onClose, publish, initialLibra
   const [backupConfirmed, setBackupConfirmed] = useState(false);
   const [error, setError] = useState('');
   const [showLibrary, setShowLibrary] = useState(initialLibrary);
-  const [records, setRecords] = useState<LocalShare[]>([]);
-  const [libraryBusy, setLibraryBusy] = useState(false);
-  const [libraryAction, setLibraryAction] = useState('');
-  const [libraryError, setLibraryError] = useState('');
-  const [exposedKey, setExposedKey] = useState<string | null>(null);
   const [submitToGallery, setSubmitToGallery] = useState(false);
   // What happened after a confirmed publication: saving it to the signed-in
   // account, and the optional gallery submission (which needs the account).
@@ -74,7 +70,6 @@ export function PublishDialog({ language, isOpen, onClose, publish, initialLibra
     { pending: true } | { pending: false; linked: boolean; gallery: 'submitted' | 'failed' | 'pending' | 'rejected' | null } | null
   >(null);
   const [accountOwnership, setAccountOwnership] = useState<{ userId: string; ids: ReadonlySet<string> } | null>(null);
-  const libraryLoadRef = useRef(0);
   // Bumped whenever an account publication outcome becomes stale (dialog
   // closed or unmounted, a new publication started), so a late response
   // cannot write a notice that belongs to an earlier publication.
@@ -92,6 +87,8 @@ export function PublishDialog({ language, isOpen, onClose, publish, initialLibra
   // Uncertain publications already have a committed IndexedDB owner record.
   // Only failed local publication-state persistence requires external backup.
   const needsBackup = !!result?.recoveryRequired && !backupConfirmed;
+  const local = useLocalShares({ language, enabled: isOpen && showLibrary });
+  const { records, action: libraryAction, exposedKey } = local;
   const canClose = !inFlightRef.current && !publishing && !recoveryBusy
     && !libraryAction && !needsBackup;
   const close = () => { if (canClose) onClose(); };
@@ -114,8 +111,6 @@ export function PublishDialog({ language, isOpen, onClose, publish, initialLibra
       setRecoveryCopied(false);
       setBackupConfirmed(false);
       setError('');
-      setLibraryError('');
-      setExposedKey(null);
       setSubmitToGallery(false);
       afterPublishRef.current += 1;
       setAfterPublish(null);
@@ -124,21 +119,6 @@ export function PublishDialog({ language, isOpen, onClose, publish, initialLibra
     }
   }, [isOpen, initialLibrary]);
 
-  useEffect(() => {
-    if (!isOpen || !showLibrary) return;
-    const ticket = ++libraryLoadRef.current;
-    let active = true;
-    setLibraryBusy(true);
-    setLibraryError('');
-    void listLocalShares().then((all) => {
-      if (active && ticket === libraryLoadRef.current) setRecords(all);
-    }).catch(() => {
-      if (active && ticket === libraryLoadRef.current) setLibraryError(copy.recoveryStorageUnavailable);
-    }).finally(() => {
-      if (active && ticket === libraryLoadRef.current) setLibraryBusy(false);
-    });
-    return () => { active = false; };
-  }, [isOpen, showLibrary, copy.recoveryStorageUnavailable]);
 
   /** Start claiming the share (and the optional gallery submission) without
    * blocking the caller. Only the latest publication may report its outcome. */
@@ -167,7 +147,7 @@ export function PublishDialog({ language, isOpen, onClose, publish, initialLibra
       return authRef.current.isSignedIn && authRef.current.userId === intent.userId ? token : null;
     };
     // Both requests time out (accountSharesApi), which counts as a failure:
-    // the creator can add the share or resubmit it from My shares.
+    // the creator can add the share or resubmit it from the library.
     let linked: boolean;
     let galleryOutcome: 'submitted' | 'failed' | 'pending' | 'rejected' | null = null;
     try {
@@ -181,7 +161,7 @@ export function PublishDialog({ language, isOpen, onClose, publish, initialLibra
         const status = await requestGalleryListing(getPublicationToken, published.id);
         galleryOutcome = status === 'listed' ? 'submitted' : status === 'none' ? 'failed' : status;
       } catch {
-        // The share itself is live; the creator can resubmit from My shares.
+        // The share itself is live; the creator can resubmit from the library.
         galleryOutcome = 'failed';
       }
     }
@@ -292,60 +272,6 @@ export function PublishDialog({ language, isOpen, onClose, publish, initialLibra
     }
   };
 
-  const refreshRecords = async () => {
-    setRecords(await listLocalShares());
-  };
-
-  const handleCheckLocal = async (share: LocalShare) => {
-    if (libraryAction) return;
-    setLibraryAction(share.id);
-    setLibraryError('');
-    try {
-      const status = await checkLocalShareStatus(share);
-      await refreshRecords();
-      // Do not leave the misleading "Published" status in IndexedDB after a
-      // 404 or missing image. The key is deliberately retained for recovery.
-      if (status !== 'published') {
-        setLibraryError(copy.libraryNotConfirmed + ' (' + share.id + ')');
-      }
-    } catch (caught) {
-      setLibraryError(caught instanceof Error ? caught.message : copy.loadError);
-    } finally {
-      setLibraryAction('');
-    }
-  };
-
-  const handleRemoveLocal = async (share: LocalShare) => {
-    if (libraryAction || !window.confirm(copy.revokeConfirm)) return;
-    setLibraryAction(share.id);
-    setLibraryError('');
-    try {
-      const response = await fetch('/api/shares/' + encodeURIComponent(share.id), {
-        method: 'DELETE', headers: { 'X-Share-Delete-Token': share.deleteToken },
-      });
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      await markLocalShareRevokedSafely(share.id, share.deleteToken);
-      removePublishCredentialsSafely(share.id, share.deleteToken);
-      setRecords((current) => current.filter((item) => item.id !== share.id));
-      setExposedKey(null);
-    } catch (caught) {
-      const detail = caught instanceof Error ? caught.message : '';
-      setLibraryError(copy.recoveryRevokeFailed + (detail ? ' (' + detail + ')' : ''));
-    } finally {
-      setLibraryAction('');
-    }
-  };
-
-  const handleCopyLocal = async (value: string, revealId?: string) => {
-    try { await navigator.clipboard.writeText(value); }
-    catch {
-      // Display the private key only on explicit request when clipboard access
-      // is denied. Never append it to a public URL or browser history.
-      if (revealId) setExposedKey(revealId);
-      else setLibraryError(copy.copyFailed);
-    }
-  };
-
   if (!isOpen) return null;
 
   return (
@@ -397,12 +323,19 @@ export function PublishDialog({ language, isOpen, onClose, publish, initialLibra
           <div className="space-y-4">
             <div className="max-h-[60vh] space-y-5 overflow-y-auto">
             {activeAccountId ? (
+              <>
+              {/* A new tab keeps the editor and this dialog where they are. */}
+              <a href="/library" target="_blank" rel="noopener"
+                className="inline-flex items-center gap-1 text-xs font-medium text-(--app-accent-800) underline">
+                {gallery.managerOpen}<ExternalLink size={12} />
+              </a>
               <AccountShareList key={activeAccountId} language={language} disabled={!!libraryAction}
                 onAccountIds={(ids) => {
                   if (authRef.current.isSignedIn && authRef.current.userId === activeAccountId) {
                     setAccountOwnership({ userId: activeAccountId, ids });
                   }
                 }} />
+              </>
             ) : (
               <p className="rounded-xl border border-(--app-accent-200) bg-(--app-accent-50) px-3 py-2 text-xs leading-5 text-(--app-accent-800)">
                 {gallery.accountHint}
@@ -414,9 +347,9 @@ export function PublishDialog({ language, isOpen, onClose, publish, initialLibra
             {!isSignedIn || localRecords.length > 0 ? (
               <p className="text-xs leading-5 text-(--app-accent-600)">{copy.libraryLocalOnly}</p>
             ) : null}
-            {libraryBusy ? <p role="status" className="text-sm text-(--app-accent-700)">{copy.loading}</p> : null}
-            {libraryError ? <p role="alert" className="text-sm text-red-700">{libraryError}</p> : null}
-            {!isSignedIn && !libraryBusy && records.length === 0 ? (
+            {local.loading ? <p role="status" className="text-sm text-(--app-accent-700)">{copy.loading}</p> : null}
+            {local.error ? <p role="alert" className="text-sm text-red-700">{local.error}</p> : null}
+            {!isSignedIn && !local.loading && records.length === 0 ? (
               <p className="rounded-xl border border-(--app-accent-200) p-4 text-sm text-(--app-accent-700)">{copy.libraryEmpty}</p>
             ) : null}
             <div className="space-y-3">
@@ -436,18 +369,22 @@ export function PublishDialog({ language, isOpen, onClose, publish, initialLibra
                     {new URL('/s/' + share.id, window.location.origin).toString()}
                   </a>
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" onClick={() => void handleCopyLocal(new URL('/s/' + share.id, window.location.origin).toString())}
+                    <button type="button" onClick={() => void local.copyText(new URL('/s/' + share.id, window.location.origin).toString())}
                       className="app-button-secondary rounded-lg px-3 py-2 text-xs">{copy.copy}</button>
-                    <button type="button" disabled={!!libraryAction} onClick={() => void handleCheckLocal(share)}
+                    <button type="button" disabled={!!libraryAction} onClick={() => void local.check(share)}
                       className="app-button-secondary rounded-lg px-3 py-2 text-xs disabled:opacity-50">
                       {libraryAction === share.id ? copy.loading : copy.libraryCheck}
                     </button>
-                    <button type="button" disabled={!!libraryAction} onClick={() => void handleRemoveLocal(share)}
-                      className="rounded-lg border border-red-200 px-3 py-2 text-xs text-red-800 disabled:opacity-50">{copy.revoke}</button>
+                    <RevokeConfirm confirming={local.confirmingId === share.id} disabled={!!libraryAction}
+                      onRequest={() => local.setConfirmingId(share.id)} onCancel={() => local.setConfirmingId('')}
+                      onConfirm={() => void local.remove(share)}
+                      triggerClassName="rounded-lg border border-red-200 px-3 py-2 text-xs text-red-800 disabled:opacity-50"
+                      trigger={libraryAction === share.id ? copy.revoking : copy.revoke}
+                      message={copy.revokeConfirm} confirmLabel={copy.revokeConfirmAction} cancelLabel={copy.cancel} />
                   </div>
                   <details className="text-xs text-(--app-accent-700)">
                     <summary className="cursor-pointer select-none">{gallery.advancedKey}</summary>
-                    <button type="button" onClick={() => void handleCopyLocal(share.deleteToken, share.id)}
+                    <button type="button" onClick={() => void local.copyText(share.deleteToken, share.id)}
                       className="app-button-secondary mt-2 rounded-lg px-3 py-2 text-xs">{copy.recoveryCopy}</button>
                   </details>
                   {exposedKey === share.id ? (
@@ -465,7 +402,6 @@ export function PublishDialog({ language, isOpen, onClose, publish, initialLibra
             <button type="button" disabled={!!libraryAction}
               onClick={() => {
                 setShowLibrary(false);
-                setLibraryError('');
                 setResult(null);
                 setRevoked(false);
                 setError('');

@@ -74,7 +74,7 @@ test('local keys stay accessible on failed ownership lookup after account switch
     }
   });
   await page.goto(fixture + '?library=1');
-  const library = page.getByRole('dialog', { name: 'My shares' });
+  const library = page.getByRole('dialog', { name: 'Library' });
   const localArtwork = library.getByText('Local artwork', { exact: true });
   const revoke = library.getByRole('button', { name: 'Remove this share', exact: true });
   await expect(localArtwork).toBeVisible();
