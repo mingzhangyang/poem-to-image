@@ -217,6 +217,7 @@ const ja: TranslationMessages = {
     presetSizes: "プリセットサイズ",
     customSize: "カスタム",
     content: "コンテンツ",
+    typographyGlobal: "全体",
     poemTitle: "タイトル",
     poemAuthor: "作者",
     poemBody: "本文",

@@ -13,17 +13,23 @@ const locales = { de, es, fr, ja, ko, 'zh-CN': zhCN, 'zh-TW': zhTW } as const;
 
 const allowedEnglishMatches: Record<keyof typeof locales, ReadonlySet<string>> = {
   de: new Set([
+    // "Global" is also a natural localized typography scope label.
+    'typographyGlobal',
     'appTitle', 'templateModernMinimal', 'templateCyberpunk', 'templateSeriesEditorial',
     'relativePosition', 'bgTransparent', 'horizontal', 'layout', 'navTypographyShort', 'logos', 'addTextShort',
     'horiz', 'vert', 'exportFormatPng', 'exportFormatJpg', 'exportFormatWebp',
     'exportTargetStory', 'exportQualityStandard', 'exportQualityUltraHd', 'quickExport', 'credits',
   ]),
   es: new Set([
+    // "Global" is also a natural localized typography scope label.
+    'typographyGlobal',
     'appTitle', 'templateCyberpunk', 'horizontal', 'vertical', 'borderDouble', 'borderFractal',
     'logos', 'horiz', 'vert', 'exportFormatPng', 'exportFormatJpg', 'exportFormatWebp',
     'exportTargetStory', 'exportQualityStandard', 'exportQualityUltraHd', 'contact', 'signatureColor',
   ]),
   fr: new Set([
+    // "Global" is also a natural localized typography scope label.
+    'typographyGlobal',
     'appTitle', 'templateCyberpunk', 'bgTransparent', 'bgImage', 'horizontal',
     'vertical', 'borderDouble', 'borderFractal', 'logos', 'imageShort', 'horiz', 'vert', 'angle',
     'exportFormatPng', 'exportFormatJpg', 'exportFormatWebp', 'exportTargetStory',

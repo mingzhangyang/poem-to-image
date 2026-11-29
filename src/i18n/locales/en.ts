@@ -226,6 +226,7 @@ const en = {
     presetSizes: "Preset Sizes",
     customSize: "Custom",
     content: "Content",
+    typographyGlobal: "Global",
     poemTitle: "Title",
     poemAuthor: "Author",
     poemBody: "Body",

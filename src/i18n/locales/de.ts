@@ -217,6 +217,7 @@ const de: TranslationMessages = {
     presetSizes: "Voreingestellte Größen",
     customSize: "Benutzerdefiniert",
     content: "Inhalt",
+    typographyGlobal: "Global",
     poemTitle: "Titel",
     poemAuthor: "Autor",
     poemBody: "Text",
