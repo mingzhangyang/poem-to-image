@@ -338,6 +338,7 @@ export function useBackgroundConfig({ text, canvasWidth, canvasHeight, t, getTok
       setGradientDirection(value);
     },
     setBackgroundSize,
+    setBackgroundPosition,
     setBgBrightness,
     setBgBlur,
     onAiProviderChange,

@@ -451,6 +451,8 @@ export interface BackgroundSectionProps {
   onAiProviderChange: (value: AiProvider) => void;
   onAiPromptChange: (value: string) => void;
   onGenerateAiBackground: () => void;
+  backgroundPosition: string;
+  onBackgroundPositionChange: (value: string) => void;
   onBackgroundSizeChange: (value: 'cover' | 'contain' | 'stretch') => void;
   onBgBrightnessChange: (value: number) => void;
   onBgBlurChange: (value: number) => void;

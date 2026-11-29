@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import type { BackgroundSectionProps, TemplateSectionProps, TranslateFn } from '../../types';
 import { ControlSection } from '../ControlSection';
+import { BackgroundAdjustments } from './BackgroundAdjustments';
 import { useDialogA11y } from '../../hooks/useDialogA11y';
 import { getTemplatePreviewStyle } from '../../templates/preview-style';
 import { ALL_EDITOR_TEMPLATES } from '../../templates';
@@ -278,6 +279,7 @@ export function TemplatesPanel({ t, language, templates, background, session }: 
               ))}
             </div>
           </div>
+          <BackgroundAdjustments t={t} background={background} />
           <div className="border-t border-[rgba(34,48,52,0.08)] pt-4">
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-semibold text-(--app-accent-500) uppercase tracking-wide">{t('myTemplates')}</span>

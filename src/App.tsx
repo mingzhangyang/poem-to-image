@@ -556,6 +556,8 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
       onAiPromptChange: background.setAiPrompt,
       onGenerateAiBackground: background.onGenerateAiBackground,
       backgroundSize: background.backgroundSize,
+      backgroundPosition: background.backgroundPosition,
+      onBackgroundPositionChange: background.setBackgroundPosition,
       onBackgroundSizeChange: background.setBackgroundSize,
       onBgBrightnessChange: background.setBgBrightness,
       onBgBlurChange: background.setBgBlur,
