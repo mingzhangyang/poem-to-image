@@ -85,7 +85,7 @@ test.describe('desktop navigation rail', () => {
     expect(labelSizes).toHaveLength(7);
     for (const width of labelSizes) expect(width).toBeLessThanOrEqual(1);
 
-    const sizeTooltip = tab(page, 'Size').locator('[data-rail-tooltip]');
+    const sizeTooltip = page.locator('[data-rail-tooltip]').filter({ hasText: 'Canvas Size' });
     await expect(sizeTooltip).toBeHidden();
     await tab(page, 'Size').hover();
     await expect(sizeTooltip).toBeVisible();
@@ -107,7 +107,62 @@ test.describe('desktop navigation rail', () => {
     await tab(page, 'Content').focus();
     await page.keyboard.press('ArrowDown');
     await expect(tab(page, 'Typography')).toBeFocused();
-    await expect(tab(page, 'Typography').locator('[data-rail-tooltip]')).toBeVisible();
+    await expect(page.locator('[data-rail-tooltip]').filter({ hasText: 'Typography' })).toBeVisible();
+
+    await page.setViewportSize({ width: 1280, height: 480 });
+    await tab(page, 'Size').hover();
+    await expect(sizeTooltip).toBeVisible();
+    await expect.poll(() => sizeTooltip.evaluate((node) => {
+      const rect = node.getBoundingClientRect();
+      (node as HTMLElement).style.pointerEvents = 'auto';
+      const hit = node.contains(document.elementFromPoint(rect.right - 4, rect.top + rect.height / 2));
+      (node as HTMLElement).style.pointerEvents = '';
+      return hit;
+    })).toBe(true);
+  });
+
+  test('tooltips stay in the viewport when rail tabs are partially scrolled', async ({ page }) => {
+    await dismissOnboarding(page);
+    await page.setViewportSize({ width: 1280, height: 260 });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(rail(page)).toBeVisible();
+
+    for (const [name, title, edge] of [
+      ['Size', 'Canvas Size', 'top'],
+      ['Decor', 'Decorations & Elements', 'bottom'],
+    ] as const) {
+      await page.mouse.move(800, 100);
+      // Scroll manually: locator.hover() would scroll the whole tab into view.
+      const point = await tab(page, name).evaluate((node, edge) => {
+        const scroller = node.closest('[role="tablist"]')!.parentElement!;
+        const bounds = scroller.getBoundingClientRect();
+        const before = node.getBoundingClientRect();
+        const top = Math.max(0, bounds.top);
+        const bottom = Math.min(window.innerHeight, bounds.bottom);
+        scroller.scrollTop += edge === 'top' ? before.bottom - top - 4 : before.top - bottom + 4;
+        const rect = node.getBoundingClientRect();
+        const visibleTop = Math.max(top, rect.top);
+        const visibleBottom = Math.min(bottom, rect.bottom);
+        const x = rect.left + rect.width / 2;
+        const y = (visibleTop + visibleBottom) / 2;
+        return { x, y, visibleHeight: visibleBottom - visibleTop, hit: node.contains(document.elementFromPoint(x, y)) };
+      }, edge);
+      expect(point.visibleHeight).toBeGreaterThan(0);
+      expect(point.visibleHeight).toBeLessThanOrEqual(6);
+      expect(point.hit).toBe(true);
+      await page.mouse.move(point.x, point.y);
+      const tooltip = page.locator('[data-rail-tooltip]').filter({ hasText: title });
+      await expect(tooltip).toBeVisible();
+      await expect.poll(() => tooltip.evaluate((node) => {
+        const rect = node.getBoundingClientRect();
+        const inside = rect.top >= 0 && rect.bottom <= window.innerHeight &&
+          rect.left >= 0 && rect.right <= window.innerWidth;
+        (node as HTMLElement).style.pointerEvents = 'auto';
+        const hit = node.contains(document.elementFromPoint(rect.right - 4, rect.top + rect.height / 2));
+        (node as HTMLElement).style.pointerEvents = '';
+        return inside && hit;
+      })).toBe(true);
+    }
   });
 
   test('the rail links to the public gallery outside the tab list', async ({ page }) => {

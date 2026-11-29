@@ -82,14 +82,18 @@ test('premium postcards have four distinct real WebP assets and hashed previews'
   assert.equal(backgrounds.size, ids.length);
 });
 
-test('the three SVG classics remain selectable with their original source paths', async () => {
+test('the three SVG classics use versioned artwork and preserve legacy source paths', async () => {
   for (const id of ['postcard-vintage-travel', 'postcard-poetry-minimal', 'postcard-botanical'] as const) {
     const item = resolveTemplateForLanguage(id, 'en');
     assert.ok(item);
-    assert.equal(item.background.backgroundImage, '/template-backgrounds/' + id + '.svg');
+    assert.equal(item.background.backgroundImage, '/template-backgrounds/' + id + '.v2.svg');
     assert.match(item.previewImage!, /\.svg$/);
     const svg = await readFile(
       path.join(process.cwd(), 'public', item.background.backgroundImage.slice(1)), 'utf8');
     assert.match(svg, /<svg[^>]*viewBox="0 0 960 1200"/);
+    const legacy = await readFile(
+      path.join(process.cwd(), 'public', 'template-backgrounds', id + '.svg'), 'utf8');
+    assert.match(legacy, /<svg[^>]*viewBox="0 0 960 1200"/);
+    assert.notEqual(legacy, svg);
   }
 });

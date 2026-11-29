@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { openPanel } from './helpers/sidebarNavigation';
 
 
-const postcardBackground = '/template-backgrounds/postcard-vintage-travel.svg';
+const postcardBackground = '/template-backgrounds/postcard-vintage-travel.v2.svg';
 const editedVerse = 'A blue tide meets the page\nAn ink boat follows home';
 
 // Compare the downloaded PNG with the SVG itself, not just the file signature.
@@ -95,7 +95,7 @@ test('postcard gallery artwork loads and the edited postcard survives reload and
 
   await library.getByRole('button', { name: /Vintage Travel Postcard/ }).click();
   await expect(library).toBeHidden();
-  const expected = '/template-backgrounds/postcard-vintage-travel.svg';
+  const expected = postcardBackground;
   await expect.poll(() => page.evaluate(() => {
     const draft = JSON.parse(localStorage.getItem('inkpoem.editor-state.v1') || 'null');
     return [draft?.background?.backgroundImage, draft?.background?.backgroundSize];
@@ -128,6 +128,10 @@ test('postcard gallery artwork loads and the edited postcard survives reload and
     const draft = JSON.parse(localStorage.getItem('inkpoem.editor-state.v1') || 'null');
     return draft?.poem?.body;
   })).toBe(editedVerse);
+  await expect.poll(() => page.evaluate(() => {
+    const draft = JSON.parse(localStorage.getItem('inkpoem.editor-state.v1') || 'null');
+    return [draft?.background?.backgroundImage, draft?.background?.backgroundSize];
+  })).toEqual([postcardBackground, 'stretch']);
 
   await page.getByRole('button', { name: isMobile ? 'Export' : 'Export Image', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Export Image' });

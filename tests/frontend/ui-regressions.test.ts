@@ -190,7 +190,8 @@ test('desktop rail tabs are icon-only and the gallery link sits outside the tab 
   assert.match(rail, /<RailTooltip>\{t\(titleKey\)\}<\/RailTooltip>/);
   const tooltip = rail.slice(rail.indexOf('function RailTooltip'));
   assert.match(tooltip, /aria-hidden="true"/, 'the tooltip repeats the accessible name');
-  assert.match(tooltip, /group-focus-visible:visible/, 'keyboard users must see the tooltip too');
+  assert.match(tooltip, /anchor\.matches\(':focus-visible'\)/, 'keyboard users must see the tooltip too');
+  assert.match(tooltip, /createPortal\([\s\S]*?document\.body/, 'the tooltip escapes the scrolling rail');
   const link = rail.slice(rail.indexOf('export function RailGalleryLink'));
   assert.match(link, /to="\/gallery"/);
   assert.equal(link.includes('role="tab"'), false, 'the gallery leaves the editor, so it is a link, not a tab');

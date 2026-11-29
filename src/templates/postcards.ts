@@ -22,7 +22,8 @@ function postcard(options: PostcardOptions): EditorTemplateDefinition {
       backgroundType: 'image',
       backgroundColor: paperColor,
       gradientColor1: paperColor, gradientColor2: paperColor, gradientDirection: 'to bottom',
-      backgroundImage: `/template-backgrounds/${id}.svg`,
+      // Keep the original URL for drafts saved before the artwork refresh.
+      backgroundImage: `/template-backgrounds/${id}.v2.svg`,
       backgroundImageSource: 'template',
       backgroundSize: 'stretch', backgroundPosition: 'center',
       bgBrightness: 100, bgBlur: 0,

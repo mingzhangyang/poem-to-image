@@ -1,25 +1,33 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="1200" viewBox="0 0 960 1200">
 <defs>
-  <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fbf5e8"/><stop offset=".58" stop-color="#f5ead5"/><stop offset="1" stop-color="#ead7b8"/></linearGradient>
-  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#c1d5cf"/><stop offset="1" stop-color="#eee2c8"/></linearGradient>
-  <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#9ab8b0"/><stop offset="1" stop-color="#617f82"/></linearGradient>
-  <pattern id="fiber" width="101" height="113" patternUnits="userSpaceOnUse"><path d="M9 19l9 1m54 23l7-1M27 89l10 2m47-22l5 1" stroke="#987d59" stroke-width="1" opacity=".15"/><circle cx="47" cy="27" r="1" fill="#987d59" opacity=".15"/><circle cx="79" cy="99" r="1.2" fill="#987d59" opacity=".11"/></pattern>
-  <clipPath id="stampClip"><rect x="757" y="110" width="112" height="143"/></clipPath>
-  <clipPath id="landClip"><path d="M49 932 Q234 918 398 947 T911 931 V1148 H49Z"/></clipPath>
+  <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f8efd9"/><stop offset=".58" stop-color="#f4e6cb"/><stop offset="1" stop-color="#e9d5b4"/></linearGradient>
+  <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#b5c9bd"/><stop offset="1" stop-color="#688c91"/></linearGradient>
+  <pattern id="fibers" width="80" height="92" patternUnits="userSpaceOnUse"><path d="M8 14h5M53 39h7M22 77h4" stroke="#987b53" stroke-width="1" opacity=".16"/><circle cx="38" cy="18" r="1" fill="#987b53" opacity=".13"/><circle cx="69" cy="71" r="1.1" fill="#987b53" opacity=".12"/></pattern>
 </defs>
-<rect width="960" height="1200" fill="url(#paper)"/><rect width="960" height="1200" fill="url(#fiber)"/>
-<rect x="39" y="42" width="882" height="1116" fill="none" stroke="#9d8464" stroke-width="2" opacity=".62"/>
-<rect x="48" y="51" width="864" height="1098" fill="none" stroke="#bba584" stroke-width="1" opacity=".48"/>
-<!-- Fine engraved corner details and a small compass rose suggest a well-travelled card. -->
-<g fill="none" stroke="#a48969" opacity=".65"><path d="M68 108V71h95M892 108V71h-95M68 1092v37h95M892 1092v37h-95" stroke-width="1.5"/><path d="M71 117h43M71 121h25M846 1120h43M864 1115h25" stroke-width="1"/></g>
-<g transform="translate(133 159)" fill="none" stroke="#9e8061" opacity=".57"><circle r="32" stroke-width="1.2"/><circle r="24" stroke-width=".8"/><path d="M0-43v86M-43 0h86M-27-27l54 54M27-27l-54 54" stroke-width=".8"/><path d="M0-25l5 20 20 5-20 5-5 20-5-20-20-5 20-5z" fill="#ad8e6d" fill-opacity=".24" stroke-width=".8"/><circle r="2" fill="#9e8061"/></g>
-<g fill="none" stroke="#a98d6c" opacity=".46"><path d="M194 139h120M194 148h70M90 218h198"/><path d="M90 228h130" stroke-width=".7"/></g>
-<!-- The postage vignette is drawn as ink and paper, with no embedded lettering. -->
-<rect x="744" y="97" width="138" height="169" fill="#efe4cb" stroke="#987b5d" stroke-width="3" stroke-dasharray="2 5"/>
-<g clip-path="url(#stampClip)"><rect x="757" y="110" width="112" height="143" fill="url(#sky)"/><circle cx="837" cy="141" r="14" fill="#f7e8bd" opacity=".9"/><path d="M757 196q26-31 51-13 25-31 61-6v76H757z" fill="#9eafa2"/><path d="M757 211q29-15 57-4t55-6v52H757z" fill="url(#sea)"/><path d="M801 130v77m-2-73l-31 56h30zm5 6l27 48h-27z" fill="#f5ecd9" stroke="#667c78" stroke-width="1.8"/><path d="M787 207q18 5 40 0l-6 7h-28z" fill="#765f50"/><path d="M758 225q18-4 36 0t36 0 39 0M760 237q17-4 33 0t36 0 38-1" fill="none" stroke="#e8e9d9" stroke-width="1.3" opacity=".75"/></g>
-<rect x="757" y="110" width="112" height="143" fill="none" stroke="#9c8a70" stroke-width="1"/>
-<g fill="none" stroke="#876e5c" opacity=".45"><circle cx="718" cy="199" r="50" stroke-width="2.4"/><circle cx="718" cy="199" r="42" stroke-width="1"/><path d="M570 164c44-14 91 14 139 0m-139 14c44-14 91 14 139 0m-139 14c44-14 91 14 139 0m-139 14c44-14 91 14 139 0" stroke-width="2"/></g>
-<!-- Low, layered shoreline stays clear of the central writing area. -->
-<g clip-path="url(#landClip)"><rect x="49" y="918" width="862" height="230" fill="#ebdfc9"/><path d="M49 1010q95-76 188-50 57-67 145-18 54-22 114 28 80-60 152-18 68-49 151-4 56-20 112 9v191H49z" fill="#c8c4a8"/><path d="M49 1038q110-37 206-9 76-24 154-2 102-54 198-17 84-26 150-5 74-28 154-4v147H49z" fill="#9fb1a5"/><path d="M49 1065q103-19 207 1t205-1 218-1 232 0v84H49z" fill="url(#sea)"/><g fill="none" stroke="#e5e8d9" opacity=".58"><path d="M62 1081q51-9 106 0t109 0 109-1 112 0 106 1 117-1 112 0M64 1105q60-6 119 0t124 0 121-1 124 0 118 1 123-1 110 0M83 1128q55-5 105 0t105 0 103 0 105 0 105 0 107 0 102 0" stroke-width="2"/></g><path d="M107 1030v-64m-8 64h16m-19-2l4-49h14l5 49m-16-49v-12h8v12m-14-13h20" fill="#eee4cd" stroke="#6f8075" stroke-width="2"/><path d="M91 1034h39" stroke="#6f8075" stroke-width="2"/><path d="M226 1032q26-6 53 0m315-6q35-6 68 0m36 12q22-4 43 0" fill="none" stroke="#788e83" opacity=".65"/></g>
-<path d="M49 932 Q234 918 398 947 T911 931" fill="none" stroke="#ad9b7d" stroke-width="1" opacity=".48"/>
+<rect width="960" height="1200" fill="url(#paper)"/>
+<rect width="960" height="1200" fill="url(#fibers)"/>
+<path d="M0 0h960v54H0zM0 1152h960v48H0z" fill="#c5ae8a" opacity=".12"/>
+<rect x="36" y="40" width="888" height="1120" rx="3" fill="none" stroke="#947859" stroke-width="2.8" opacity=".67"/>
+<rect x="49" y="53" width="862" height="1094" fill="none" stroke="#baa07b" stroke-width="1.3" opacity=".52"/>
+<path d="M85 74h130M745 74h130M85 1125h128M747 1125h128" stroke="#a17c5b" stroke-width="2" opacity=".55"/>
+<!-- Hand-engraved postage vignette, deliberately free of text and numbers. -->
+<rect x="743" y="97" width="137" height="168" rx="2" fill="#e6ddbf" stroke="#876c51" stroke-width="3" stroke-dasharray="3 5"/>
+<rect x="754" y="109" width="115" height="144" fill="#d7d8c0" stroke="#9d8867" stroke-width="1.5"/>
+<path d="M764 204q23-16 48-3t48-4v44h-96z" fill="#a0b4aa"/>
+<path d="M763 210q32 7 52 0t46 0M764 221q29 7 52 0t44-1M769 230q23 4 42-1" fill="none" stroke="#637d7c" stroke-width="2.5" opacity=".7"/>
+<path d="M813 125v84M812 133l-29 55h59z" fill="#f1ead6" stroke="#526e70" stroke-width="3"/>
+<path d="M811 135l21 43h-21z" fill="#b08e75" opacity=".5"/>
+<path d="M788 210h52" stroke="#526e70" stroke-width="2.5"/>
+<g fill="none" stroke="#8b6a59" stroke-width="3" opacity=".45">
+  <circle cx="703" cy="190" r="56"/><circle cx="703" cy="190" r="44"/>
+  <path d="M552 151c55-18 97 18 158 0M552 168c55-18 97 18 158 0M552 185c55-18 97 18 158 0"/>
+</g>
+<g opacity=".68">
+  <path d="M55 948q150-36 283-2t290-12 278 8v212H55z" fill="#d8c9a8"/>
+  <path d="M56 999l130-94 91 86 112-113 145 113 98-78 104 90 171-70v221H56z" fill="#acb7a6"/>
+  <path d="M55 1036q118-28 241 0t250 0 362 0v118H55z" fill="url(#sea)"/>
+  <path d="M64 1072q67-10 128 1t129-1 134 0 152-1 163 0 139 0M70 1111q72-8 135 0t134 0 151-1 161 0 150 0" fill="none" stroke="#e0e5d8" stroke-width="3" opacity=".48"/>
+  <path d="M96 956l12-75 12 75M101 913h15M92 960h33" fill="none" stroke="#556d67" stroke-width="3"/>
+</g>
+<path d="M99 840h760" stroke="#947859" stroke-width="1.5" opacity=".25"/>
 </svg>

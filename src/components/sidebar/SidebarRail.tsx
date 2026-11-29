@@ -1,4 +1,5 @@
-import { useRef, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { Images } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { DesktopSidebarView, TranslateFn } from '../../types';
@@ -117,14 +118,68 @@ export function SidebarRail({ t, activeView, onViewChange, panelId, badges }: Si
  * item's accessible name, so it is hidden from assistive technology.
  */
 function RailTooltip({ children }: { children: string }) {
+  const anchorRef = useRef<HTMLSpanElement>(null);
+  const tooltipRef = useRef<HTMLSpanElement>(null);
+  const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
+
+  useEffect(() => {
+    const anchor = anchorRef.current?.parentElement;
+    if (!anchor) return;
+    const update = () => {
+      const rect = anchor.getBoundingClientRect();
+      const rail = anchor.closest('aside');
+      const bounds = rail?.getBoundingClientRect();
+      const visibleTop = Math.max(rect.top, bounds?.top ?? 0, 0);
+      const visibleBottom = Math.min(rect.bottom, bounds?.bottom ?? window.innerHeight, window.innerHeight);
+      const visible = rect.width > 0 && visibleBottom > visibleTop;
+      setPosition(visible && (anchor.matches(':hover') || anchor.matches(':focus-visible'))
+        ? { left: rect.right + 12, top: (visibleTop + visibleBottom) / 2 }
+        : null);
+    };
+    const events = ['mouseenter', 'mouseleave', 'focus', 'blur', 'keydown'] as const;
+    for (const event of events) anchor.addEventListener(event, update);
+    window.addEventListener('scroll', update, true);
+    window.addEventListener('resize', update);
+    update();
+    return () => {
+      for (const event of events) anchor.removeEventListener(event, update);
+      window.removeEventListener('scroll', update, true);
+      window.removeEventListener('resize', update);
+    };
+  }, []);
+
+  // The portal escapes rail clipping; measure it before paint and keep its
+  // entire box inside the viewport, even when only a sliver of the tab is visible.
+  useLayoutEffect(() => {
+    const tooltip = tooltipRef.current;
+    if (!position || !tooltip) return;
+    const clamp = () => {
+      const { width, height } = tooltip.getBoundingClientRect();
+      tooltip.style.left = `${Math.max(0, Math.min(position.left, window.innerWidth - width))}px`;
+      tooltip.style.top = `${Math.max(0, Math.min(position.top - height / 2, window.innerHeight - height))}px`;
+    };
+    clamp();
+    const observer = new ResizeObserver(clamp);
+    observer.observe(tooltip);
+    return () => observer.disconnect();
+  }, [position, children]);
+
   return (
-    <span
-      aria-hidden="true"
-      data-rail-tooltip=""
-      className="pointer-events-none invisible absolute left-full top-1/2 z-30 ml-3 -translate-y-1/2 whitespace-nowrap rounded-lg bg-[rgba(24,36,40,0.92)] px-2.5 py-1.5 text-xs font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:visible group-hover:opacity-100 group-hover:delay-200 group-focus-visible:visible group-focus-visible:opacity-100"
-    >
-      {children}
-    </span>
+    <>
+      <span ref={anchorRef} hidden />
+      {position && createPortal(
+        <span
+          ref={tooltipRef}
+          aria-hidden="true"
+          data-rail-tooltip=""
+          className="pointer-events-none fixed z-30 whitespace-nowrap rounded-lg bg-[rgba(24,36,40,0.92)] px-2.5 py-1.5 text-xs font-medium text-white shadow-lg"
+          style={position}
+        >
+          {children}
+        </span>,
+        document.body,
+      )}
+    </>
   );
 }
 
