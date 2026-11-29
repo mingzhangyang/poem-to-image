@@ -394,7 +394,7 @@ const de: TranslationMessages = {
     controlsPanelTitle: "Steuerung",
     closeControls: "Steuerung schließen",
     navStyle: "Stil",
-    navTypographyShort: "Typografie",
+    navTypographyShort: "Layout",
     navCanvas: "Leinwand",
     navElements: "Elemente",
     navCreationTools: "Kreativwerkzeuge",

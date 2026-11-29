@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 
 const cases = [
-  { language: 'en', label: 'Typography', title: 'Typography', name: 'Typography' },
+  { language: 'en', label: 'Layout', title: 'Typography', name: 'Layout (Typography)' },
+  { language: 'de', label: 'Layout', title: 'Typografie', name: 'Layout (Typografie)' },
+  { language: 'fr', label: 'Layout', title: 'Typographie', name: 'Layout (Typographie)' },
   { language: 'ja', label: '文字組み', title: 'タイポグラフィ', name: '文字組み (タイポグラフィ)' },
   { language: 'ko', label: '서식', title: '타이포그래피', name: '서식 (타이포그래피)' },
 ] as const;

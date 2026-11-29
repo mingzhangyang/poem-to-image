@@ -12,7 +12,7 @@ export function isDesktopLayout(page: Page): boolean {
  */
 export async function openPanel(page: Page, label: string): Promise<void> {
   const sub = ['Templates', 'Background'].includes(label) ? label : null;
-  const aliases: Record<string, string> = { Templates: 'Style', Background: 'Style', Size: 'Canvas', Decor: 'Elements' };
+  const aliases: Record<string, string> = { Typography: 'Layout (Typography)', Layout: 'Layout (Typography)', Templates: 'Style', Background: 'Style', Size: 'Canvas', Decor: 'Elements' };
   label = aliases[label] ?? label;
   if (isDesktopLayout(page)) {
     await page.getByRole(label === 'Settings' ? 'button' : 'tab', { name: label, exact: true }).click();

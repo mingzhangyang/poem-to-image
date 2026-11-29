@@ -30,7 +30,7 @@ test.describe('desktop navigation rail', () => {
 
     await expect(rail(page)).toHaveAttribute('aria-orientation', 'vertical');
     await expect(rail(page).getByRole('tab').locator('[id^="sidebar-rail-label-"]')).toHaveText(
-      ['Content', 'Style', 'Typography', 'Canvas', 'Elements'],
+      ['Content', 'Style', 'Layout', 'Canvas', 'Elements'],
     );
     // Content is the first-visit default.
     await expect(tab(page, 'Content')).toHaveAttribute('aria-selected', 'true');
@@ -39,7 +39,7 @@ test.describe('desktop navigation rail', () => {
     const panels = [
       ['Style', 'Templates'],
       ['Canvas', 'Canvas Size'],
-      ['Typography', 'Typography'],
+      ['Layout (Typography)', 'Typography'],
       ['Elements', 'Decorations & Elements'],
     ] as const;
     for (const [label, title] of panels) {
@@ -195,7 +195,7 @@ test.describe('desktop navigation rail', () => {
     await dismissOnboarding(page);
     await page.setViewportSize({ width: 1280, height: 600 });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await tab(page, 'Typography').click();
+    await tab(page, 'Layout (Typography)').click();
 
     const section = page.locator('#desktop-controls-panel > div > section');
     const look = await section.evaluate((node) => {
@@ -371,7 +371,7 @@ test.describe('mobile dock and More menu', () => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
 
     const dock = page.locator('#mobile-dock');
-    await expect(dock.locator('button, a')).toHaveText(['Content', 'Style', 'Typography', 'Export', 'More']);
+    await expect(dock.locator('button, a')).toHaveText(['Content', 'Style', 'Layout', 'Export', 'More']);
     await expect(dock.getByRole('link', { name: 'Public gallery', exact: true })).toHaveCount(0);
     await dock.getByRole('button', { name: 'More', exact: true }).click();
     const menu = page.getByRole('dialog', { name: 'More', exact: true });
@@ -409,7 +409,7 @@ test.describe('mobile dock and More menu', () => {
     await dismissOnboarding(page);
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     const dock = page.locator('#mobile-dock');
-    await expect(dock.getByRole('button')).toHaveText(['Content', 'Style', 'Typography', 'Export', 'More']);
+    await expect(dock.getByRole('button')).toHaveText(['Content', 'Style', 'Layout', 'Export', 'More']);
     // Settings moved from a floating shortcut into More.
     await expect(page.getByRole('button', { name: 'Settings', exact: true })).toHaveCount(0);
 
@@ -447,7 +447,7 @@ test.describe('mobile dock and More menu', () => {
     }
 
     await expect(more).toHaveAttribute('aria-expanded', 'false');
-    await dock.getByRole('button', { name: 'Typography', exact: true }).click();
+    await dock.getByRole('button', { name: 'Layout (Typography)', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Typography', exact: true })).toBeVisible();
     await expect(more).toHaveAttribute('aria-expanded', 'false');
     await expect(more).not.toHaveClass(/bg-\(--app-accent-700\)/);

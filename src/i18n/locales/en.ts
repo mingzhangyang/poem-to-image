@@ -403,7 +403,7 @@ const en = {
     controlsPanelTitle: "Controls",
     closeControls: "Close controls",
     navStyle: "Style",
-    navTypographyShort: "Typography",
+    navTypographyShort: "Layout",
     navCanvas: "Canvas",
     navElements: "Elements",
     navCreationTools: "Creation tools",
