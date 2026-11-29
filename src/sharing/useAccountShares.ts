@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAppAuth } from '../context/auth';
 import type { Language } from '../translations';
 import {
-  claimShares, fetchAccountShares, fetchOwnedShareIds, readOwnedElsewhere, rememberOwnedElsewhere,
+  claimShares, fetchAccountShare, fetchAccountShares, fetchOwnedShareIds, readOwnedElsewhere, rememberOwnedElsewhere,
   requestGalleryListing, revokeAccountShare, withdrawGalleryListing,
   AccountShareError, type AccountShare,
 } from './accountSharesApi';
@@ -13,6 +13,8 @@ import { checkLocalShareStatus, listLocalShares, markLocalShareRevokedSafely, ty
 
 export interface UseAccountSharesOptions {
   language: Language;
+  /** The library route's selected share, if any. */
+  detailId?: string;
   /** Reports which share IDs belong to the account, so callers can hide them from local lists. */
   onAccountIds?: (ids: ReadonlySet<string>) => void;
   /** Disables actions while the caller is busy. */
@@ -23,12 +25,15 @@ export interface UseAccountSharesOptions {
  * State and actions for the signed-in account's shares. Mount it under a
  * component keyed by user ID so loads and mutations never cross accounts.
  */
-export function useAccountShares({ language, onAccountIds, disabled = false }: UseAccountSharesOptions) {
+export function useAccountShares({ language, detailId, onAccountIds, disabled = false }: UseAccountSharesOptions) {
   const { getToken } = useAppAuth();
   const copy = shareCopy[language];
   const gallery = galleryCopy[language];
   const [shares, setShares] = useState<AccountShare[] | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [detailLookup, setDetailLookup] = useState<{ id: string; share: AccountShare | null; error: string } | null>(null);
+  const [detailAttempt, setDetailAttempt] = useState(0);
+  const [removedId, setRemovedId] = useState('');
   const [loadingMore, setLoadingMore] = useState(false);
   const [unclaimed, setUnclaimed] = useState<LocalShare[]>([]);
   const [localById, setLocalById] = useState<Map<string, LocalShare>>(new Map());
@@ -40,6 +45,9 @@ export function useAccountShares({ language, onAccountIds, disabled = false }: U
   const [copiedId, setCopiedId] = useState('');
   const [confirmingId, setConfirmingId] = useState('');
   const loadTicket = useRef(0);
+  // A page may have been read before a concurrent mutation completed. Only
+  // retain overrides for that request; future pages can use fresh server data.
+  const pageMutations = useRef<Map<string, AccountShare['galleryStatus'] | null> | null>(null);
   const active = useRef(false);
   const knownOwned = useRef(new Set<string>());
   const onAccountIdsRef = useRef(onAccountIds);
@@ -66,6 +74,8 @@ export function useAccountShares({ language, onAccountIds, disabled = false }: U
       for (const id of owned) knownOwned.current.add(id);
       setShares(page.shares);
       setNextCursor(page.nextCursor);
+      setDetailLookup(null);
+      setDetailAttempt((attempt) => attempt + 1);
     } catch (caught) {
       if (ticket === loadTicket.current) {
         setLoadFailed(true);
@@ -94,22 +104,62 @@ export function useAccountShares({ language, onAccountIds, disabled = false }: U
     return () => { lifetime.current = false; tickets.current++; };
   }, [load]);
 
+  // Keep the separately fetched item outside the paginated list, so loading
+  // subsequent pages preserves their order and cursor, without duplicates.
+  const needsDetail = !!detailId && !!nextCursor && shares !== null && !loadFailed
+    && removedId !== detailId && !shares.some((share) => share.id === detailId);
+  useEffect(() => {
+    setDetailLookup(null);
+    if (!needsDetail || !detailId) return;
+    let cancelled = false;
+    void fetchAccountShare(getToken, detailId).then((share) => {
+      if (cancelled) return;
+      knownOwned.current.add(share.id);
+      onAccountIdsRef.current?.(new Set(knownOwned.current));
+      setUnclaimed((current) => current.filter((item) => item.id !== share.id));
+      setDetailLookup({ id: detailId, share, error: '' });
+    }).catch((caught: unknown) => {
+      if (cancelled) return;
+      const error = caught instanceof AccountShareError ? caught.message : 'NETWORK_OR_RESPONSE_ERROR';
+      setDetailLookup({ id: detailId, share: null, error: error === 'NOT_FOUND' ? '' : error });
+    });
+    return () => { cancelled = true; };
+  }, [detailId, needsDetail, getToken, detailAttempt]);
+
+  const detail = needsDetail && detailLookup?.id === detailId ? detailLookup : null;
+  const detailLoading = needsDetail && !detail;
+  const detailError = detail?.error ?? '';
+  const retryDetail = () => {
+    setDetailLookup(null);
+    setDetailAttempt((attempt) => attempt + 1);
+  };
+
   const loadMore = async () => {
-    if (!nextCursor || loadingMore) return;
+    if (!nextCursor || loadingMore || pageMutations.current) return;
     const ticket = loadTicket.current;
+    const mutations = new Map<string, AccountShare['galleryStatus'] | null>();
+    pageMutations.current = mutations;
     setLoadingMore(true);
     setError('');
     try {
       const page = await fetchAccountShares(getToken, nextCursor);
       if (ticket !== loadTicket.current) return;
+      // Snapshot the reconciliation before scheduling the React update. A
+      // later mutation will update the merged list through its own setter.
+      const incoming = page.shares.flatMap((share) => {
+        const status = mutations.get(share.id);
+        if (status === null) return []; // Successfully revoked during this request.
+        return [status === undefined ? share : { ...share, galleryStatus: status }];
+      });
       setShares((current) => {
         const seen = new Set(current?.map((share) => share.id));
-        return [...(current ?? []), ...page.shares.filter((share) => !seen.has(share.id))];
+        return [...(current ?? []), ...incoming.filter((share) => !seen.has(share.id))];
       });
       setNextCursor(page.nextCursor);
     } catch {
       if (ticket === loadTicket.current) setError(gallery.accountLoadError);
     } finally {
+      pageMutations.current = null;
       setLoadingMore(false);
     }
   };
@@ -160,7 +210,10 @@ export function useAccountShares({ language, onAccountIds, disabled = false }: U
         await markLocalShareRevokedSafely(share.id, local.deleteToken);
         removePublishCredentialsSafely(share.id, local.deleteToken);
       }
+      pageMutations.current?.set(share.id, null);
+      setRemovedId(share.id);
       setShares((current) => current?.filter((item) => item.id !== share.id) ?? null);
+      setDetailLookup((current) => current?.id === share.id ? null : current);
     }, copy.revokeError);
   };
 
@@ -168,7 +221,10 @@ export function useAccountShares({ language, onAccountIds, disabled = false }: U
     const status = isInGallery(share)
       ? await withdrawGalleryListing(getToken, share.id)
       : await requestGalleryListing(getToken, share.id);
+    pageMutations.current?.set(share.id, status);
     setShares((current) => current?.map((item) => (item.id === share.id ? { ...item, galleryStatus: status } : item)) ?? null);
+    setDetailLookup((current) => current?.share?.id === share.id
+      ? { ...current, share: { ...current.share, galleryStatus: status } } : current);
   }, gallery.actionFailed);
 
   const copyLink = async (share: AccountShare) => {
@@ -181,7 +237,8 @@ export function useAccountShares({ language, onAccountIds, disabled = false }: U
   };
 
   return {
-    shares, nextCursor, loadingMore, unclaimed, loadFailed, loadDiagnostic, busy, error, notice, copiedId,
+    shares, detailShare: detail?.share ?? null, detailLoading, detailError, retryDetail,
+    nextCursor, loadingMore, unclaimed, loadFailed, loadDiagnostic, busy, error, notice, copiedId,
     confirmingId, setConfirmingId, load, loadMore, claimAll, revoke, toggleGallery, copyLink,
   };
 }

@@ -74,24 +74,36 @@ export interface AccountSharePage {
   nextCursor: string | null;
 }
 
+function normalizeAccountShare(value: unknown): AccountShare | null {
+  if (!value || typeof value !== 'object') return null;
+  const item = value as AccountShare;
+  if (typeof item.id !== 'string' || !SHARE_ID.test(item.id)
+    || typeof item.title !== 'string' || !STATUSES.includes(item.galleryStatus)) return null;
+  return {
+    ...item,
+    // Only follow same-origin share paths, whatever the response says.
+    url: '/s/' + item.id,
+    imageUrl: item.imageUrl === '/s/' + item.id + '/image.png' ? item.imageUrl : '/s/' + item.id + '/image.jpg',
+    cardUrl: '/s/' + item.id + '/card.jpg',
+  };
+}
+
 /** One page of the account's shares, newest first. Pass `nextCursor` back for the next page. */
 export async function fetchAccountShares(getToken: GetToken, cursor: string | null = null): Promise<AccountSharePage> {
   const path = '/api/me/shares' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : '');
   const body = await request(getToken, path) as { shares?: unknown; nextCursor?: unknown };
   if (!Array.isArray(body.shares)) throw new AccountShareError('MALFORMED_RESPONSE');
-  const shares = body.shares.filter((item): item is AccountShare =>
-    !!item && typeof item === 'object'
-    && SHARE_ID.test((item as AccountShare).id)
-    && typeof (item as AccountShare).title === 'string'
-    && STATUSES.includes((item as AccountShare).galleryStatus))
-    .map((item) => ({
-      ...item,
-      // Only follow same-origin share paths, whatever the response says.
-      url: '/s/' + item.id,
-      imageUrl: item.imageUrl === '/s/' + item.id + '/image.png' ? item.imageUrl : '/s/' + item.id + '/image.jpg',
-      cardUrl: '/s/' + item.id + '/card.jpg',
-    }));
+  const shares = body.shares.map(normalizeAccountShare).filter((item): item is AccountShare => item !== null);
   return { shares, nextCursor: typeof body.nextCursor === 'string' ? body.nextCursor : null };
+}
+
+/** Fetch a live share by ID; only the account owner can read it. */
+export async function fetchAccountShare(getToken: GetToken, id: string): Promise<AccountShare> {
+  if (!SHARE_ID.test(id)) throw new AccountShareError('NOT_FOUND');
+  const body = await request(getToken, '/api/me/shares/' + encodeURIComponent(id)) as { share?: unknown } | null;
+  const share = normalizeAccountShare(body?.share);
+  if (!share || share.id !== id) throw new AccountShareError('MALFORMED_RESPONSE');
+  return share;
 }
 
 /**

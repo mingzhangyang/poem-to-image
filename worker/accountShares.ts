@@ -64,6 +64,31 @@ async function accountLimit(db: D1Database, userId: string): Promise<Response | 
 const LIVE_OWNED = `owner_user_id = ? AND published_at IS NOT NULL AND revoked_at IS NULL
   AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)`;
 
+const ACCOUNT_COLUMNS = 'id, title, author, image_type, published_at, expiry_policy, expires_at, gallery_status';
+
+function accountShare(row: AccountShareRow) {
+  return {
+    id: row.id,
+    title: row.title,
+    author: row.author,
+    publishedAt: row.published_at,
+    expiresAt: row.expires_at,
+    permanent: isPermanent(row),
+    galleryStatus: row.gallery_status ?? 'none',
+    url: '/s/' + row.id,
+    imageUrl: imagePath(row.id, row.image_type),
+    cardUrl: '/s/' + row.id + '/card.jpg',
+  };
+}
+
+/** Look up one live share without scanning the account's paginated list. */
+async function getShare(env: WorkerEnv, userId: string, id: string): Promise<Response> {
+  const row = await env.DB.prepare(
+    `SELECT ${ACCOUNT_COLUMNS} FROM shared_artworks WHERE id = ? AND ${LIVE_OWNED}`,
+  ).bind(id, userId).first<AccountShareRow>();
+  return row ? jsonResponse({ share: accountShare(row) }) : notFound();
+}
+
 /** `GET /api/me/shares?cursor=&limit=`: the account's live shares, newest first, every page reachable. */
 async function listShares(request: Request, env: WorkerEnv, userId: string): Promise<Response> {
   const params = new URL(request.url).searchParams;
@@ -73,15 +98,14 @@ async function listShares(request: Request, env: WorkerEnv, userId: string): Pro
   const cursor = rawCursor ? decodeCursor(rawCursor) : null;
   if (rawCursor && !cursor) return jsonResponse({ error: 'Invalid cursor.', code: 'INVALID_CURSOR' }, 400);
 
-  const columns = 'id, title, author, image_type, published_at, expiry_policy, expires_at, gallery_status';
   const statement = cursor
     ? env.DB.prepare(
-      `SELECT ${columns} FROM shared_artworks
+      `SELECT ${ACCOUNT_COLUMNS} FROM shared_artworks
        WHERE ${LIVE_OWNED} AND (published_at < ? OR (published_at = ? AND id < ?))
        ORDER BY published_at DESC, id DESC LIMIT ?`,
     ).bind(userId, cursor[0], cursor[0], cursor[1], limit + 1)
     : env.DB.prepare(
-      `SELECT ${columns} FROM shared_artworks WHERE ${LIVE_OWNED}
+      `SELECT ${ACCOUNT_COLUMNS} FROM shared_artworks WHERE ${LIVE_OWNED}
        ORDER BY published_at DESC, id DESC LIMIT ?`,
     ).bind(userId, limit + 1);
   const { results } = await statement.all<AccountShareRow>();
@@ -89,18 +113,7 @@ async function listShares(request: Request, env: WorkerEnv, userId: string): Pro
   const last = page[page.length - 1];
   return jsonResponse({
     nextCursor: results.length > limit && last ? encodeCursor(last.published_at, last.id) : null,
-    shares: page.map((row) => ({
-      id: row.id,
-      title: row.title,
-      author: row.author,
-      publishedAt: row.published_at,
-      expiresAt: row.expires_at,
-      permanent: isPermanent(row),
-      galleryStatus: row.gallery_status ?? 'none',
-      url: '/s/' + row.id,
-      imageUrl: imagePath(row.id, row.image_type),
-      cardUrl: '/s/' + row.id + '/card.jpg',
-    })),
+    shares: page.map(accountShare),
   });
 }
 
@@ -286,9 +299,9 @@ export async function routeAccountShares(
   }
   const share = /^\/api\/me\/shares\/([A-Za-z0-9_-]+)$/.exec(pathname);
   if (share) {
-    if (request.method !== 'DELETE') return methodNotAllowed(['DELETE']);
+    if (request.method !== 'GET' && request.method !== 'DELETE') return methodNotAllowed(['GET', 'DELETE']);
     if (!isShareId(share[1]!)) return notFound();
-    return revokeShare(env, userId, share[1]!);
+    return request.method === 'GET' ? getShare(env, userId, share[1]!) : revokeShare(env, userId, share[1]!);
   }
   return jsonResponse({ error: 'API route not found.', code: 'NOT_FOUND' }, 404);
 }

@@ -561,6 +561,7 @@ describe('shares owned by an account', () => {
 
   it('requires a signed-in user', async () => {
     expect((await SELF.fetch(ORIGIN + '/api/me/shares')).status).toBe(401);
+    expect((await SELF.fetch(ORIGIN + '/api/me/shares/AAAAAAAAAAAA')).status).toBe(401);
     const claimAttempt = await SELF.fetch(ORIGIN + '/api/me/shares/claim', {
       method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'application/json' }, body: '{"shares":[]}',
     });
@@ -646,6 +647,23 @@ describe('shares owned by an account', () => {
     expect(seen.slice(0, 2)).toEqual(['own000000204', 'own000000203'].sort().reverse());
     expect(seen.at(-1)).toBe('own000000000');
 
+    // The oldest share can be fetched directly, using exactly the list's
+    // public metadata fields, with no removal credential or owner identifier.
+    const path = '/api/me/shares/' + ids[0];
+    const detail = await account(path, 'GET');
+    expect(detail.status).toBe(200);
+    expect(detail.headers.get('Cache-Control')).toBe('no-store');
+    expect(await detail.json()).toEqual({ share: {
+      id: ids[0], title: 'Poem 0', author: '', publishedAt: '2026-01-01 00:00:00',
+      expiresAt: null, permanent: true, galleryStatus: 'none',
+      url: '/s/' + ids[0], imageUrl: '/s/' + ids[0] + '/image.png',
+      cardUrl: '/s/' + ids[0] + '/card.jpg',
+    } });
+    expect((await account(path, 'GET', undefined, 'user_someone_else')).status).toBe(404);
+    expect((await account('/api/me/shares/otherUser001', 'GET')).status).toBe(404);
+    expect((await account('/api/me/shares/AAAAAAAAAAAA', 'GET')).status).toBe(404);
+    expect((await account('/api/me/shares/bad', 'GET')).status).toBe(404);
+
     // The oldest share, far past the first page, is still recognised as owned.
     const lookup = await account('/api/me/shares/owned', 'POST', { ids: [...ids, 'otherUser001', 'AAAAAAAAAAAA'] });
     const owned = (await lookup.json() as { owned: string[] }).owned;
@@ -658,6 +676,19 @@ describe('shares owned by an account', () => {
       env as unknown as WorkerEnv, USER, '/api/me/shares')).status).toBe(400);
     expect((await routeAccountShares(new Request(ORIGIN + '/api/me/shares?limit=101'),
       env as unknown as WorkerEnv, USER, '/api/me/shares')).status).toBe(400);
+  });
+
+  it('does not return expired, revoked or unpublished account artwork', async () => {
+    const shares = [await publish('Expired', '7d'), await publish('Revoked'), await publish('Unpublished')];
+    await claim(shares);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE shared_artworks SET expires_at = '2000-01-01 00:00:00' WHERE id = ?").bind(shares[0]!.id),
+      env.DB.prepare('UPDATE shared_artworks SET revoked_at = CURRENT_TIMESTAMP WHERE id = ?').bind(shares[1]!.id),
+      env.DB.prepare('UPDATE shared_artworks SET published_at = NULL WHERE id = ?').bind(shares[2]!.id),
+    ]);
+    for (const share of shares) {
+      expect((await account('/api/me/shares/' + share.id, 'GET')).status).toBe(404);
+    }
   });
 
   it('rejects cross-origin mutations and unknown routes', async () => {
