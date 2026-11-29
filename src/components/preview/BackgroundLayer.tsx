@@ -53,6 +53,9 @@ export function BackgroundLayer({
         className="absolute inset-0 z-0"
         style={{
           ...backgroundStyle,
+          // Canvas export draws a single positioned image, including in Fit mode.
+          // Preserve the repeating paper texture for non-image backgrounds.
+          backgroundRepeat: hasImage ? 'no-repeat' : backgroundStyle.backgroundRepeat,
           // Image-only adjustments must not discolor paper or gradients.
           filter: hasImage ? `brightness(${bgBrightness}%) blur(${bgBlur}px)` : 'none',
           transform: hasImage && bgBlur > 0 ? 'scale(1.1)' : 'none',
