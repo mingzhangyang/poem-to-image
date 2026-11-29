@@ -4,7 +4,7 @@ import { ControlSection } from '../ControlSection';
 import { AddElementActions } from './AddElementActions';
 import { CustomTextList } from './CustomTextList';
 import { LogoList } from './LogoList';
-import { OrnamentLibrary } from './OrnamentLibrary';
+import { OrnamentLibrary, PlacedOrnamentControls } from './OrnamentLibrary';
 import { SealControls } from './SealControls';
 import { SignatureList } from './SignatureList';
 
@@ -31,15 +31,25 @@ export function DecorationsPanel({ t, decorations }: DecorationsPanelProps) {
       summary={summaryParts.join(' · ')}
     >
       <div className="space-y-4">
-        <div className="app-soft-surface p-3 rounded-lg space-y-3">
-          <SealControls t={t} decorations={decorations} />
-        </div>
-
-        <OrnamentLibrary t={t} decorations={decorations} />
         <AddElementActions t={t} decorations={decorations} />
-        <CustomTextList t={t} decorations={decorations} />
-        <SignatureList t={t} decorations={decorations} />
-        <LogoList t={t} decorations={decorations} />
+        <section aria-label={t('elementLibrary')} className="space-y-2">
+          <h4 className="text-xs font-medium text-(--app-accent-500)">{t('elementLibrary')}</h4>
+          <OrnamentLibrary t={t} decorations={decorations} />
+        </section>
+        <section aria-label={t('placedElements')} className="space-y-3 border-t border-[rgba(34,48,52,0.08)] pt-3">
+          <h4 className="text-xs font-medium text-(--app-accent-500)">{t('placedElements')}</h4>
+          {!(decorations.showStamp && decorations.stampSupported) && !decorations.customTexts.length && !decorations.signatures.length && !decorations.logos.length && (
+            <p className="text-xs text-(--app-accent-500)">{t('noPlacedElements')}</p>
+          )}
+          {/* Keep the editor mounted so hiding the seal does not reset its disclosure. */}
+          <div hidden={!(decorations.showStamp && decorations.stampSupported)} className="app-soft-surface p-3 rounded-lg space-y-3">
+            <SealControls t={t} decorations={decorations} />
+          </div>
+          <PlacedOrnamentControls t={t} decorations={decorations} />
+          <CustomTextList t={t} decorations={decorations} />
+          <SignatureList t={t} decorations={decorations} />
+          <LogoList t={t} decorations={decorations} />
+        </section>
       </div>
     </ControlSection>
   );
