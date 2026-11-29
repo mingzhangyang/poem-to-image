@@ -125,7 +125,7 @@ for (const edit of ['mode', 'font'] as const) {
   });
 }
 
-test('pre-upgrade built-in draft localizes its seal without gaining a new stroke', async ({ page }, testInfo) => {
+test('pre-upgrade built-in draft retains its seal and legacy stroke when language changes', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === 'chromium-mobile', 'Desktop language settings flow');
   await page.addInitScript(() => {
     localStorage.setItem('poem-to-image.active-template', 'graceful-whitespace');
@@ -186,7 +186,7 @@ test('pre-upgrade built-in draft localizes its seal without gaining a new stroke
   await expect.poll(() => page.evaluate(() => {
     const scene = JSON.parse(localStorage.getItem('inkpoem.editor-state.v1') || 'null');
     return [scene?.decorations?.stamp?.text, scene?.decorations?.stamp?.textStrokeWidthPct ?? null];
-  })).toEqual(['清韻', null]);
+  })).toEqual(['清韵', null]);
 });
 
 test('glyph size and stroke sliders persist through editor reload', async ({ page }, testInfo) => {

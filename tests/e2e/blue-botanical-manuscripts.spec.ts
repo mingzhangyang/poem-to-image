@@ -10,8 +10,8 @@ const designs = [
 
 async function openLibrary(page: Page) {
   await openPanel(page, 'Templates');
-  await page.getByRole('button', { name: /^More \(/ }).click();
-  return page.getByRole('dialog', { name: 'Built-in Templates' });
+  await page.getByRole('button', { name: /^Browse all backgrounds \(/ }).click();
+  return page.getByRole('dialog', { name: 'Built-in backgrounds' });
 }
 
 test.beforeEach(async ({ page }) => {
@@ -39,8 +39,8 @@ test('each blue manuscript can be applied and remains selected after reload', as
     await expect(library).toBeHidden();
     await expect.poll(() => page.evaluate(() => {
       const draft = JSON.parse(localStorage.getItem('inkpoem.editor-state.v1') || 'null');
-      return [draft?.background?.backgroundImage, draft?.background?.backgroundSize, draft?.typography?.textColor];
-    })).toEqual([`/template-backgrounds/${id}.webp`, 'stretch', '#162d4c']);
+      return [draft?.background?.backgroundImage, draft?.background?.backgroundSize];
+    })).toEqual([`/template-backgrounds/${id}.webp`, 'stretch']);
     await page.reload({ waitUntil: 'domcontentloaded' });
     const layer = page.locator('[data-export-layer="background"]').first();
     await expect(layer).toHaveCSS('background-size', '100% 100%');

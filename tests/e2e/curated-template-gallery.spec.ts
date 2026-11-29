@@ -11,16 +11,15 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test('featured template gallery shows sample poetry and excludes legacy entries', async ({ page }) => {
+test('featured background gallery shows no sample poetry or fonts and excludes legacy entries', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  // The editor defaults to Playfair Display: only opening the expanded gallery
-  // should request Cormorant Garamond used by the illustrated samples.
+  // Opening the material gallery must not request fonts used by old template samples.
   const sampleFontStylesheet = page.locator('link[data-editor-font="Cormorant Garamond"]');
   await expect(sampleFontStylesheet).toHaveCount(0);
   await openPanel(page, 'Templates');
-  await page.getByRole('button', { name: /^More \(/ }).click();
-  const library = page.getByRole('dialog', { name: 'Built-in Templates' });
-  await expect(sampleFontStylesheet).toHaveCount(1);
+  await page.getByRole('button', { name: /^Browse all backgrounds \(/ }).click();
+  const library = page.getByRole('dialog', { name: 'Built-in backgrounds' });
+  await expect(sampleFontStylesheet).toHaveCount(0);
   await expect(library).toBeVisible();
   await expect(library.getByRole('button', { name: /Bamboo Scroll/ })).toHaveCount(0);
   await expect(library.getByRole('button', { name: /Cyan Magenta Blocks/ })).toHaveCount(0);
@@ -30,8 +29,9 @@ test('featured template gallery shows sample poetry and excludes legacy entries'
   const song = library.getByRole('button', { name: /Song Floral/ });
   await expect(song).toBeVisible();
   const sample = song.getByTestId('template-preview-sample');
-  await expect(sample).toBeVisible();
-  await expect(sample).toContainText('Soft light');
+  await expect(sample).toHaveCount(0);
+  await expect(library.getByTestId('template-preview-signature')).toHaveCount(0);
+  await expect(library.getByTestId('template-preview-stamp')).toHaveCount(0);
 });
 
 test('an existing legacy template can still be recovered and shown as selected', async ({ page }) => {
@@ -44,7 +44,7 @@ test('an existing legacy template can still be recovered and shown as selected',
   await expect(legacy).toBeVisible();
   await expect(legacy).toHaveAttribute('aria-pressed', 'true');
 
-  await page.getByRole('button', { name: /^More \(/ }).click();
-  const library = page.getByRole('dialog', { name: 'Built-in Templates' });
+  await page.getByRole('button', { name: /^Browse all backgrounds \(/ }).click();
+  const library = page.getByRole('dialog', { name: 'Built-in backgrounds' });
   await expect(library.getByRole('button', { name: /Bamboo Scroll/ })).toHaveCount(0);
 });

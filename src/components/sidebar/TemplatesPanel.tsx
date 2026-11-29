@@ -2,13 +2,12 @@ import { BookmarkPlus, Expand, Pencil, Search, Sparkles, Trash2, X } from 'lucid
 import { useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import type { TemplateSectionProps, TranslateFn } from '../../types';
+import type { BackgroundSectionProps, TemplateSectionProps, TranslateFn } from '../../types';
 import { ControlSection } from '../ControlSection';
 import { useDialogA11y } from '../../hooks/useDialogA11y';
 import { getTemplatePreviewStyle } from '../../templates/preview-style';
-import { TemplatePreview } from '../TemplatePreview';
-import { getTemplateDefinition, resolveTemplateForLanguage } from '../../templates';
-import { groupGalleryTemplates, matchesGallerySearch } from '../../templates/gallery';
+import { ALL_EDITOR_TEMPLATES } from '../../templates';
+import { backgroundIdentity, groupGalleryTemplates, matchesGallerySearch, uniqueBackgroundTemplates } from '../../templates/gallery';
 import type { Language, TranslationKey } from '../../translations';
 import { getTemplateSyncMessages } from '../../templateSyncMessages';
 import { handleTemplateNameKey } from '../../templateNameKeyboard';
@@ -21,14 +20,13 @@ interface TemplatesPanelProps {
   t: TranslateFn;
   language: Language;
   templates: TemplateSectionProps;
-  currentBackgroundType: string;
+  background: BackgroundSectionProps;
   session: ReturnType<typeof useTemplatePanelSession>;
 }
 
 interface BuiltInTemplateCardProps {
   key?: string | number;
   t: TranslateFn;
-  language: Language;
   template: BuiltInTemplate;
   isActive: boolean;
   onApply: (id: BuiltInTemplate['id']) => void;
@@ -48,8 +46,20 @@ function GalleryFilterChip({ label, count, selected, onClick }: { label: string;
   );
 }
 
-function BuiltInTemplateCard({ t, language, template, isActive, onApply, variant = 'compact' }: BuiltInTemplateCardProps) {
-  const previewTemplate = resolveTemplateForLanguage(template.id, language) ?? template;
+/** Image-backed previews are existing reduced artwork files; never use the
+ * Graceful Whitespace SVG (it embeds poem text and a seal) for paper. */
+function BackgroundThumbnail({ template, className }: { template: BuiltInTemplate; className: string }) {
+  const [failed, setFailed] = useState(false);
+  const src = template.background.backgroundType === 'image' ? template.previewImage : undefined;
+  const style = getTemplatePreviewStyle(template);
+  return (
+    <div className={`overflow-hidden ${className}`} style={src && !failed ? { backgroundColor: template.background.backgroundColor } : style}>
+      {src && !failed && <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-full w-full" style={{ objectFit: 'contain' }} />}
+    </div>
+  );
+}
+
+function BuiltInTemplateCard({ t, template, isActive, onApply, variant = 'compact' }: BuiltInTemplateCardProps) {
   if (variant === 'library') {
     return (
       <button
@@ -63,13 +73,12 @@ function BuiltInTemplateCard({ t, language, template, isActive, onApply, variant
             : 'border-[rgba(34,48,52,0.08)] hover:border-(--app-accent-200)'
         }`}
       >
-        {/* Keep the artwork and sample above the translated caption. */}
+        {/* Keep the background artwork above the translated caption. */}
         <div
           data-testid={template.id === 'graceful-whitespace' ? 'graceful-gallery-artwork' : 'template-gallery-artwork'}
           className="relative min-h-0 flex-1 overflow-hidden"
         >
-          <TemplatePreview template={previewTemplate} language={language} showPoemSample className="absolute inset-0" />
-          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(9,14,23,0.04)_0%,rgba(9,14,23,0.2)_100%)]" />
+          <BackgroundThumbnail template={template} className="absolute inset-0" />
 
           <span className="absolute left-2 top-2 max-w-[calc(100%-1rem)] truncate rounded-full border border-[rgba(255,255,255,0.35)] bg-[rgba(255,255,255,0.9)] px-2 py-1 text-[10px] font-semibold text-(--app-accent-700) sm:left-3 sm:top-3 sm:text-xs" title={t(template.seriesKey)}>
             {t(template.seriesKey)}
@@ -84,13 +93,10 @@ function BuiltInTemplateCard({ t, language, template, isActive, onApply, variant
             <div className="line-clamp-2 min-w-0 break-words text-sm font-semibold leading-5 text-(--app-ink)" title={t(template.nameKey)}>{t(template.nameKey)}</div>
             {isActive && (
               <span className="shrink-0 rounded-full bg-(--app-accent-700) px-2 py-1 text-[10px] font-semibold text-white">
-                {t('templateApplied')}
+                {t('backgroundPresetApplied')}
               </span>
             )}
           </div>
-          <p className="mt-0.5 line-clamp-2 text-xs leading-5 text-(--app-accent-600)" title={t(template.descriptionKey)}>
-            {t(template.descriptionKey)}
-          </p>
         </div>
       </button>
     );
@@ -108,9 +114,8 @@ function BuiltInTemplateCard({ t, language, template, isActive, onApply, variant
           : 'border-[rgba(34,48,52,0.08)] bg-white hover:border-(--app-accent-200) hover:bg-(--app-accent-50)'
       }`}
     >
-      <TemplatePreview
-        template={previewTemplate}
-        language={language}
+      <BackgroundThumbnail
+        template={template}
         className="h-auto w-20 shrink-0 rounded-xl border border-[rgba(34,48,52,0.06)]"
       />
       <div className="flex min-w-0 flex-1 flex-col justify-between gap-2 py-0.5">
@@ -123,10 +128,9 @@ function BuiltInTemplateCard({ t, language, template, isActive, onApply, variant
                 isActive ? 'bg-(--app-accent-700) text-white' : 'bg-(--app-accent-50) text-(--app-accent-700)'
               }`}
             >
-              {isActive ? t('templateApplied') : t('applyTemplate')}
+              {isActive ? t('backgroundPresetApplied') : t('applyBackgroundPreset')}
             </span>
           </div>
-          <p className="mt-1 line-clamp-2 text-xs leading-5 text-(--app-accent-600)">{t(template.descriptionKey)}</p>
         </div>
         {template.usesBackgroundImage ? (
           <span className="w-fit rounded-full border border-[rgba(37,99,235,0.24)] bg-[rgba(59,130,246,0.08)] px-2 py-0.5 text-xs font-semibold text-[#1d4ed8]">
@@ -143,12 +147,12 @@ export function useTemplatePanelSession() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
-  const [libraryCategory, setLibraryCategory] = useState<TranslationKey | 'all' | 'custom'>('all');
+  const [libraryCategory, setLibraryCategory] = useState<TranslationKey | 'all'>('all');
   const [librarySearch, setLibrarySearch] = useState('');
   return { deletingId, setDeletingId, renamingId, setRenamingId, renameValue, setRenameValue, libraryCategory, setLibraryCategory, librarySearch, setLibrarySearch };
 }
 
-export function TemplatesPanel({ t, language, templates, currentBackgroundType, session }: TemplatesPanelProps) {
+export function TemplatesPanel({ t, language, templates, background, session }: TemplatesPanelProps) {
   // The actual save operation and its form remain owned above navigation.
   const { saveForm } = templates;
   const { deletingId, setDeletingId, renamingId, setRenamingId, renameValue, setRenameValue, libraryCategory, setLibraryCategory, librarySearch, setLibrarySearch } = session;
@@ -157,34 +161,28 @@ export function TemplatesPanel({ t, language, templates, currentBackgroundType, 
   const libraryDialogRef = useRef<HTMLDivElement>(null);
   const libraryResultsRef = useRef<HTMLDivElement>(null);
 
-  const activeBuiltIn = templates.templates.find((template) => template.id === templates.activeTemplateId);
-  // A previously selected template may no longer be in the featured gallery.
-  // Keep its name and compact preview available without advertising it to new users.
-  const activeLegacyTemplate = !activeBuiltIn && templates.activeTemplateId
-    ? getTemplateDefinition(templates.activeTemplateId)
-    : null;
-  const activeCustom = templates.customTemplates.find((item) => item.id === templates.activeCustomTemplateId);
-  const activeSavedTemplate = activeBuiltIn ?? activeLegacyTemplate;
-  const activeName = activeCustom?.name ?? (activeSavedTemplate ? t(activeSavedTemplate.nameKey) : null);
-
-  const groupedTemplates = useMemo(() => groupGalleryTemplates(templates.templates), [templates.templates]);
-  const matchingGroups = groupedTemplates.map((group) => ({
+  const identity = backgroundIdentity(background);
+  const builtIns = useMemo(() => uniqueBackgroundTemplates(templates.templates), [templates.templates]);
+  const activeBuiltIn = identity ? builtIns.find(template => backgroundIdentity(template.background) === identity) : undefined;
+  // Keep previously used, unfeatured legacy material reachable without advertising it.
+  const activeLegacyTemplate = !activeBuiltIn && identity
+    ? ALL_EDITOR_TEMPLATES.find(template => backgroundIdentity(template.background) === identity)
+    : undefined;
+  const activeName = activeBuiltIn ?? activeLegacyTemplate;
+  const groupedTemplates = useMemo(() => groupGalleryTemplates(builtIns), [builtIns]);
+  const matchingGroups = groupedTemplates.map(group => ({
     ...group,
-    items: group.items.filter((template) => matchesGallerySearch(librarySearch, [
+    items: group.items.filter(template => matchesGallerySearch(librarySearch, [
       t(template.nameKey), t(template.descriptionKey), t(template.seriesKey), t(group.key),
     ])),
   }));
-  const matchingCustomTemplates = templates.customTemplates.filter((template) =>
-    matchesGallerySearch(librarySearch, [template.name, t('myTemplates')]),
-  );
-  const visibleGroups = matchingGroups.filter((group) =>
+  const visibleGroups = matchingGroups.filter(group =>
     group.items.length > 0 && (libraryCategory === 'all' || libraryCategory === group.key),
   );
-  const visibleCustomTemplates = libraryCategory === 'all' || libraryCategory === 'custom' ? matchingCustomTemplates : [];
-  const totalMatching = matchingGroups.reduce((total, group) => total + group.items.length, matchingCustomTemplates.length);
-  const visibleCount = visibleGroups.reduce((total, group) => total + group.items.length, visibleCustomTemplates.length);
+  const totalMatching = matchingGroups.reduce((total, group) => total + group.items.length, 0);
+  const visibleCount = visibleGroups.reduce((total, group) => total + group.items.length, 0);
 
-  const selectLibraryCategory = (category: TranslationKey | 'all' | 'custom') => {
+  const selectLibraryCategory = (category: TranslationKey | 'all') => {
     setLibraryCategory(category);
     if (libraryResultsRef.current) libraryResultsRef.current.scrollTop = 0;
   };
@@ -192,16 +190,16 @@ export function TemplatesPanel({ t, language, templates, currentBackgroundType, 
   const previewBuiltIns = useMemo(() => {
     const current = activeBuiltIn ?? activeLegacyTemplate;
     if (!current) {
-      return templates.templates.slice(0, BUILT_IN_PREVIEW_LIMIT);
+      return builtIns.slice(0, BUILT_IN_PREVIEW_LIMIT);
     }
 
     return [
       current,
-      ...templates.templates.filter((template) => template.id !== current.id),
+      ...builtIns.filter((template) => template.id !== current.id),
     ].slice(0, BUILT_IN_PREVIEW_LIMIT);
-  }, [activeBuiltIn, activeLegacyTemplate, templates.templates]);
+  }, [activeBuiltIn, activeLegacyTemplate, builtIns]);
 
-  const isImageOrAiBg = currentBackgroundType === 'image' || currentBackgroundType === 'ai';
+  const isImageOrAiBg = background.backgroundType === 'image' || background.backgroundType === 'ai';
   const syncMessages = getTemplateSyncMessages(language);
   const reconciliationMessage = {
     idle: null,
@@ -247,13 +245,40 @@ export function TemplatesPanel({ t, language, templates, currentBackgroundType, 
   return (
     <>
       <ControlSection
-        title={t('templates')}
+        title={t('builtInBackgrounds')}
         icon={<Sparkles className="w-4 h-4" />}
         tint="var(--app-cat-templates)"
-        summary={activeName ?? t('templatesHint')}
+        summary={activeName ? t(activeName.nameKey) : t('backgroundLibraryHint')}
       >
         <div className="space-y-4">
           <div>
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <span className="text-xs font-semibold text-(--app-accent-500) uppercase tracking-wide">{t('builtInBackgrounds')}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsLibraryOpen(true);
+                }}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-(--app-accent-600) px-3 py-1 text-xs font-semibold text-white shadow-sm transition-all hover:bg-(--app-accent-700) hover:shadow-md active:scale-95"
+              >
+                <Expand className="h-3.5 w-3.5" />
+                {t('browseBackgrounds')} ({builtIns.length})
+              </button>
+            </div>
+
+            <div className="grid gap-3">
+              {previewBuiltIns.map((template) => (
+                <BuiltInTemplateCard
+                  key={template.id}
+                  t={t}
+                  template={template}
+                  isActive={activeName?.id === template.id}
+                  onApply={handleApplyTemplate}
+                />
+              ))}
+            </div>
+          </div>
+          <div className="border-t border-[rgba(34,48,52,0.08)] pt-4">
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-semibold text-(--app-accent-500) uppercase tracking-wide">{t('myTemplates')}</span>
               {!saveForm.isOpen && (
@@ -267,6 +292,7 @@ export function TemplatesPanel({ t, language, templates, currentBackgroundType, 
               )}
             </div>
 
+            <p className="mb-2 text-xs text-(--app-accent-600)">{t('personalTemplateHint')}</p>
             {saveForm.isOpen && (
               <div className="mb-3 space-y-2" aria-busy={saveForm.isSubmitting}>
                 {isImageOrAiBg && (
@@ -442,34 +468,6 @@ export function TemplatesPanel({ t, language, templates, currentBackgroundType, 
             )}
           </div>
 
-          <div>
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <span className="text-xs font-semibold text-(--app-accent-500) uppercase tracking-wide">{t('builtInTemplates')}</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsLibraryOpen(true);
-                }}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-(--app-accent-600) px-3 py-1 text-xs font-semibold text-white shadow-sm transition-all hover:bg-(--app-accent-700) hover:shadow-md active:scale-95"
-              >
-                <Expand className="h-3.5 w-3.5" />
-                {t('quickMore')} ({templates.templates.length})
-              </button>
-            </div>
-
-            <div className="grid gap-3">
-              {previewBuiltIns.map((template) => (
-                <BuiltInTemplateCard
-                  language={language}
-                  key={template.id}
-                  t={t}
-                  template={template}
-                  isActive={templates.activeTemplateId === template.id}
-                  onApply={handleApplyTemplate}
-                />
-              ))}
-            </div>
-          </div>
         </div>
       </ControlSection>
 
@@ -501,10 +499,10 @@ export function TemplatesPanel({ t, language, templates, currentBackgroundType, 
               <div className="flex items-start justify-between gap-4 px-5 pb-2 pt-[max(1rem,env(safe-area-inset-top))] sm:px-7 lg:px-10 lg:pb-5">
                 <div className="min-w-0">
                   <div className="hidden text-[11px] font-semibold uppercase tracking-[0.24em] text-(--app-accent-500) lg:block">
-                    {t('templates')}
+                    {t('navStyle')}
                   </div>
-                  <h2 id="template-library-title" className="text-xl font-semibold text-(--app-ink) lg:mt-2 lg:text-2xl">{t('builtInTemplates')}</h2>
-                  <p id="template-library-description" className="mt-1 max-w-2xl text-xs leading-5 text-(--app-accent-500) lg:mt-2 lg:text-sm">{t('templateLibraryHint')}</p>
+                  <h2 id="template-library-title" className="text-xl font-semibold text-(--app-ink) lg:mt-2 lg:text-2xl">{t('builtInBackgrounds')}</h2>
+                  <p id="template-library-description" className="mt-1 max-w-2xl text-xs leading-5 text-(--app-accent-500) lg:mt-2 lg:text-sm">{t('backgroundLibraryHint')}</p>
                 </div>
 
                 <button
@@ -522,8 +520,8 @@ export function TemplatesPanel({ t, language, templates, currentBackgroundType, 
                   <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-(--app-accent-500)" />
                   <input
                     type="search"
-                    aria-label={t('templateSearch')}
-                    placeholder={t('templateSearch')}
+                    aria-label={t('backgroundSearch')}
+                    placeholder={t('backgroundSearch')}
                     value={librarySearch}
                     onChange={(event) => {
                       setLibrarySearch(event.target.value);
@@ -534,11 +532,8 @@ export function TemplatesPanel({ t, language, templates, currentBackgroundType, 
                   />
                 </div>
                 <div className="relative">
-                  <div role="group" aria-label={t('templateFilterCategories')} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 pr-7 lg:flex-wrap lg:overflow-visible lg:pr-1">
+                  <div role="group" aria-label={t('backgroundCategories')} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 pr-7 lg:flex-wrap lg:overflow-visible lg:pr-1">
                     <GalleryFilterChip label={t('templateFilterAll')} count={totalMatching} selected={libraryCategory === 'all'} onClick={() => selectLibraryCategory('all')} />
-                    {templates.customTemplates.length > 0 && (
-                      <GalleryFilterChip label={t('myTemplates')} count={matchingCustomTemplates.length} selected={libraryCategory === 'custom'} onClick={() => selectLibraryCategory('custom')} />
-                    )}
                     {matchingGroups.map((group) => (
                       <GalleryFilterChip
                         key={group.key}
@@ -555,57 +550,8 @@ export function TemplatesPanel({ t, language, templates, currentBackgroundType, 
 
               <div ref={libraryResultsRef} className="min-h-0 flex-1 overflow-y-auto px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:px-7 sm:pt-5 lg:px-10">
                 <p role="status" aria-live="polite" className="mb-4 text-xs text-(--app-accent-500)">{t('templateResults')}: {visibleCount}</p>
-                {visibleCount === 0 && <p className="rounded-2xl border border-[rgba(34,48,52,0.08)] bg-white/70 px-4 py-8 text-sm text-(--app-accent-600)">{t('templateNoResults')}</p>}
+                {visibleCount === 0 && <p className="rounded-2xl border border-[rgba(34,48,52,0.08)] bg-white/70 px-4 py-8 text-sm text-(--app-accent-600)">{t('backgroundNoResults')}</p>}
                 <div className="space-y-6">
-                  {visibleCustomTemplates.length > 0 && (
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-semibold text-(--app-accent-500) uppercase tracking-wide">{t('myTemplates')}</span>
-                        <span className="text-[10px] text-[rgba(34,48,52,0.4)]">{visibleCustomTemplates.length}</span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(210px,1fr))]">
-                        {visibleCustomTemplates.map((template) => {
-                          const isActive = templates.activeCustomTemplateId === template.id;
-                          const previewStyle = getTemplatePreviewStyle(template);
-
-                          return (
-                            <button
-                              key={template.id}
-                              type="button"
-                              aria-pressed={isActive}
-                              onClick={() => {
-                                templates.onApplyCustomTemplate(template.id);
-                                setLibraryCategory('all');
-                                setLibrarySearch('');
-                                setIsLibraryOpen(false);
-                              }}
-                              className={`group relative h-[300px] w-full overflow-hidden rounded-2xl border text-left transition-all ${
-                                isActive
-                                  ? 'border-(--app-accent-300) shadow-[0_16px_36px_var(--app-accent-shadow)]'
-                                  : 'border-[rgba(34,48,52,0.08)] hover:border-(--app-accent-200)'
-                              }`}
-                            >
-                              <div className="absolute inset-0" style={previewStyle} />
-                              <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(9,14,23,0.04)_0%,rgba(9,14,23,0.2)_100%)]" />
-                              <div className="absolute inset-x-3 bottom-3 rounded-xl border border-[rgba(34,48,52,0.08)] bg-[rgba(255,253,249,0.92)] px-3 py-2.5 shadow-[0_10px_24px_rgba(26,44,46,0.1)]">
-                                <div className="flex flex-col items-start gap-1 sm:flex-row sm:justify-between sm:gap-3">
-                                  <div className="min-w-0">
-                                    <div className="truncate text-sm font-semibold text-(--app-ink)" title={template.name}>{template.name}</div>
-                                    <p className="mt-0.5 text-[11px] leading-4 text-(--app-accent-500)">{t('myTemplates')}</p>
-                                  </div>
-                                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold ${
-                                    isActive ? 'bg-(--app-accent-700) text-white' : 'bg-(--app-accent-50) text-(--app-accent-700)'
-                                  }`}>
-                                    {isActive ? t('templateApplied') : t('applyTemplate')}
-                                  </span>
-                                </div>
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
                   {visibleGroups.map((group) => (
                     <div key={group.key} className="space-y-3">
                       <div className="flex items-center justify-between">
@@ -615,11 +561,10 @@ export function TemplatesPanel({ t, language, templates, currentBackgroundType, 
                       <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(210px,1fr))]">
                         {group.items.map((template) => (
                           <BuiltInTemplateCard
-                            language={language}
                             key={template.id}
                             t={t}
                             template={template}
-                            isActive={templates.activeTemplateId === template.id}
+                            isActive={activeName?.id === template.id}
                             onApply={handleApplyTemplate}
                             variant="library"
                           />

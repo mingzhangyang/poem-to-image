@@ -1,6 +1,6 @@
 # InkPoem 编辑器导航与功能面板重构方案
 
-> 状态：P1-A 已合并；P1-B（#64）审查中；P2 修订方案待实施
+> 状态：P1-A 已合并；P1-B（#64）已合并；P2-A 实施 PR 待验收
 >
 > 日期：2026-11-29
 >
@@ -204,7 +204,7 @@ P2 修订原则：背景是素材，模板是样式集合。普通用户选择�
 
 ## 7. 工程实施计划
 
-四个阶段顺序实施；P1 拆为 A/B，P2 拆为 A/B/C，各批独立 PR，顺序合并，避免堆叠依赖。P1-A #63 已合并，P1-B #64 尚在审查；P2-A 在 P1-B 和本设计修订合并后开始。
+四个阶段顺序实施；P1 拆为 A/B，P2 拆为 A/B/C，各批独立 PR，顺序合并，避免堆叠依赖。P1-A #63 已合并，P1-B #64 已合并；P2 修订 #65 已合并，P2-A 在独立分支实施。
 
 | 阶段 | 内容 | 完成标准 |
 | --- | --- | --- |
@@ -308,4 +308,12 @@ npm run test:e2e
 
 ## P1-B implementation status (2026-11-29)
 
-Implemented in the P1-B branch: five creation destinations, shared Style tabs, mobile typography-first dock and grouped More, navigation preference migration, eight locales. Automated verification is pending CI; real-user validation of the mobile layout remains outstanding. P2 background semantics, P3 element/typography restructuring and P4 are not included.
+Merged in #64: five creation destinations, shared Style tabs, mobile typography-first dock and grouped More, navigation preference migration, eight locales. Automated verification is pending CI; real-user validation of the mobile layout remains outstanding. P2 background semantics, P3 element/typography restructuring and P4 are not included.
+
+
+## P2-A implementation status (2026-11-29)
+
+- Built-in gallery now exposes background materials only; existing reduced artwork previews are reused, while paper/gradient/solid previews are generated from their background configuration.
+- Selection uses background identity (including historical PNG migration), not a remembered template ID. A built-in selection excludes typography, decorations, poem style and canvas sizing; each changed selection has an independent undo boundary. Legacy drafts and personal template actions remain supported. Locale changes no longer reapply legacy built-in style sections.
+- The personal template list and save action remain below the background recommendations. Custom background adjustments and final personal-template navigation/compatibility cleanup remain P2-B/P2-C. Internal style tab IDs are unchanged.
+- Verification: source and regression tests updated; local execution is unavailable in the connected editing environment. Normal PR CI and real-device review remain required.

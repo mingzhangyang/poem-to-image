@@ -20,8 +20,8 @@ const names = [
 
 async function openLibrary(page: Page) {
   await openPanel(page, 'Templates');
-  await page.getByRole('button', { name: /^More \(/ }).click();
-  return page.getByRole('dialog', { name: 'Built-in Templates' });
+  await page.getByRole('button', { name: /^Browse all backgrounds \(/ }).click();
+  return page.getByRole('dialog', { name: 'Built-in backgrounds' });
 }
 
 test.beforeEach(async ({ page }) => {
@@ -75,7 +75,7 @@ test('the grassland background survives reload and exports as a PNG', async ({ p
   expect(data.length).toBeGreaterThan(100_000);
 });
 
-test('the dark English poetry background keeps its light horizontal text on reload', async ({ page }) => {
+test('the dark English poetry background does not replace default typography', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   const library = await openLibrary(page);
   await library.getByRole('button', { name: /The Tyger at Night/ }).click();
@@ -83,7 +83,7 @@ test('the dark English poetry background keeps its light horizontal text on relo
   await expect.poll(() => page.evaluate(() => {
     const draft = JSON.parse(localStorage.getItem('inkpoem.editor-state.v1') || 'null');
     return [draft?.background?.backgroundImage, draft?.typography?.textColor, draft?.typography?.writingMode];
-  })).toEqual(['/template-backgrounds/midnight-tyger.webp', '#f8ead1', 'horizontal-tb']);
+  })).toEqual(['/template-backgrounds/midnight-tyger.webp', '#1e293b', 'horizontal-tb']);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('[data-export-layer="background"]').first()).toHaveCSS('background-position', '50% 100%');
 });
@@ -105,7 +105,7 @@ test('the Gothic window artwork loads and remains anchored after reload', async 
   await expect(page.locator('[data-export-layer="background"]').first()).toHaveCSS('background-position', '50% 0%');
 });
 
-test('the Bethlehem artwork applies light text and survives a reload', async ({ page }) => {
+test('the Bethlehem artwork preserves existing typography and survives reload', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   const library = await openLibrary(page);
   const card = library.getByRole('button', { name: /Star of Bethlehem/ });
@@ -117,7 +117,7 @@ test('the Bethlehem artwork applies light text and survives a reload', async ({ 
   await expect.poll(() => page.evaluate(() => {
     const draft = JSON.parse(localStorage.getItem('inkpoem.editor-state.v1') || 'null');
     return [draft?.background?.backgroundImage, draft?.typography?.textColor, draft?.typography?.writingMode];
-  })).toEqual(['/template-backgrounds/bethlehem-star.webp', '#f7ebd0', 'horizontal-tb']);
+  })).toEqual(['/template-backgrounds/bethlehem-star.webp', '#1e293b', 'horizontal-tb']);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('[data-export-layer="background"]').first()).toHaveCSS('background-position', '50% 50%');
 });

@@ -58,8 +58,8 @@ test('uses thumbnails until an image template is applied', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await openPanel(page, 'Templates');
 
-  await page.getByRole('button', { name: /^More \(/ }).click();
-  const library = page.getByRole('dialog', { name: 'Built-in Templates' });
+  await page.getByRole('button', { name: /^Browse all backgrounds \(/ }).click();
+  const library = page.getByRole('dialog', { name: 'Built-in backgrounds' });
   await expect(library).toBeVisible();
   await expect.poll(() => previewRequests.length).toBeGreaterThan(0);
   expect(originalRequests).toEqual([]);
@@ -310,13 +310,13 @@ test('preserves a customized template font and solid background after reload', a
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await openPanel(page, 'Templates');
-  await page.getByRole('button', { name: /^More \(/ }).click();
-  const library = page.getByRole('dialog', { name: 'Built-in Templates' });
+  await page.getByRole('button', { name: /^Browse all backgrounds \(/ }).click();
+  const library = page.getByRole('dialog', { name: 'Built-in backgrounds' });
   await library.getByRole('button', { name: /Song Floral/ }).click();
 
   await openPanel(page, 'Background');
   const backgroundSection = panelSummary(page, 'Background');
-  await expect(backgroundSection).toContainText('Templates');
+  await expect(backgroundSection).toContainText('Built-in backgrounds');
   await expect(backgroundSection).not.toContainText('Upload Image');
   await expect.poll(() => page.evaluate(() => {
     const state = JSON.parse(localStorage.getItem('inkpoem.editor-state.v1') || 'null');
@@ -325,7 +325,7 @@ test('preserves a customized template font and solid background after reload', a
 
   // Template image and its origin both survive a reload.
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect(panelSummary(page, 'Background')).toContainText('Templates');
+  await expect(panelSummary(page, 'Background')).toContainText('Built-in backgrounds');
 
   await openPanel(page, 'Background');
   await page.getByRole('button', { name: 'Solid', exact: true }).click();

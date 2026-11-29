@@ -224,3 +224,14 @@ test('reusable templates retain built-in ornaments when the artwork also contain
   document.decorations.logos.push(ornament);
   assert.deepEqual(createReusableTemplateParts(document).decorations.logos, [ornament]);
 });
+
+test('background-only template application never invokes poem, typography, decorations or canvas targets', () => {
+  const document = createEditorDocument(source());
+  const log: string[] = [];
+  executeEditorCommand({
+    type: 'template',
+    template: { background: document.background, typography: document.typography, decorations: document.decorations, poemStyle: document.poemStyle },
+    sections: { background: true, typography: false, decorations: false, poemStyle: false },
+  }, mockTargets(log));
+  assert.deepEqual(log, ['background']);
+});

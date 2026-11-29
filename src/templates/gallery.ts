@@ -1,3 +1,6 @@
+import { migrateLegacyTemplateBackground } from '../backgroundImageSource';
+import { getPaperStyle } from '../paperStyles';
+import type { BackgroundSectionProps, TemplateBackgroundConfig } from '../types';
 import type { EditorTemplateDefinition, EditorTemplateId } from '../types';
 import type { TranslationKey } from '../translations';
 
@@ -76,4 +79,29 @@ export function matchesGallerySearch(query: string, fields: readonly string[]): 
   const terms = query.normalize('NFKC').toLowerCase().trim().split(/\s+/u).filter(Boolean);
   const haystack = fields.join(' ').normalize('NFKC').toLowerCase();
   return terms.every((term) => haystack.includes(term));
+}
+
+/** Identity of the rendered material, not its template ID or image adjustments. */
+export function backgroundIdentity(background: Pick<BackgroundSectionProps, 'backgroundType' | 'paperId' | 'backgroundColor' | 'gradientColor1' | 'gradientColor2' | 'gradientDirection' | 'backgroundImage'> | TemplateBackgroundConfig): string | null {
+  switch (background.backgroundType) {
+    case 'image': {
+      const url = migrateLegacyTemplateBackground(background.backgroundImage);
+      return url ? JSON.stringify(['image', url]) : null;
+    }
+    case 'paper': return JSON.stringify(['paper', getPaperStyle(background.paperId).id]);
+    case 'solid': return JSON.stringify(['solid', background.backgroundColor.toLowerCase()]);
+    case 'gradient': return JSON.stringify(['gradient', background.gradientDirection, background.gradientColor1.toLowerCase(), background.gradientColor2.toLowerCase()]);
+    case 'transparent': return 'transparent';
+    default: return null;
+  }
+}
+
+export function uniqueBackgroundTemplates(templates: readonly EditorTemplateDefinition[]): EditorTemplateDefinition[] {
+  const seen = new Set<string>();
+  return templates.filter(template => {
+    const identity = backgroundIdentity(template.background);
+    if (!identity || seen.has(identity)) return false;
+    seen.add(identity);
+    return true;
+  });
 }

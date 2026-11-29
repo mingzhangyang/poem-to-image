@@ -78,7 +78,7 @@ export function BackgroundPanel({ t, language, background, balance }: Background
 
     if (background.backgroundType === 'image') {
       if (!background.backgroundImage) return t('bgImage');
-      if (background.backgroundImageSource === 'template') return t('templates');
+      if (background.backgroundImageSource === 'template') return t('builtInBackgrounds');
       if (background.backgroundImageSource === 'ai') return t('bgAI');
       return t('uploadImage');
     }

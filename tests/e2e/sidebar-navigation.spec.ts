@@ -37,7 +37,7 @@ test.describe('desktop navigation rail', () => {
     await expect(region(page, 'Content')).toBeVisible();
 
     const panels = [
-      ['Style', 'Templates'],
+      ['Style', 'Built-in backgrounds'],
       ['Canvas', 'Canvas Size'],
       ['Layout (Typography)', 'Typography'],
       ['Elements', 'Decorations & Elements'],
@@ -324,8 +324,8 @@ test.describe('desktop navigation rail', () => {
 
     // A template applied from the gallery keeps the gallery in view.
     await openPanel(page, 'Templates');
-    await page.getByRole('button', { name: /^More \(/ }).click();
-    await page.getByRole('dialog', { name: 'Built-in Templates' }).getByRole('button', { name: /Song Floral/ }).click();
+    await page.getByRole('button', { name: /^Browse all backgrounds \(/ }).click();
+    await page.getByRole('dialog', { name: 'Built-in backgrounds' }).getByRole('button', { name: /Song Floral/ }).click();
     await expect(tab(page, 'Style')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('button[aria-pressed]').filter({ hasText: 'Song Floral' }).first()).toHaveAttribute('aria-pressed', 'true');
 
