@@ -1,41 +1,54 @@
 import { useCallback, useEffect, useState } from 'react';
-import { DEFAULT_PANEL_GROUP, isPanelGroup } from '../components/sidebar/panelGroups';
-import type { DesktopSidebarView, SidebarPanel } from '../types';
+import { readSidebarPreferences, writeSidebarPreferences, type SidebarPreferences } from './sidebarPreferences';
+import type { DesktopSidebarView, SidebarPanel, StyleTab } from '../types';
 
-export const SIDEBAR_GROUP_STORAGE_KEY = 'poem-to-image.sidebar-group';
+export { SIDEBAR_GROUP_STORAGE_KEY, STYLE_TAB_STORAGE_KEY } from './sidebarPreferences';
 
-function readStoredPanel(): SidebarPanel {
+function initialPreferences(): SidebarPreferences {
   try {
-    const stored = window.localStorage.getItem(SIDEBAR_GROUP_STORAGE_KEY);
-    return isPanelGroup(stored) ? stored : DEFAULT_PANEL_GROUP;
+    return readSidebarPreferences(window.localStorage);
   } catch {
-    return DEFAULT_PANEL_GROUP;
+    return { panel: 'content', styleTab: 'templates' };
   }
 }
 
-/**
- * The panel shown next to the desktop navigation rail, remembered across
- * visits. `showPanel` is for code that reveals a panel on the user's behalf
- * (after applying a template, adding a layer, selecting an ornament on the
- * canvas); it also leaves Settings. The mobile dock keeps its own state and
- * never opens a drawer on its own.
- */
+/** Settings is transient. Automatic reveals never open a mobile drawer. */
 export function useSidebarNavigation() {
-  const [desktopView, setDesktopView] = useState<DesktopSidebarView>(readStoredPanel);
+  const [state, setState] = useState(() => {
+    const preferences = initialPreferences();
+    return { ...preferences, desktopView: preferences.panel as DesktopSidebarView };
+  });
 
   useEffect(() => {
-    // Settings is a transient view; reloads return to the last panel.
-    if (!isPanelGroup(desktopView)) return;
     try {
-      window.localStorage.setItem(SIDEBAR_GROUP_STORAGE_KEY, desktopView);
+      writeSidebarPreferences(window.localStorage, state);
     } catch {
-      // Storage may be unavailable (private mode, blocked site data).
+      // Access to localStorage itself may throw.
     }
-  }, [desktopView]);
+  }, [state.panel, state.styleTab]);
 
-  const showPanel = useCallback((panel: SidebarPanel) => setDesktopView(panel), []);
+  const setDesktopView = useCallback((view: DesktopSidebarView) => {
+    setState((current) => ({
+      ...current,
+      desktopView: view,
+      panel: view === 'settings' ? current.panel : view,
+    }));
+  }, []);
 
-  return { desktopView, setDesktopView, showPanel };
+  const setStyleTab = useCallback((styleTab: StyleTab) => {
+    setState((current) => current.styleTab === styleTab ? current : { ...current, styleTab });
+  }, []);
+
+  const showPanel = useCallback((panel: SidebarPanel, styleTab?: StyleTab) => {
+    setState((current) => ({
+      ...current,
+      desktopView: panel,
+      panel,
+      styleTab: panel === 'style' && styleTab ? styleTab : current.styleTab,
+    }));
+  }, []);
+
+  return { desktopView: state.desktopView, setDesktopView, showPanel, styleTab: state.styleTab, setStyleTab };
 }
 
 export type ShowPanel = ReturnType<typeof useSidebarNavigation>['showPanel'];

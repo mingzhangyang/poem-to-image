@@ -88,14 +88,14 @@ test('all nine export format and scale combinations produce correctly sized, uni
 });
 
 const localeMatrix = [
-  { code: 'en', button: 'English', settings: 'Settings', language: 'Language', canvas: 'Size', quick: 'Quick platform presets', presets: 'Preset Sizes', print: 'Print' },
-  { code: 'zh-CN', button: '简体中文', settings: '设置', language: '语言', canvas: '尺寸', quick: '常用平台尺寸', presets: '预设尺寸', print: '打印' },
-  { code: 'zh-TW', button: '繁體中文', settings: '設定', language: '語言', canvas: '尺寸', quick: '常用平台尺寸', presets: '預設尺寸', print: '列印' },
-  { code: 'ja', button: '日本語', settings: '設定', language: '言語', canvas: 'サイズ', quick: 'プラットフォーム別クイック設定', presets: 'プリセットサイズ', print: '印刷' },
-  { code: 'ko', button: '한국어', settings: '설정', language: '언어', canvas: '크기', quick: '플랫폼별 빠른 크기', presets: '사전 설정 크기', print: '인쇄' },
-  { code: 'es', button: 'Español', settings: 'Ajustes', language: 'Idioma', canvas: 'Tamaño', quick: 'Formatos rápidos por plataforma', presets: 'Tamaños predefinidos', print: 'Impresión' },
-  { code: 'fr', button: 'Français', settings: 'Paramètres', language: 'Langue', canvas: 'Taille', quick: 'Formats rapides par plateforme', presets: 'Tailles prédéfinies', print: 'Impression' },
-  { code: 'de', button: 'Deutsch', settings: 'Einstellungen', language: 'Sprache', canvas: 'Größe', quick: 'Schnelle Plattformformate', presets: 'Voreingestellte Größen', print: 'Druck' },
+  { code: 'en', button: 'English', settings: 'Settings', language: 'Language', canvas: 'Canvas', quick: 'Quick platform presets', presets: 'Preset Sizes', print: 'Print' },
+  { code: 'zh-CN', button: '简体中文', settings: '设置', language: '语言', canvas: '画布', quick: '常用平台尺寸', presets: '预设尺寸', print: '打印' },
+  { code: 'zh-TW', button: '繁體中文', settings: '設定', language: '語言', canvas: '畫布', quick: '常用平台尺寸', presets: '預設尺寸', print: '列印' },
+  { code: 'ja', button: '日本語', settings: '設定', language: '言語', canvas: 'キャンバス', quick: 'プラットフォーム別クイック設定', presets: 'プリセットサイズ', print: '印刷' },
+  { code: 'ko', button: '한국어', settings: '설정', language: '언어', canvas: '캔버스', quick: '플랫폼별 빠른 크기', presets: '사전 설정 크기', print: '인쇄' },
+  { code: 'es', button: 'Español', settings: 'Ajustes', language: 'Idioma', canvas: 'Lienzo', quick: 'Formatos rápidos por plataforma', presets: 'Tamaños predefinidos', print: 'Impresión' },
+  { code: 'fr', button: 'Français', settings: 'Paramètres', language: 'Langue', canvas: 'Toile', quick: 'Formats rapides par plateforme', presets: 'Tailles prédéfinies', print: 'Impression' },
+  { code: 'de', button: 'Deutsch', settings: 'Einstellungen', language: 'Sprache', canvas: 'Leinwand', quick: 'Schnelle Plattformformate', presets: 'Voreingestellte Größen', print: 'Druck' },
 ] as const;
 
 test('all eight languages localize canvas controls and survive reload', async ({ page }, testInfo) => {
@@ -120,7 +120,7 @@ test('all eight languages localize canvas controls and survive reload', async ({
 
   await expect.poll(() => page.evaluate(() => window.localStorage.getItem('poem-to-image.language'))).toBe('de');
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('tab', { name: 'Einstellungen', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Einstellungen', exact: true })).toBeVisible();
 });
 
 test('canvas preset identity restores through undo, redo and reload', async ({ page }, testInfo) => {

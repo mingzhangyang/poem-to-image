@@ -11,8 +11,12 @@ export function isDesktopLayout(page: Page): boolean {
  * mobile the drawer must be closed, unless it already shows a docked panel.
  */
 export async function openPanel(page: Page, label: string): Promise<void> {
+  const sub = ({ Templates: 'Templates', Background: 'Background', '模版': '模板', '模板': '模板', '背景': '背景' } as Record<string, string>)[label] ?? null;
+  const aliases: Record<string, string> = { Typography: 'Layout (Typography)', Layout: 'Layout (Typography)', Templates: 'Style', Background: 'Style', Size: 'Canvas', Decor: 'Elements', '装饰': '元素', '裝飾': '元素', '模版': '风格', '模板': '风格', '背景': '风格', '尺寸': '画布' };
+  label = aliases[label] ?? label;
   if (isDesktopLayout(page)) {
-    await page.getByRole('tab', { name: label, exact: true }).click();
+    await page.getByRole(['Settings', '设置', '設定', '설정', 'Ajustes', 'Paramètres', 'Einstellungen'].includes(label) ? 'button' : 'tab', { name: label, exact: true }).click();
+    if (sub) await page.getByRole('tab', { name: sub, exact: true }).click();
     return;
   }
   const dock = page.locator('#mobile-dock');
@@ -23,6 +27,7 @@ export async function openPanel(page: Page, label: string): Promise<void> {
   if (await docked.count() > 0) {
     // Already open in the drawer: the dock button controls it.
     if (await docked.getAttribute('aria-expanded') !== 'true') await docked.click();
+    if (sub) await page.getByRole('tab', { name: sub, exact: true }).click();
     return;
   }
   await dock.getByRole('button').last().click();

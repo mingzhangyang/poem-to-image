@@ -223,7 +223,7 @@ export function useTemplateManager({
       setActiveTemplateId(templateId);
 
       if (options?.revealPanel ?? true) {
-        showPanel('templates');
+        showPanel('style', 'templates');
       }
 
       return true;
@@ -256,7 +256,7 @@ export function useTemplateManager({
       });
       customTemplates.applyCustomTemplate(id);
       setActiveTemplateId(null);
-      showPanel('templates');
+      showPanel('style', 'templates');
     },
     [applyEditorTemplate, customTemplates, showPanel],
   );

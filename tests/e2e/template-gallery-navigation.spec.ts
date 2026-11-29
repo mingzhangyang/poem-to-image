@@ -25,7 +25,7 @@ test.beforeEach(async ({ page }) => {
 test('compact recommendations include four featured templates and keep the selected template first', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   if ((page.viewportSize()?.width ?? 0) < 1024) {
-    await page.locator('#mobile-dock').getByRole('button', { name: 'Templates', exact: true }).waitFor();
+    await page.locator('#mobile-dock').getByRole('button', { name: 'Style', exact: true }).waitFor();
   }
   await openPanel(page, 'Templates');
   const panel = page.getByRole('region', { name: 'Templates', exact: true });

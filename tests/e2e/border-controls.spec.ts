@@ -11,7 +11,7 @@ test('new borders use a bright default and keep chosen styles and colors after r
     await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ packages: [] }) });
   });
   await page.goto('/');
-  if (isMobile) await page.locator('#mobile-dock').getByRole('button', { name: 'Decor', exact: true }).waitFor();
+  if (isMobile) await page.locator('#mobile-dock').getByRole('button', { name: 'More', exact: true }).waitFor();
   await openPanel(page, 'Decor');
   const panel = page.getByRole('region', { name: 'Decorations & Elements' });
   await panel.getByRole('checkbox', { name: 'Show Border' }).check();

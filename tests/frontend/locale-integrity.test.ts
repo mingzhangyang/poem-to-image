@@ -14,7 +14,7 @@ const locales = { de, es, fr, ja, ko, 'zh-CN': zhCN, 'zh-TW': zhTW } as const;
 const allowedEnglishMatches: Record<keyof typeof locales, ReadonlySet<string>> = {
   de: new Set([
     'appTitle', 'templateModernMinimal', 'templateCyberpunk', 'templateSeriesEditorial',
-    'relativePosition', 'bgTransparent', 'horizontal', 'layout', 'logos', 'addTextShort',
+    'relativePosition', 'bgTransparent', 'horizontal', 'layout', 'navTypographyShort', 'logos', 'addTextShort',
     'horiz', 'vert', 'exportFormatPng', 'exportFormatJpg', 'exportFormatWebp',
     'exportTargetStory', 'exportQualityStandard', 'exportQualityUltraHd', 'quickExport', 'credits',
   ]),
@@ -31,6 +31,8 @@ const allowedEnglishMatches: Record<keyof typeof locales, ReadonlySet<string>> =
     'signatureRotation', 'ornamentRotation', 'ornamentMoodSolitude',
     // “Dragon” and “Lotus” are also the natural French names for these motifs.
     'stampMotifDragon', 'stampMotifLotus',
+    // “Style” is also the natural French navigation label.
+    'navStyle', 'navTypographyShort',
   ]),
   ja: new Set(['appTitle', 'bgAI', 'exportFormatPng', 'exportFormatJpg', 'exportFormatWebp', 'allRightsReserved']),
   ko: new Set(['appTitle', 'bgAI', 'exportFormatPng', 'exportFormatJpg', 'exportFormatWebp', 'allRightsReserved']),

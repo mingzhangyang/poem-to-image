@@ -22,6 +22,8 @@ interface UseEditorViewModelsParams {
   t: TranslateFn;
   desktopView: SidebarProps['desktopView'];
   onDesktopViewChange: SidebarProps['onDesktopViewChange'];
+  styleTab: SidebarProps['styleTab'];
+  onStyleTabChange: SidebarProps['onStyleTabChange'];
   templates: TemplateSectionProps;
   canvas: CanvasSizeSectionProps;
   content: ContentSectionProps;
@@ -84,6 +86,8 @@ export function useEditorViewModels({
   t,
   desktopView,
   onDesktopViewChange,
+    styleTab,
+    onStyleTabChange,
   templates,
   canvas,
   content,
@@ -145,6 +149,8 @@ export function useEditorViewModels({
     t,
     desktopView,
     onDesktopViewChange,
+    styleTab,
+    onStyleTabChange,
     templates,
     canvas,
     content,
@@ -174,6 +180,8 @@ export function useEditorViewModels({
     t,
     desktopView,
     onDesktopViewChange,
+    styleTab,
+    onStyleTabChange,
     templates,
     canvas,
     content,

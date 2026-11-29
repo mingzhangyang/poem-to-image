@@ -3,16 +3,16 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Ellipsis, X } from 'lucide-react';
 import { EditorRouteLink } from './sidebar/EditorRouteLink';
 import type { SidebarPanel, SidebarProps } from '../types';
-import { BackgroundPanel } from './sidebar/BackgroundPanel';
 import { CanvasSizePanel } from './sidebar/CanvasSizePanel';
 import { ContentPanel } from './sidebar/ContentPanel';
 import { DecorationsPanel } from './sidebar/DecorationsPanel';
-import { APPLICATION_LINKS, EXPORT_ITEM, PANEL_GROUP_ORDER, PANEL_GROUPS, SETTINGS_ITEM, isPanelGroup, type NavigationItem } from './sidebar/panelGroups';
+import { APPLICATION_LINKS, EXPORT_ITEM, PANEL_GROUP_ORDER, PANEL_GROUPS, SETTINGS_ITEM, getPanelAccessibleName, isPanelGroup, type NavigationItem } from './sidebar/panelGroups';
 import { SettingsPanel } from './sidebar/SettingsPanel';
 import { SidebarFooter } from './sidebar/SidebarFooter';
 import { SidebarHeader } from './sidebar/SidebarHeader';
-import { RailApplicationLinks, RailBrand, SidebarRail, getRailLabelId } from './sidebar/SidebarRail';
-import { TemplatesPanel } from './sidebar/TemplatesPanel';
+import { RailApplicationLinks, RailBrand, SidebarRail, getRailTabId } from './sidebar/SidebarRail';
+import { useTemplatePanelSession } from './sidebar/TemplatesPanel';
+import { StylePanel } from './sidebar/StylePanel';
 import { TypographyPanel } from './sidebar/TypographyPanel';
 import { useDialogA11y } from '../hooks/useDialogA11y';
 
@@ -20,7 +20,7 @@ type MobileDestination = SidebarPanel | 'export' | 'settings';
 type MobilePanel = MobileDestination | 'more';
 
 /** Control drawers pinned to the mobile dock, in order. The rest are under More. */
-const MOBILE_DOCK: readonly MobileDestination[] = ['templates', 'content', 'decorations', 'export'];
+const MOBILE_DOCK: readonly MobileDestination[] = ['content', 'style', 'typography', 'export'];
 
 const MOBILE_DESTINATIONS: readonly MobileDestination[] = [...PANEL_GROUP_ORDER, 'export', 'settings'];
 const MOBILE_MORE: readonly MobileDestination[] = MOBILE_DESTINATIONS.filter((destination) => !MOBILE_DOCK.includes(destination));
@@ -39,6 +39,8 @@ export function Sidebar({
   t,
   desktopView,
   onDesktopViewChange,
+  styleTab,
+  onStyleTabChange,
   templates,
   canvas,
   content,
@@ -66,6 +68,8 @@ export function Sidebar({
   saveNotice,
 }: SidebarProps & { canLeaveEditor: () => boolean; saveNotice?: ReactNode }) {
   const [activeMobilePanel, setActiveMobilePanel] = useState<MobilePanel | null>(null);
+  const [isDesktop, setIsDesktop] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
+  const templateSession = useTemplatePanelSession();
   const isMobileControlsOpen = activeMobilePanel !== null;
   const mobileDialogRef = useRef<HTMLElement>(null);
   const closeMobilePanel = useCallback(() => setActiveMobilePanel(null), []);
@@ -83,18 +87,34 @@ export function Sidebar({
   useEffect(() => {
     const mediaQuery = window.matchMedia('(min-width: 1024px)');
     const handleChange = (event: MediaQueryListEvent) => {
+      setIsDesktop(event.matches);
       if (event.matches) {
         setActiveMobilePanel(null);
       }
     };
 
     mediaQuery.addEventListener('change', handleChange);
+    setIsDesktop(mediaQuery.matches);
     if (mediaQuery.matches) setActiveMobilePanel(null);
     return () => mediaQuery.removeEventListener('change', handleChange);
   }, []);
 
-  const chooseFromMore = (destination: MobileDestination) => {
+  // The onboarding CTA requests the editor before a mobile panel is mounted.
+  // Mount Content so it can consume the same request as the desktop panel.
+  const editorOpenRequestId = content.editorOpenRequestId;
+  useEffect(() => {
+    if (!isDesktop && editorOpenRequestId && editorOpenRequestId > 0) {
+      setActiveMobilePanel('content');
+    }
+  }, [isDesktop, editorOpenRequestId]);
+
+  const openMobilePanel = (destination: MobilePanel) => {
     setActiveMobilePanel(destination);
+    if (isPanelGroup(destination)) onDesktopViewChange(destination);
+  };
+
+  const chooseFromMore = (destination: MobileDestination) => {
+    openMobilePanel(destination);
     // The chosen menu item unmounts; keep focus inside the open drawer.
     window.requestAnimationFrame(() => mobileDialogRef.current?.focus());
   };
@@ -115,69 +135,59 @@ export function Sidebar({
     switch (panel) {
       case 'content':
         return <ContentPanel t={t} content={content} />;
-      case 'templates':
-        return (
-          <TemplatesPanel
-            t={t}
-            language={language}
-            templates={templates}
-            currentBackgroundType={background.backgroundType}
-          />
-        );
-      case 'canvasSize':
+      case 'style':
+        return <StylePanel t={t} language={language} templates={templates} background={background}
+          balance={billing.balance} tab={styleTab} onTabChange={onStyleTabChange} templateSession={templateSession} />;
+      case 'canvas':
         return <CanvasSizePanel t={t} canvas={canvas} />;
-      case 'background':
-        return (
-          <BackgroundPanel
-            t={t}
-            language={language}
-            background={background}
-            balance={billing.balance}
-          />
-        );
       case 'typography':
         return <TypographyPanel language={language} t={t} typography={typography} content={content} />;
-      case 'decorations':
+      case 'elements':
         return <DecorationsPanel t={t} decorations={decorations} />;
     }
   };
 
   const renderGroup = (panel: SidebarPanel) => (
-    <div className="app-sidebar-scrollbar p-4 sm:p-6 lg:p-0 flex-1 overflow-y-auto">
+    <div key={panel} className="app-sidebar-scrollbar min-h-0 p-4 sm:p-6 lg:p-0 flex-1 overflow-y-auto overscroll-contain">
       {renderPanel(panel)}
     </div>
   );
 
+  const moreButton = (destination: MobileDestination) => {
+    const { icon: Icon, titleKey } = getMobileItem(destination);
+    return (
+      <li key={destination}>
+        <button type="button" onClick={() => chooseFromMore(destination)}
+          className="flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-sm font-medium text-(--app-accent-800) transition-colors hover:bg-[rgba(237,244,243,0.8)] active:bg-[rgba(237,244,243,0.8)]">
+          <Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-(--app-accent-600)" />
+          <span>{t(titleKey)}</span>
+        </button>
+      </li>
+    );
+  };
+
   const moreMenu = () => (
-    <ul className="app-sidebar-scrollbar min-h-0 flex-1 overflow-y-auto p-4 space-y-1.5">
-      {MOBILE_MORE.map((destination) => {
-        const { icon: Icon, labelKey } = getMobileItem(destination);
-        return (
-          <li key={destination}>
-            <button
-              type="button"
-              onClick={() => chooseFromMore(destination)}
-              className="flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-sm font-medium text-(--app-accent-800) transition-colors hover:bg-[rgba(237,244,243,0.8)] active:bg-[rgba(237,244,243,0.8)]"
-            >
-              <Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-(--app-accent-600)" />
-              <span>{t(labelKey)}</span>
-            </button>
-          </li>
-        );
-      })}
-      {APPLICATION_LINKS.map(({ to, icon: Icon, titleKey }) => (
-        <li key={to}>
-          <EditorRouteLink
-            to={to}
-            canLeaveEditor={canLeaveEditor}
-            className="flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-sm font-medium text-(--app-accent-800) transition-colors hover:bg-[rgba(237,244,243,0.8)] active:bg-[rgba(237,244,243,0.8)]"
-          >
-            <Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-(--app-accent-600)" />
-            <span>{t(titleKey)}</span>
-          </EditorRouteLink>
-        </li>
-      ))}
-    </ul>
+    <div className="app-sidebar-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 space-y-3">
+      <section aria-labelledby="more-creation-heading">
+        <h4 id="more-creation-heading" className="px-4 text-xs font-semibold text-(--app-accent-700)">{t('navCreationTools')}</h4>
+        <ul className="space-y-1.5">{MOBILE_MORE.filter(isPanelGroup).map(moreButton)}</ul>
+      </section>
+      <section aria-labelledby="more-account-heading" className="border-t border-[rgba(34,48,52,0.08)] pt-3">
+        <h4 id="more-account-heading" className="px-4 text-xs font-semibold text-(--app-accent-700)">{t('navWorksAccount')}</h4>
+        <ul className="space-y-1.5">
+          {APPLICATION_LINKS.map(({ to, icon: Icon, titleKey }) => (
+            <li key={to}>
+              <EditorRouteLink to={to} canLeaveEditor={canLeaveEditor}
+                className="flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-sm font-medium text-(--app-accent-800) transition-colors hover:bg-[rgba(237,244,243,0.8)] active:bg-[rgba(237,244,243,0.8)]">
+                <Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-(--app-accent-600)" />
+                <span>{t(titleKey)}</span>
+              </EditorRouteLink>
+            </li>
+          ))}
+          {moreButton('settings')}
+        </ul>
+      </section>
+    </div>
   );
 
   const settingsPanel = () => (
@@ -232,7 +242,7 @@ export function Sidebar({
     return t('controlsPanelTitle');
   };
 
-  // Layers placed on the artwork, counted on the Decorations rail tab.
+  // Layers placed on the artwork, counted on the Elements rail tab.
   const placedDecorationCount = decorations.customTexts.length + decorations.logos.length + decorations.signatures.length;
 
   return (
@@ -247,18 +257,19 @@ export function Sidebar({
         ) : null}
         <div id="mobile-dock" className="pointer-events-auto mx-auto grid max-w-md grid-cols-5 items-stretch gap-1 rounded-[1.75rem] border border-white/70 bg-[rgba(255,253,249,0.92)] p-2 shadow-[0_18px_50px_var(--app-accent-shadow)] backdrop-blur">
           {MOBILE_DOCK.map((destination) => {
-            const { icon: Icon, labelKey } = getMobileItem(destination);
+            const { icon: Icon, labelKey, titleKey } = getMobileItem(destination);
             const isActive = isDockButtonActive(destination);
             return (
               <button
                 key={destination}
                 type="button"
-                onClick={() => setActiveMobilePanel(destination)}
+                onClick={() => openMobilePanel(destination)}
+                aria-label={destination === 'export' ? t(labelKey) : getPanelAccessibleName(t, labelKey, titleKey)}
                 className={mobileButtonClassName(isActive)}
                 aria-expanded={isActive}
                 aria-controls="mobile-controls-drawer"
               >
-                <Icon className={`h-4 w-4 ${isActive ? 'text-white' : 'text-(--app-accent-600)'}`} />
+                <Icon aria-hidden="true" className={`h-4 w-4 ${isActive ? 'text-white' : 'text-(--app-accent-600)'}`} />
                 <span className="max-w-full break-words text-center">{t(labelKey)}</span>
               </button>
             );
@@ -271,7 +282,7 @@ export function Sidebar({
             aria-expanded={isDockButtonActive('more')}
             aria-controls="mobile-controls-drawer"
           >
-            <Ellipsis className={`h-4 w-4 ${isDockButtonActive('more') ? 'text-white' : 'text-(--app-accent-600)'}`} />
+            <Ellipsis aria-hidden="true" className={`h-4 w-4 ${isDockButtonActive('more') ? 'text-white' : 'text-(--app-accent-600)'}`} />
             <span className="max-w-full break-words text-center">{t('quickMore')}</span>
           </button>
         </div>
@@ -279,7 +290,7 @@ export function Sidebar({
 
       {/* Mobile drawer */}
       <AnimatePresence>
-        {isMobileControlsOpen ? (
+        {isMobileControlsOpen && !isDesktop ? (
           <>
             <motion.button
               type="button"
@@ -327,7 +338,7 @@ export function Sidebar({
                 <div className="shrink-0 max-h-[30dvh] overflow-y-auto px-4 pt-2 pb-1">{saveNotice}</div>
               ) : null}
               {activeMobilePanel === 'settings' ? <SidebarHeader t={t} balance={billing.balance} /> : null}
-              {mobileSections()}
+              {!isDesktop ? mobileSections() : null}
             </motion.aside>
           </>
         ) : null}
@@ -335,25 +346,25 @@ export function Sidebar({
 
       {/* Desktop sidebar: an opaque column holding the navigation rail and the active panel, flat against the page */}
       <aside className="hidden lg:flex lg:order-1 lg:h-screen shrink-0 bg-(--app-surface-strong) border-r border-[rgba(34,48,52,0.08)] z-10 flex-row">
-        <div className="flex w-16 shrink-0 flex-col border-r border-[rgba(34,48,52,0.06)] bg-(--app-surface) overflow-y-auto">
+        <div className="flex w-[72px] shrink-0 flex-col border-r border-[rgba(34,48,52,0.06)] bg-(--app-surface) overflow-y-auto">
           <RailBrand t={t} />
           <SidebarRail
             t={t}
             activeView={desktopView}
             onViewChange={onDesktopViewChange}
             panelId={DESKTOP_PANEL_ID}
-            badges={{ decorations: placedDecorationCount }}
+            badges={{ elements: placedDecorationCount }}
           />
-          <RailApplicationLinks t={t} canLeaveEditor={canLeaveEditor} />
+          <RailApplicationLinks t={t} canLeaveEditor={canLeaveEditor} activeView={desktopView} onViewChange={onDesktopViewChange} panelId={DESKTOP_PANEL_ID} />
         </div>
         <div className="flex min-w-0 flex-col lg:w-[320px] xl:w-[360px]">
           <div
             id={DESKTOP_PANEL_ID}
-            role="tabpanel"
-            aria-labelledby={getRailLabelId(desktopView)}
+            role={desktopView === 'settings' ? 'region' : 'tabpanel'}
+            aria-labelledby={getRailTabId(desktopView)}
             className="flex min-h-0 flex-1 flex-col"
           >
-            {desktopView === 'settings' ? settingsPanel() : renderGroup(desktopView)}
+            {isDesktop ? (desktopView === 'settings' ? settingsPanel() : renderGroup(desktopView)) : null}
           </div>
         </div>
       </aside>

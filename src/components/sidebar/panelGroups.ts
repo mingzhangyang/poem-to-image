@@ -1,13 +1,20 @@
-import { Download, FolderOpen, Images, LayoutTemplate, Maximize, Palette, Settings, Sparkles, Stamp, Type, type LucideIcon } from 'lucide-react';
+import { Download, FileText, FolderOpen, Frame, Images, Palette, Settings, Shapes, Type, type LucideIcon } from 'lucide-react';
 import type { TranslationKey } from '../../translations';
-import type { SidebarPanel } from '../../types';
+import type { SidebarPanel, TranslateFn } from '../../types';
 
 export interface NavigationItem {
   icon: LucideIcon;
-  /** Short label: the mobile dock and More menu show it; on the icon-only desktop rail it is the tab's accessible name. */
+  /** Short visible label for compact navigation. */
   labelKey: TranslationKey;
   /** Full title: the panel heading, the mobile drawer title and the desktop rail tooltip. */
   titleKey: TranslationKey;
+}
+
+/** Keep the visible label first for voice control, retaining the full title. */
+export function getPanelAccessibleName(t: TranslateFn, labelKey: TranslationKey, titleKey: TranslationKey): string {
+  const label = t(labelKey);
+  const title = t(titleKey);
+  return title.startsWith(label) ? title : `${label} (${title})`;
 }
 
 /**
@@ -16,17 +23,16 @@ export interface NavigationItem {
  * definition; Sidebar.tsx maps each id to its panel component.
  */
 export const PANEL_GROUPS: Record<SidebarPanel, NavigationItem> = {
-  templates: { icon: Sparkles, labelKey: 'templatesShort', titleKey: 'templates' },
-  canvasSize: { icon: Maximize, labelKey: 'canvasSizeShort', titleKey: 'canvasSize' },
-  content: { icon: Type, labelKey: 'content', titleKey: 'content' },
-  typography: { icon: LayoutTemplate, labelKey: 'typography', titleKey: 'typography' },
-  background: { icon: Palette, labelKey: 'background', titleKey: 'background' },
-  decorations: { icon: Stamp, labelKey: 'decorationsShort', titleKey: 'decorations' },
+  content: { icon: FileText, labelKey: 'content', titleKey: 'content' },
+  style: { icon: Palette, labelKey: 'navStyle', titleKey: 'navStyle' },
+  typography: { icon: Type, labelKey: 'navTypographyShort', titleKey: 'typography' },
+  canvas: { icon: Frame, labelKey: 'navCanvas', titleKey: 'navCanvas' },
+  elements: { icon: Shapes, labelKey: 'navElements', titleKey: 'navElements' },
 };
 
 /** Panel order on the desktop rail and in the mobile destination list. */
 export const PANEL_GROUP_ORDER: readonly SidebarPanel[] = [
-  'templates', 'canvasSize', 'content', 'typography', 'background', 'decorations',
+  'content', 'style', 'typography', 'canvas', 'elements',
 ];
 
 /** Panel shown on a first visit. */

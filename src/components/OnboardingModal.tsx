@@ -49,7 +49,7 @@ export function OnboardingModal({ isOpen, onClose, onStartEditing, t }: Onboardi
         pressedOutside.current = false;
       }}
     >
-      <div className="relative p-5 sm:p-7 [@media(max-height:32rem)]:p-4">
+      <div className="relative p-5 sm:p-7 [@media(max-height:32rem)]:px-4 [@media(max-height:32rem)]:py-3">
         <button
           type="button"
           onClick={onClose}
@@ -65,7 +65,7 @@ export function OnboardingModal({ isOpen, onClose, onStartEditing, t }: Onboardi
         <h1 id="onboarding-modal-title" className="pr-9 text-2xl font-bold leading-tight tracking-tight text-(--app-ink) [@media(max-height:32rem)]:text-xl">
           {t('onboardingWelcome')}
         </h1>
-        <p id="onboarding-modal-description" className="mt-2 text-sm leading-relaxed text-(--app-accent-700)">
+        <p id="onboarding-modal-description" className="mt-2 text-sm leading-relaxed text-(--app-accent-700) [@media(max-height:32rem)]:mt-1">
           {t('onboardingSubtitle')}
         </p>
 

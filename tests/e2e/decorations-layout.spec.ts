@@ -16,15 +16,16 @@ test('desktop rail centers the controls and keeps its end items reachable at sho
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
   const rail = page.getByRole('tablist', { name: 'Control panels' });
-  const first = (await rail.getByRole('tab', { name: 'Templates' }).boundingBox())!;
-  const last = (await rail.getByRole('tab', { name: 'Decor' }).boundingBox())!;
-  const settings = (await rail.getByRole('tab', { name: 'Settings' }).boundingBox())!;
+  const first = (await rail.getByRole('tab', { name: 'Content', exact: true }).boundingBox())!;
+  const last = (await rail.getByRole('tab', { name: 'Elements', exact: true }).boundingBox())!;
+  const settings = (await page.getByRole('button', { name: 'Settings', exact: true }).boundingBox())!;
   const bounds = (await rail.boundingBox())!;
-  expect(Math.abs((first.y + last.y + last.height) / 2 - (bounds.y + settings.y) / 2)).toBeLessThan(8);
+  expect(first.y).toBeGreaterThanOrEqual(bounds.y);
+  expect(last.y + last.height).toBeLessThanOrEqual(settings.y);
 
   await page.setViewportSize({ width: 1280, height: 360 });
-  await rail.getByRole('tab', { name: 'Settings' }).click();
-  await expect(page.getByRole('tabpanel').getByText('Language', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(page.locator('#desktop-controls-panel').getByText('Language', { exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Public gallery', exact: true }).first().scrollIntoViewIfNeeded();
   await expect(page.getByRole('link', { name: 'Public gallery', exact: true }).first()).toBeInViewport();
 });

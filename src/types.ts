@@ -159,7 +159,8 @@ export interface PositionedElement {
 }
 
 /** A control panel; each one is a desktop rail tab and a mobile destination. */
-export type SidebarPanel = 'templates' | 'canvasSize' | 'content' | 'typography' | 'background' | 'decorations';
+export type SidebarPanel = 'content' | 'style' | 'typography' | 'canvas' | 'elements';
+export type StyleTab = 'templates' | 'background';
 
 /** What the desktop sidebar shows next to its navigation rail. */
 export type DesktopSidebarView = SidebarPanel | 'settings';
@@ -549,6 +550,8 @@ export interface SidebarProps {
   t: TranslateFn;
   desktopView: DesktopSidebarView;
   onDesktopViewChange: (view: DesktopSidebarView) => void;
+  styleTab: StyleTab;
+  onStyleTabChange: (tab: StyleTab) => void;
   templates: TemplateSectionProps;
   canvas: CanvasSizeSectionProps;
   content: ContentSectionProps;

@@ -44,7 +44,7 @@ test('premium gallery assets load, poem stays editable, selection restores and e
   })).toEqual([cards[0][1], 'cover']);
 
   if (mobile) {
-    const drawer = page.getByRole('dialog', { name: 'Templates', exact: true });
+    const drawer = page.getByRole('dialog', { name: 'Style', exact: true });
     await drawer.getByRole('button', { name: 'Close controls', exact: true }).click();
   }
   await openPanel(page, 'Content');
