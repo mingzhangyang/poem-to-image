@@ -126,14 +126,14 @@ test('a custom copy keeps its handwriting and drops it when another template is 
   })).toEqual([false, 'the poet', 'Mr Dafoe']);
 });
 
-test('Chinese template navigation keeps the short dock label and full drawer title at 320px', async ({ page, isMobile }) => {
+test('Chinese style navigation keeps the dock label and template tab at 320px', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'The dock is the mobile layout');
   await page.setViewportSize({ width: 320, height: 700 });
   await page.addInitScript(() => localStorage.setItem('poem-to-image.language', 'zh-CN'));
   await page.goto('/', { waitUntil: 'domcontentloaded' });
 
   const dock = page.locator('#mobile-dock');
-  const templates = dock.getByRole('button', { name: '模版', exact: true });
+  const templates = dock.getByRole('button', { name: '风格', exact: true });
   await expect(templates).toBeVisible();
   await expect(dock.getByRole('button')).toHaveCount(5);
   await expect(dock.getByRole('button', { name: '模板主题', exact: true })).toHaveCount(0);
@@ -143,7 +143,10 @@ test('Chinese template navigation keeps the short dock label and full drawer tit
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   await templates.click();
-  await expect(page.getByRole('dialog', { name: '模板主题', exact: true })).toBeVisible();
+  const drawer = page.getByRole('dialog', { name: '风格', exact: true });
+  await expect(drawer).toBeVisible();
+  await drawer.getByRole('tab', { name: '模板', exact: true }).click();
+  await expect(drawer.getByRole('tab', { name: '模板', exact: true })).toHaveAttribute('aria-selected', 'true');
 });
 
 test('Chinese variant previews exactly one poem and keeps its seal, without Latin handwriting', async ({ page }) => {

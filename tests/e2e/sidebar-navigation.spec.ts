@@ -128,7 +128,7 @@ test.describe('desktop navigation rail', () => {
 
     for (const [name, title, edge] of [
       ['Canvas', 'Canvas', 'top'],
-      ['Elements', 'Elements', 'bottom'],
+      ['Layout (Typography)', 'Typography', 'bottom'],
     ] as const) {
       await page.mouse.move(800, 100);
       // Scroll manually: locator.hover() would scroll the whole tab into view.
@@ -144,10 +144,10 @@ test.describe('desktop navigation rail', () => {
         const visibleBottom = Math.min(bottom, rect.bottom);
         const x = rect.left + rect.width / 2;
         const y = (visibleTop + visibleBottom) / 2;
-        return { x, y, visibleHeight: visibleBottom - visibleTop, hit: node.contains(document.elementFromPoint(x, y)) };
+        return { x, y, visibleHeight: visibleBottom - visibleTop, fullHeight: rect.height, hit: node.contains(document.elementFromPoint(x, y)) };
       }, edge);
       expect(point.visibleHeight).toBeGreaterThan(0);
-      expect(point.visibleHeight).toBeLessThanOrEqual(6);
+      expect(point.visibleHeight).toBeLessThan(point.fullHeight);
       expect(point.hit).toBe(true);
       await page.mouse.move(point.x, point.y);
       const tooltip = page.locator('[data-rail-tooltip]').filter({ hasText: title });

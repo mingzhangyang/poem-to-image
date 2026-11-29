@@ -99,6 +99,15 @@ export function Sidebar({
     return () => mediaQuery.removeEventListener('change', handleChange);
   }, []);
 
+  // The onboarding CTA requests the editor before a mobile panel is mounted.
+  // Mount Content so it can consume the same request as the desktop panel.
+  const editorOpenRequestId = content.editorOpenRequestId;
+  useEffect(() => {
+    if (!isDesktop && editorOpenRequestId && editorOpenRequestId > 0) {
+      setActiveMobilePanel('content');
+    }
+  }, [isDesktop, editorOpenRequestId]);
+
   const openMobilePanel = (destination: MobilePanel) => {
     setActiveMobilePanel(destination);
     if (isPanelGroup(destination)) onDesktopViewChange(destination);

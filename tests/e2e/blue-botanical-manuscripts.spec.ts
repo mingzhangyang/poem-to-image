@@ -56,7 +56,7 @@ test('a blue manuscript exports as a PNG', async ({ page }) => {
   await expect(library).toBeHidden();
   const mobile = (page.viewportSize()?.width ?? 0) < 1024;
   if (mobile) {
-    const drawer = page.getByRole('dialog', { name: 'Templates', exact: true });
+    const drawer = page.getByRole('dialog', { name: 'Style', exact: true });
     await expect(drawer).toBeVisible();
     await drawer.getByRole('button', { name: 'Close controls', exact: true }).click();
     await expect(drawer).toBeHidden();
