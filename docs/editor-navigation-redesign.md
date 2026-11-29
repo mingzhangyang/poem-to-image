@@ -332,3 +332,8 @@ Personal templates are secondary actions outside the two background tabs. Existi
 ## P3-A implementation
 
 Typography now provides Global, Title, Author, Body and Source scopes. The full-screen poem editor and scoped panel share the same layer controls and callbacks. Existing global layout, vertical splitting and relative size semantics are retained. The full-editor reset remains an all-layer action. P3-B/C/D are separate. CI and real-device acceptance pending.
+
+
+## P3-B implementation
+
+Moved the existing BorderControls into CanvasSizePanel on desktop and mobile. The canvas summary includes the active border style; Elements no longer contains or summarizes the border. All 16 styles, colors, widths, presets, history and persisted decorations fields remain unchanged. Updated border, history and background-only regression tests. CI and real-device acceptance pending; P3-C/D excluded.

@@ -139,7 +139,7 @@ export function Sidebar({
         return <StylePanel t={t} language={language} templates={templates} background={background}
           balance={billing.balance} tab={styleTab} onTabChange={onStyleTabChange} templateSession={templateSession} />;
       case 'canvas':
-        return <CanvasSizePanel t={t} canvas={canvas} />;
+        return <CanvasSizePanel t={t} canvas={canvas} decorations={decorations} />;
       case 'typography':
         return <TypographyPanel language={language} t={t} typography={typography} content={content} />;
       case 'elements':

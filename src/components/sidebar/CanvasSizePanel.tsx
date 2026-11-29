@@ -1,12 +1,52 @@
 import { Maximize } from 'lucide-react';
 import { CANVAS_SIZE_PRESETS, getCanvasSizePresetById } from '../../canvasPresets';
-import type { CanvasSizeSectionProps, TranslateFn } from '../../types';
+import type { BorderStyle, CanvasSizeSectionProps, DecorationsSectionProps, TranslateFn } from '../../types';
 import type { TranslationKey } from '../../translations';
 import { ControlSection } from '../ControlSection';
+
+import { BorderControls } from './BorderControls';
+
+const BORDER_STYLE_LABELS: Record<
+  BorderStyle,
+  | 'borderSolid'
+  | 'borderDashed'
+  | 'borderDouble'
+  | 'borderShadow'
+  | 'borderGradient'
+  | 'borderBroken'
+  | 'borderOverflow'
+  | 'borderBrush'
+  | 'borderInk'
+  | 'borderCloud'
+  | 'borderWave'
+  | 'borderFractal'
+  | 'borderMeander'
+  | 'borderLeiwen'
+  | 'borderOrnamental'
+  | 'borderEnvelope'
+> = {
+  solid: 'borderSolid',
+  dashed: 'borderDashed',
+  double: 'borderDouble',
+  shadow: 'borderShadow',
+  gradient: 'borderGradient',
+  broken: 'borderBroken',
+  overflow: 'borderOverflow',
+  brush: 'borderBrush',
+  ink: 'borderInk',
+  cloud: 'borderCloud',
+  wave: 'borderWave',
+  fractal: 'borderFractal',
+  meander: 'borderMeander',
+  leiwen: 'borderLeiwen',
+  ornamental: 'borderOrnamental',
+  envelope: 'borderEnvelope',
+};
 
 interface CanvasSizePanelProps {
   t: TranslateFn;
   canvas: CanvasSizeSectionProps;
+  decorations: DecorationsSectionProps;
 }
 
 const PRESET_LABEL_KEYS: Record<string, TranslationKey> = {
@@ -51,13 +91,13 @@ function getRatioLabel(width: number, height: number) {
   return `${width / factor}:${height / factor}`;
 }
 
-export function CanvasSizePanel({ t, canvas }: CanvasSizePanelProps) {
+export function CanvasSizePanel({ t, canvas, decorations }: CanvasSizePanelProps) {
   const presetName = (id: string) => {
     const key = PRESET_LABEL_KEYS[id] ?? LEGACY_PRESET_LABEL_KEYS[id];
     return key ? t(key) : id;
   };
   const presetLabel = canvas.presetSize === 'custom' ? t('customSize') : presetName(canvas.presetSize);
-  const summary = `${presetLabel} · ${canvas.canvasWidth}×${canvas.canvasHeight}`;
+  const summary = `${presetLabel} · ${canvas.canvasWidth}×${canvas.canvasHeight}${decorations.showBorder ? ` · ${t(BORDER_STYLE_LABELS[decorations.borderStyle])}` : ''}`;
 
   return (
     <ControlSection
@@ -154,6 +194,9 @@ export function CanvasSizePanel({ t, canvas }: CanvasSizePanelProps) {
             </div>
           </div>
         ) : null}
+        <div className="app-soft-surface p-3 rounded-lg space-y-3">
+          <BorderControls t={t} decorations={decorations} />
+        </div>
       </div>
     </ControlSection>
   );

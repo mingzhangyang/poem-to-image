@@ -1,50 +1,12 @@
 import { Stamp } from 'lucide-react';
-import type { BorderStyle, DecorationsSectionProps, TranslateFn } from '../../types';
+import type { DecorationsSectionProps, TranslateFn } from '../../types';
 import { ControlSection } from '../ControlSection';
 import { AddElementActions } from './AddElementActions';
-import { BorderControls } from './BorderControls';
 import { CustomTextList } from './CustomTextList';
 import { LogoList } from './LogoList';
 import { OrnamentLibrary } from './OrnamentLibrary';
 import { SealControls } from './SealControls';
 import { SignatureList } from './SignatureList';
-
-const BORDER_STYLE_LABELS: Record<
-  BorderStyle,
-  | 'borderSolid'
-  | 'borderDashed'
-  | 'borderDouble'
-  | 'borderShadow'
-  | 'borderGradient'
-  | 'borderBroken'
-  | 'borderOverflow'
-  | 'borderBrush'
-  | 'borderInk'
-  | 'borderCloud'
-  | 'borderWave'
-  | 'borderFractal'
-  | 'borderMeander'
-  | 'borderLeiwen'
-  | 'borderOrnamental'
-  | 'borderEnvelope'
-> = {
-  solid: 'borderSolid',
-  dashed: 'borderDashed',
-  double: 'borderDouble',
-  shadow: 'borderShadow',
-  gradient: 'borderGradient',
-  broken: 'borderBroken',
-  overflow: 'borderOverflow',
-  brush: 'borderBrush',
-  ink: 'borderInk',
-  cloud: 'borderCloud',
-  wave: 'borderWave',
-  fractal: 'borderFractal',
-  meander: 'borderMeander',
-  leiwen: 'borderLeiwen',
-  ornamental: 'borderOrnamental',
-  envelope: 'borderEnvelope',
-};
 
 interface DecorationsPanelProps {
   t: TranslateFn;
@@ -54,7 +16,6 @@ interface DecorationsPanelProps {
 export function DecorationsPanel({ t, decorations }: DecorationsPanelProps) {
   const ornamentCount = decorations.logos.filter(item => item.ornamentId).length;
   const summaryParts = [
-    decorations.showBorder ? t(BORDER_STYLE_LABELS[decorations.borderStyle]) : null,
     decorations.showStamp && decorations.stampSupported ? t('showStamp') : null,
     `${decorations.customTexts.length} ${t('customTexts')}`,
     `${decorations.logos.filter(item => !item.ornamentId).length} ${t('logos')}`,
@@ -71,7 +32,6 @@ export function DecorationsPanel({ t, decorations }: DecorationsPanelProps) {
     >
       <div className="space-y-4">
         <div className="app-soft-surface p-3 rounded-lg space-y-3">
-          <BorderControls t={t} decorations={decorations} />
           <SealControls t={t} decorations={decorations} />
         </div>
 

@@ -31,8 +31,9 @@ test('background-only selection preserves all other draft fields and uploaded as
   await openPanel(page, 'Typography');
   await page.getByRole('combobox', { name: 'Font Family' }).selectOption('system-ui, sans-serif');
   await page.getByRole('button', { name: 'Vertical', exact: true }).click();
-  await openPanel(page, 'Decor');
+  await openPanel(page, 'Size');
   await page.getByRole('checkbox', { name: 'Show Border' }).check();
+  await openPanel(page, 'Decor');
   await page.getByRole('button', { name: 'Signature', exact: true }).click();
   await page.getByPlaceholder('Signature Text').fill('My handwriting');
   await page.getByLabel('Upload Logo').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: image });

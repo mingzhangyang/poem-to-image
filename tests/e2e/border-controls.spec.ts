@@ -12,9 +12,11 @@ test('new borders use a bright default and keep chosen styles and colors after r
   });
   await page.goto('/');
   if (isMobile) await page.locator('#mobile-dock').getByRole('button', { name: 'More', exact: true }).waitFor();
-  await openPanel(page, 'Decor');
-  const panel = page.getByRole('region', { name: 'Decorations & Elements' });
+  await openPanel(page, 'Size');
+  const panel = page.getByRole('region', { name: 'Canvas Size' });
   await panel.getByRole('checkbox', { name: 'Show Border' }).check();
+  await expect(panel.getByRole('combobox', { name: 'Preset Sizes' })).toBeVisible();
+  await expect(panel.getByLabel('Border Style').locator('option')).toHaveCount(16);
   await expect(panel.getByLabel('Border Style')).toHaveValue('double');
   await expect(panel.getByLabel('Border Color', { exact: true })).toHaveValue('#0d9488');
   await expect(panel.getByRole('button', { name: 'Border Color #0d9488' })).toHaveAttribute('aria-pressed', 'true');
@@ -29,9 +31,16 @@ test('new borders use a bright default and keep chosen styles and colors after r
     const state = JSON.parse(localStorage.getItem('inkpoem.editor-state.v1') || 'null');
     return [state?.decorations?.borderStyle, state?.decorations?.borderColor];
   })).toEqual(['wave', '#d97706']);
-  await page.reload();
+  const width = panel.getByRole('slider', { name: 'Border Width' });
+  await width.fill('12');
+  await expect(width).toHaveValue('12');
+  if (isMobile) await page.locator('#mobile-controls-drawer').getByRole('button', { name: 'Close controls' }).click();
   await openPanel(page, 'Decor');
+  await expect(page.getByRole('region', { name: 'Decorations & Elements' }).getByRole('checkbox', { name: 'Show Border' })).toHaveCount(0);
+  await page.reload();
+  await openPanel(page, 'Size');
   await expect(panel.getByLabel('Border Style')).toHaveValue('wave');
+  await expect(panel.getByRole('slider', { name: 'Border Width' })).toHaveValue('12');
   await expect(panel.getByLabel('Border Color', { exact: true })).toHaveValue('#d97706');
 
   if (isMobile) await page.locator('#mobile-controls-drawer').getByRole('button', { name: 'Close controls' }).click();
@@ -40,7 +49,7 @@ test('new borders use a bright default and keep chosen styles and colors after r
   await page.getByRole('dialog', { name: 'Built-in backgrounds' }).getByRole('button', { name: /Autumn Moon over Xunyang/ }).click();
   await expect(page.locator('[data-export-layer="background"]').first()).toHaveCSS('background-image', /xunyang-autumn-moon\.webp/);
   if (isMobile) await page.locator('#mobile-controls-drawer').getByRole('button', { name: 'Close controls' }).click();
-  await openPanel(page, 'Decor');
+  await openPanel(page, 'Size');
   await expect(panel.getByRole('checkbox', { name: 'Show Border' })).toBeChecked();
   await expect(panel.getByLabel('Border Style')).toHaveValue('wave');
   await expect(panel.getByLabel('Border Color', { exact: true })).toHaveValue('#d97706');
