@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useState } from 'react';
 import { ChevronDown, ChevronUp, Flower2 } from 'lucide-react';
 import { getDuplicatePosition, getOrnamentAnchorPosition } from '../../ornaments/placement';
 import { OrnamentSelection } from '../../ornaments/selection';
@@ -19,19 +19,14 @@ interface OrnamentLibraryProps {
   decorations: DecorationsSectionProps;
 }
 
-/** Ornament gallery and the controls for the selected ornament, shown inside the Decorations panel. */
+/** Ornament asset gallery; its disclosure is independent of placed object selection. */
 export function OrnamentLibrary({ t, decorations }: OrnamentLibraryProps) {
   const [expanded, setExpanded] = useState(false);
   const [mood, setMood] = useState<string | null>(null);
-  const [selected, setSelected] = useContext(OrnamentSelection);
+  const [, setSelected] = useContext(OrnamentSelection);
   const layers = decorations.logos.filter(item => item.ornamentId);
   const name = (ornamentId: string) => getOrnamentName(ornamentId, decorations.language);
   const placement = decorations.getPlacementArea;
-
-  // Selecting an ornament on the canvas reveals its controls.
-  useEffect(() => {
-    if (selected) setExpanded(true);
-  }, [selected]);
 
   function position(anchor: string, ornament: Pick<LogoConfig, 'ornamentId' | 'size' | 'rotation' | 'flipped'>) {
     return getOrnamentAnchorPosition(placement(), anchor, ornament);

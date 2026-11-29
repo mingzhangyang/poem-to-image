@@ -41,11 +41,10 @@ export function DecorationsPanel({ t, decorations }: DecorationsPanelProps) {
           {!(decorations.showStamp && decorations.stampSupported) && !decorations.customTexts.length && !decorations.signatures.length && !decorations.logos.length && (
             <p className="text-xs text-(--app-accent-500)">{t('noPlacedElements')}</p>
           )}
-          {decorations.showStamp && decorations.stampSupported && (
-            <div className="app-soft-surface p-3 rounded-lg space-y-3">
-              <SealControls t={t} decorations={decorations} />
-            </div>
-          )}
+          {/* Keep the editor mounted so hiding the seal does not reset its disclosure. */}
+          <div hidden={!(decorations.showStamp && decorations.stampSupported)} className="app-soft-surface p-3 rounded-lg space-y-3">
+            <SealControls t={t} decorations={decorations} />
+          </div>
           <PlacedOrnamentControls t={t} decorations={decorations} />
           <CustomTextList t={t} decorations={decorations} />
           <SignatureList t={t} decorations={decorations} />
