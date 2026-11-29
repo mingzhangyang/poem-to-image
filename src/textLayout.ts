@@ -454,6 +454,31 @@ function createHorizontalTextLayout(input: TextLayoutInput, measurer: TextLayout
   };
 }
 
+/** Balance contiguous columns without giving stanza whitespace its own block. */
+function distributeVerticalBlocks(lines: string[], requestedBlocks: number): string[][] {
+  const visibleLineIndices = lines.flatMap((line, index) => line.trim() ? [index] : []);
+  const blockCount = Math.max(1, Math.min(requestedBlocks, visibleLineIndices.length));
+  let offset = 0;
+  let firstVisible = 0;
+  return Array.from({ length: blockCount }, (_, index) => {
+    const remaining = blockCount - index;
+    if (remaining === 1) return lines.slice(offset);
+
+    // Aim for equal physical column counts, but include one visible column
+    // in this block and leave at least one for each remaining block.
+    const minEnd = visibleLineIndices[firstVisible] + 1;
+    const maxEnd = visibleLineIndices[visibleLineIndices.length - remaining + 1];
+    const idealEnd = offset + Math.ceil((lines.length - offset) / remaining);
+    const end = Math.max(minEnd, Math.min(maxEnd, idealEnd));
+    const group = lines.slice(offset, end);
+    offset = end;
+    while (firstVisible < visibleLineIndices.length && visibleLineIndices[firstVisible] < end) {
+      firstVisible += 1;
+    }
+    return group;
+  });
+}
+
 function createVerticalTextLayout(input: TextLayoutInput, measurer: TextLayoutMeasurer): TextLayoutResult {
   const actualColumns = Math.max(1, input.columns ?? 1);
   const columnGap = input.columnGap ?? 0;
@@ -471,8 +496,9 @@ function createVerticalTextLayout(input: TextLayoutInput, measurer: TextLayoutMe
       ? maxVisibleLines * blockCount
       : Math.max(maxVisibleLines, blockCount);
   const normalizedLines = normalizeVerticalLines(input.text || ' ', splitCount);
-  const columnGroups = distributeEvenly(normalizedLines, blockCount > 1 ? blockCount : actualColumns)
-    .filter((group) => group.length > 0);
+  const columnGroups = blockCount > 1
+    ? distributeVerticalBlocks(normalizedLines, blockCount)
+    : distributeEvenly(normalizedLines, actualColumns).filter((group) => group.length > 0);
   const stacked = blockCount > 1 && columnGroups.length > 1;
   const items: VerticalTextLayoutItem[] = [];
 
