@@ -1,18 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { AlignCenter, AlignLeft, AlignRight, ChevronDown, ChevronRight, LayoutTemplate, Text, TextCursorInput } from 'lucide-react';
 import { getOtherFontOptions, getRecommendedFontOptions } from '../../fontOptions';
 import { getVerifiedSealFont } from '../../sealFontSources';
 import type { Language } from '../../translations';
-import type { FontWeight, TextAlign, TranslateFn, TypographySectionProps, WritingMode } from '../../types';
+import type { ContentSectionProps, FontWeight, TextAlign, TranslateFn, TypographySectionProps, WritingMode } from '../../types';
 import { ControlSection } from '../ControlSection';
 
 interface TypographyPanelProps {
   language: Language;
   t: TranslateFn;
   typography: TypographySectionProps;
+  content: Pick<ContentSectionProps, 'poemStyle' | 'onPoemStyleChange'>;
 }
 
-export function TypographyPanel({ language, t, typography }: TypographyPanelProps) {
+export function TypographyPanel({ language, t, typography, content }: TypographyPanelProps) {
+  const lineHeightId = useId();
+  const bodyPitchId = useId();
+  const isVertical = typography.writingMode === 'vertical-rl';
   const recommendedFonts = getRecommendedFontOptions(language);
   const otherFonts = getOtherFontOptions(language);
   const fontName = typography.fontFamily
@@ -191,10 +195,10 @@ export function TypographyPanel({ language, t, typography }: TypographyPanelProp
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-(--app-accent-500) mb-1">{t(typography.writingMode === 'vertical-rl' ? 'verticalCharacterPitch' : 'lineHeight')} ({typography.lineHeight})</label>
+                  <label htmlFor={lineHeightId} className="block text-xs text-(--app-accent-500) mb-1">{t('lineHeight')} ({typography.lineHeight})</label>
                   <input
+                    id={lineHeightId}
                     type="range"
-                    aria-label={t(typography.writingMode === 'vertical-rl' ? 'verticalCharacterPitch' : 'lineHeight')}
                     aria-valuetext={String(typography.lineHeight)}
                     min="0.85"
                     max="3"
@@ -205,6 +209,23 @@ export function TypographyPanel({ language, t, typography }: TypographyPanelProp
                   />
                 </div>
               </div>
+
+              {isVertical ? (
+                <div>
+                  <label htmlFor={bodyPitchId} className="block text-xs text-(--app-accent-500) mb-1">{t('verticalCharacterPitch')} ({content.poemStyle.bodyLineHeight})</label>
+                  <input
+                    id={bodyPitchId}
+                    type="range"
+                    aria-valuetext={String(content.poemStyle.bodyLineHeight)}
+                    min="0.85"
+                    max="3"
+                    step="0.05"
+                    value={content.poemStyle.bodyLineHeight}
+                    onChange={(event) => content.onPoemStyleChange({ bodyLineHeight: Number(event.target.value) })}
+                    className="app-range"
+                  />
+                </div>
+              ) : null}
 
               <div className="grid grid-cols-2 gap-3">
                 <div>

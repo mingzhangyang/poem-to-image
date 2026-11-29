@@ -62,7 +62,7 @@ const ja: TranslationMessages = {
     templatePremiumSeasideDesc: "木漏れ日と地中海の波が静かな夏の詩を引き立てます。",
     templateXunyangAutumnMoon: "潯陽の秋月",
     templateXunyangAutumnMoonDesc: "潯陽の秋月 · Bai Juyi",
-    verticalCharacterPitch: "縦方向の文字間隔倍率",
+    verticalCharacterPitch: "本文の縦方向文字間隔倍率",
     templateListeningToRain: "雨を聴く・三つの時",
     templateListeningToRainDesc: "赤い帳の歌楼、川の小舟、雨の僧房。人生の三つの時を重ねる水墨画。",
     templateIlluminatedManuscript: "装飾写本",

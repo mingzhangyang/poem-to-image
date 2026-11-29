@@ -62,7 +62,7 @@ const zhCN: TranslationMessages = {
     templatePremiumSeasideDesc: "斑驳树影与澄澈海岸，柔光里留下安静的夏日诗句。",
     templateXunyangAutumnMoon: "浔阳秋月",
     templateXunyangAutumnMoonDesc: "枫叶荻花，江心秋月，孤舟夜泊。",
-    verticalCharacterPitch: "纵向字距倍率",
+    verticalCharacterPitch: "正文纵向字距倍率",
     templateListeningToRain: "三听雨 · 虞美人",
     templateListeningToRainDesc: "红烛歌楼、江上孤舟、僧庐听雨：三段人生在同一场雨里相遇。",
     templateIlluminatedManuscript: "金饰手抄本",

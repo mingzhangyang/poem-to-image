@@ -6,6 +6,11 @@ These are the active raster backgrounds used by curated templates. Earlier Pexel
 
 The built-in templates use optimized WebP images. Their original PNG files have been removed; saved drafts and custom templates that still reference the old `.png` URLs are rewritten to the WebP files by `migrateLegacyTemplateBackground` in `src/backgroundImageSource.ts`.
 
+`xunyang-autumn-moon.webp` is a user-provided 1672 × 941 landscape artwork.
+Its maple leaves, moon, boat and silvergrass are part of the background image;
+they are not separate editable layers. The gallery uses a smaller WebP derived
+from the same image, and visitors can still add ornaments independently.
+
 1. `mountain-waterfall-generated.webp`
 - Used by `mountain-mist-photo`.
 - Generated on 2026-05-27 with the built-in image generation workflow.

@@ -62,7 +62,7 @@ const de: TranslationMessages = {
     templatePremiumSeasideDesc: "Sonnige Olivenblätter und ein leuchtender Strand rahmen sommerliche Gedichte.",
     templateXunyangAutumnMoon: "Herbstmond über Xunyang",
     templateXunyangAutumnMoonDesc: "Herbstmond über Xunyang · Bai Juyi",
-    verticalCharacterPitch: "Vertikaler Zeichenabstandsfaktor",
+    verticalCharacterPitch: "Vertikaler Zeichenabstandsfaktor des Textes",
     templateListeningToRain: "Dem Regen lauschen · Drei Lebensalter",
     templateListeningToRainDesc: "Ein erleuchteter Turm, ein einsames Boot und eine Klause erzählen von drei Lebensaltern im Regen.",
     templateIlluminatedManuscript: "Illuminiertes Manuskript",

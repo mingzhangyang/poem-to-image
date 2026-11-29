@@ -80,7 +80,7 @@ export function TemplatePreview({
   const [failedPreviewImage, setFailedPreviewImage] = useState<string | null>(null);
   const candidatePreviewImage = showLiveClassicPreview ? undefined : template.previewImage;
   const previewImage = candidatePreviewImage !== failedPreviewImage ? candidatePreviewImage : undefined;
-  const objectFit = template.background.backgroundSize === 'stretch'
+  const objectFit = template.id === 'xunyang-autumn-moon' ? 'contain' : template.background.backgroundSize === 'stretch'
     ? 'fill'
     : (template.background.backgroundSize ?? 'cover');
   const backgroundStyle: CSSProperties = previewImage
@@ -103,12 +103,6 @@ export function TemplatePreview({
           }}
         />
       ) : null}
-      {template.id === 'xunyang-autumn-moon' && template.decorations.logos.map((logo) => (
-        <img key={logo.id} src={logo.imageUrl} alt="" aria-hidden="true" loading="lazy"
-          data-testid="xunyang-preview-ornament"
-          className="pointer-events-none absolute object-contain"
-          style={{ left: `${logo.positionX}%`, top: `${logo.positionY}%`, width: `${logo.size / 1920 * 100}%`, opacity: logo.opacity, transform: `translate(-${logo.positionX}%, -${logo.positionY}%) rotate(${logo.rotation}deg)` }} />
-      ))}
       {showPoemSample ? (
         <div
           aria-hidden="true"

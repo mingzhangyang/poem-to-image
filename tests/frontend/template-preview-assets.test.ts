@@ -6,7 +6,7 @@ import { previewBudgets } from '../../scripts/asset-budgets.mjs';
 import { migrateLegacyTemplateBackground } from '../../src/backgroundImageSource';
 import { ALL_EDITOR_TEMPLATES } from '../../src/templates/definitions';
 
-const SVG_BACKGROUNDS = new Set(['postcard-vintage-travel', 'postcard-poetry-minimal', 'postcard-botanical', 'listening-to-rain', 'xunyang-autumn-moon']);
+const SVG_BACKGROUNDS = new Set(['postcard-vintage-travel', 'postcard-poetry-minimal', 'postcard-botanical', 'listening-to-rain']);
 
 test('image-backed templates use bounded preview-specific assets', async () => {
   const imageTemplates = ALL_EDITOR_TEMPLATES.filter((template) => template.usesBackgroundImage);

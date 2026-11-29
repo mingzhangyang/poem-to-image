@@ -62,7 +62,7 @@ const ko: TranslationMessages = {
     templatePremiumSeasideDesc: "햇살 어린 올리브 잎과 반짝이는 바닷가에 여름의 시를 담습니다.",
     templateXunyangAutumnMoon: "심양의 가을 달",
     templateXunyangAutumnMoonDesc: "심양의 가을 달 · Bai Juyi",
-    verticalCharacterPitch: "세로 글자 간격 배율",
+    verticalCharacterPitch: "본문 세로 글자 간격 배율",
     templateListeningToRain: "빗소리와 세 시절",
     templateListeningToRainDesc: "붉은 장막의 누각, 강 위의 외로운 배, 빗속의 암자가 인생의 세 시절을 잇습니다.",
     templateIlluminatedManuscript: "장식 사본",

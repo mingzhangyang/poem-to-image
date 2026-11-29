@@ -71,7 +71,7 @@ const en = {
     templatePremiumSeasideDesc: "Sun-dappled olive leaves and a luminous Mediterranean shore for quiet summer poetry.",
     templateXunyangAutumnMoon: "Autumn Moon over Xunyang",
     templateXunyangAutumnMoonDesc: "Autumn Moon over Xunyang · Bai Juyi",
-    verticalCharacterPitch: "Vertical character pitch",
+    verticalCharacterPitch: "Body vertical character pitch",
     templateListeningToRain: "Listening to Rain · Three Ages",
     templateListeningToRainDesc: "A candlelit song tower, lonely riverboat and rainy monk's hut recall three stages of a Song-dynasty life.",
     templateIlluminatedManuscript: "Illuminated Manuscript",

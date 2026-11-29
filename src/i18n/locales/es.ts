@@ -62,7 +62,7 @@ const es: TranslationMessages = {
     templatePremiumSeasideDesc: "Olivos al sol y una costa luminosa acompañan versos veraniegos.",
     templateXunyangAutumnMoon: "Luna de otoño en Xunyang",
     templateXunyangAutumnMoonDesc: "Luna de otoño en Xunyang · Bai Juyi",
-    verticalCharacterPitch: "Factor de paso vertical",
+    verticalCharacterPitch: "Factor de paso vertical del texto",
     templateListeningToRain: "Escuchar la lluvia · Tres edades",
     templateListeningToRainDesc: "Un pabellón iluminado, una barca solitaria y una ermita evocan tres etapas de la vida bajo la lluvia.",
     templateIlluminatedManuscript: "Manuscrito Iluminado",
