@@ -202,10 +202,8 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
 
   const customTemplates = useCustomTemplates({ isLoaded, isSignedIn, userId, getToken });
 
-  const { activeTemplateId, backgroundSelectionRevision, handleApplyTemplate, handleApplyCustomTemplate, customTemplateSaveForm } =
+  const { backgroundSelectionRevision, handleApplyTemplate, handleApplyCustomTemplate, customTemplateSaveForm } =
     useTemplateManager({
-      language,
-      hasPersistedEditorState: initialState !== null,
       editorDocument,
       applyEditorTemplate: editorCommands.applyTemplate,
       showPanel,
@@ -466,8 +464,8 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
   useEffect(() => {
     if (initialState) return; // Returning user — skip onboarding.
     const isDismissed = window.localStorage.getItem(ONBOARDING_DISMISSED_STORAGE_KEY) === 'true';
-    if (!isDismissed && !activeTemplateId) setIsOnboardingOpen(true);
-  }, [activeTemplateId, initialState]);
+    if (!isDismissed) setIsOnboardingOpen(true);
+  }, [initialState]);
 
   const { sidebarProps, canvasPreviewProps } = useEditorViewModels({
     language,
