@@ -127,8 +127,8 @@ test.describe('desktop navigation rail', () => {
     await expect(rail(page)).toBeVisible();
 
     for (const [name, title, edge] of [
-      ['Canvas', 'Canvas', 'top'],
-      ['Layout (Typography)', 'Typography', 'bottom'],
+      ['Content', 'Content', 'top'],
+      ['Elements', 'Elements', 'bottom'],
     ] as const) {
       await page.mouse.move(800, 100);
       // Scroll manually: locator.hover() would scroll the whole tab into view.
@@ -138,6 +138,8 @@ test.describe('desktop navigation rail', () => {
         const before = node.getBoundingClientRect();
         const top = Math.max(0, bounds.top);
         const bottom = Math.min(window.innerHeight, bounds.bottom);
+        // Use a reachable scroll offset; the first/last tabs may be too close
+        // to the scroll boundary after the rail was shortened to five items.
         scroller.scrollTop += edge === 'top' ? before.bottom - top - 4 : before.top - bottom + 4;
         const rect = node.getBoundingClientRect();
         const visibleTop = Math.max(top, rect.top);
