@@ -124,7 +124,7 @@ for (const supersede of [false, true]) {
     await page.getByRole('textbox', { name: /Optional: Describe the background/ }).fill('red test artwork');
     await page.getByRole('button', { name: /Generate AI Background/ }).click();
     await expect.poll(() => requested).toBe(true);
-    let before = balanceReads;
+    let before: number;
     try {
       await tab(page, 'Built-in backgrounds').click();
       if (supersede) await chooseBuiltIn(page);
