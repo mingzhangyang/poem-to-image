@@ -34,15 +34,14 @@ test('featured background gallery shows no sample poetry or fonts and excludes l
   await expect(library.getByTestId('template-preview-stamp')).toHaveCount(0);
 });
 
-test('an existing legacy template can still be recovered and shown as selected', async ({ page }) => {
+test('a removed legacy selection marker does not promote an unfeatured background', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('poem-to-image.active-template', 'bamboo-scroll');
   });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await openPanel(page, 'Templates');
   const legacy = page.getByRole('button', { name: /^Bamboo Scroll/ });
-  await expect(legacy).toBeVisible();
-  await expect(legacy).toHaveAttribute('aria-pressed', 'true');
+  await expect(legacy).toHaveCount(0);
 
   await page.getByRole('button', { name: /^Browse all backgrounds \(/ }).click();
   const library = page.getByRole('dialog', { name: 'Built-in backgrounds' });

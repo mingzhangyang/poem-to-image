@@ -1,5 +1,6 @@
 import { useId, useRef, type KeyboardEvent } from 'react';
 import type { SidebarProps, StyleTab } from '../../types';
+import { PersonalTemplatesPanel } from './PersonalTemplatesPanel';
 import { BackgroundPanel } from './BackgroundPanel';
 import { TemplatesPanel, type useTemplatePanelSession } from './TemplatesPanel';
 
@@ -15,6 +16,7 @@ const TABS = ['templates', 'background'] as const;
 /** Style navigation shares the same background and template state across layouts. */
 export function StylePanel({ t, language, templates, background, balance, tab, onTabChange, templateSession }: StylePanelProps) {
   const id = useId();
+  const { personalOpen, setPersonalOpen } = templateSession;
   const refs = useRef<Partial<Record<StyleTab, HTMLButtonElement | null>>>({});
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, current: StyleTab) => {
     let next: StyleTab;
@@ -45,10 +47,15 @@ export function StylePanel({ t, language, templates, background, balance, tab, o
       {TABS.map((item) => (
         <div key={item} role="tabpanel" id={id + '-panel-' + item} aria-labelledby={id + '-' + item} hidden={tab !== item}>
           {tab === item && (item === 'templates'
-            ? <TemplatesPanel t={t} language={language} templates={templates} background={background} session={templateSession} />
+            ? <TemplatesPanel t={t} templates={templates} background={background} session={templateSession} />
             : <BackgroundPanel t={t} language={language} background={background} balance={balance} />)}
         </div>
       ))}
+      <div className="px-3 py-2 lg:px-6">
+        <button type="button" aria-expanded={personalOpen || templates.saveForm.isOpen} disabled={templates.saveForm.isOpen} onClick={() => setPersonalOpen(open => !open)} className="min-h-11 w-full rounded-lg border border-(--app-accent-200) px-3 text-sm text-(--app-accent-700) disabled:cursor-not-allowed disabled:opacity-60">{t('myTemplates')}</button>
+        <button type="button" onClick={() => { setPersonalOpen(true); templates.saveForm.onOpen(); }} className="min-h-11 w-full text-sm text-(--app-accent-700)">{t('saveAsTemplate')}</button>
+      </div>
+      {(personalOpen || templates.saveForm.isOpen) && <PersonalTemplatesPanel t={t} language={language} templates={templates} background={background} session={templateSession} />}
     </div>
   );
 }

@@ -52,6 +52,7 @@ test('an unscoped legacy template stays untouched until explicit guest import', 
   await seedLegacyGuestTemplate(page);
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await openPanel(page, 'Templates');
+  await page.getByRole('button', { name: 'My Templates', exact: true }).click();
   await expect(page.getByText('Legacy Guest Template', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Older templates were stored without an account identity', { exact: false })).toBeVisible();
 
@@ -65,6 +66,7 @@ test('an unscoped legacy template stays untouched until explicit guest import', 
 
   await page.reload({ waitUntil: 'domcontentloaded' });
   await openPanel(page, 'Templates');
+  await page.getByRole('button', { name: 'My Templates', exact: true }).click();
   await expect(page.getByText('Legacy Guest Template', { exact: true })).toBeVisible();
 });
 

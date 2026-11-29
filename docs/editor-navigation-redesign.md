@@ -322,3 +322,8 @@ Merged in #64: five creation destinations, shared Style tabs, mobile typography-
 ## P2-B implementation status
 
 Shared image adjustments are rendered in both Style tabs using one component and the existing editor background state. Fill, keyword position, brightness and blur are available for active built-in, uploaded and AI images. Switching tabs does not select a background or cancel pending work. Existing upload/AI ownership and export paths are unchanged. P2-C remains separate. CI and real-device acceptance pending.
+
+
+## P2-C implementation
+
+Personal templates are secondary actions outside the two background tabs. Existing personal template data and sync are retained. Historical built-in selection restoration and unfeatured material promotion are removed per updated scope. CI acceptance pending.
