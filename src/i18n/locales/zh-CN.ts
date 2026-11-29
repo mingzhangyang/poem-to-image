@@ -217,6 +217,7 @@ const zhCN: TranslationMessages = {
     presetSizes: "预设尺寸",
     customSize: "自定义",
     content: "内容",
+    typographyGlobal: "全局",
     poemTitle: "标题",
     poemAuthor: "作者",
     poemBody: "正文",

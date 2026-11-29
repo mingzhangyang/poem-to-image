@@ -327,3 +327,8 @@ Shared image adjustments are rendered in both Style tabs using one component and
 ## P2-C implementation
 
 Personal templates are secondary actions outside the two background tabs. Existing personal template data and sync are retained. Historical built-in selection restoration and unfeatured material promotion are removed per updated scope. CI acceptance pending.
+
+
+## P3-A implementation
+
+Typography now provides Global, Title, Author, Body and Source scopes. The full-screen poem editor and scoped panel share the same layer controls and callbacks. Existing global layout, vertical splitting and relative size semantics are retained. The full-editor reset remains an all-layer action. P3-B/C/D are separate. CI and real-device acceptance pending.

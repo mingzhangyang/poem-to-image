@@ -5,16 +5,18 @@ import { getVerifiedSealFont } from '../../sealFontSources';
 import { normalizeVerticalBlockCount, normalizeVerticalBlockGap } from '../../poemStyle';
 import type { Language } from '../../translations';
 import type { ContentSectionProps, FontWeight, TextAlign, TranslateFn, TypographySectionProps, WritingMode } from '../../types';
+import { PoemLayerControls, type PoemStyleScope } from '../PoemLayerControls';
 import { ControlSection } from '../ControlSection';
 
 interface TypographyPanelProps {
   language: Language;
   t: TranslateFn;
   typography: TypographySectionProps;
-  content: Pick<ContentSectionProps, 'poem' | 'poemStyle' | 'onPoemStyleChange'>;
+  content: Pick<ContentSectionProps, 'poem' | 'poemStyle' | 'onPoemStyleChange' | 'onResetPoemStyle'>;
 }
 
 export function TypographyPanel({ language, t, typography, content }: TypographyPanelProps) {
+  const [scope, setScope] = useState<'global' | PoemStyleScope>('global');
   const lineHeightId = useId();
   const bodyPitchId = useId();
   const isVertical = typography.writingMode === 'vertical-rl';
@@ -52,6 +54,16 @@ export function TypographyPanel({ language, t, typography, content }: Typography
       tint="var(--app-cat-typography)"
       summary={summary}
     >
+      <div role="group" aria-label={t('typography')} className="app-segment mb-3 flex flex-wrap gap-1 rounded-lg p-1">
+        {([
+          ['global', t('typographyGlobal')], ['title', t('poemTitle')], ['author', t('poemAuthor')], ['body', t('poemBody')], ['source', t('poemSource')],
+        ] as const).map(([value, label]) => (
+          <button key={value} type="button" aria-pressed={scope === value} onClick={() => setScope(value)} className={`min-h-11 flex-1 rounded-md px-2 py-1 text-xs ${scope === value ? 'app-segment-button-active' : 'text-(--app-accent-700)'}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {scope === 'global' ? (
       <div className="space-y-3">
         <div>
           <label className="block text-xs text-(--app-accent-500) mb-1">{t('fontFamily')}</label>
@@ -386,6 +398,12 @@ export function TypographyPanel({ language, t, typography, content }: Typography
           ) : null}
         </div>
       </div>
+      ) : (
+        <div className="space-y-3">
+          <p className="text-xs leading-5 text-(--app-accent-500)">{t('relativeFontSizeHint')}</p>
+          <PoemLayerControls t={t} content={content} scope={scope} />
+        </div>
+      )}
     </ControlSection>
   );
 }

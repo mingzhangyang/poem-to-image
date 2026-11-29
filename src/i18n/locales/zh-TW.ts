@@ -217,6 +217,7 @@ const zhTW: TranslationMessages = {
     presetSizes: "預設尺寸",
     customSize: "自定義",
     content: "內容",
+    typographyGlobal: "全域",
     poemTitle: "標題",
     poemAuthor: "作者",
     poemBody: "正文",

@@ -217,6 +217,7 @@ const ko: TranslationMessages = {
     presetSizes: "사전 설정 크기",
     customSize: "사용자 정의",
     content: "내용",
+    typographyGlobal: "전체",
     poemTitle: "제목",
     poemAuthor: "작가",
     poemBody: "본문",
