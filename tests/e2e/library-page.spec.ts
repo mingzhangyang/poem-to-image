@@ -278,6 +278,35 @@ test('layout preference, pagination and scroll survive navigation and reload', a
   await expect(oldest).toBeVisible();
   await expect(rows).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(async () => Math.abs(await page.evaluate(() => window.scrollY) - before)).toBeLessThan(8);
+  // A second collection entry must not overwrite the first one's position.
+  const other = list.getByRole('link', { name: /^Artwork 15\b/ });
+  await other.scrollIntoViewIfNeeded();
+  const second = await page.evaluate(() => window.scrollY);
+  expect(Math.abs(second - before)).toBeGreaterThan(100);
+  await other.click();
+  await expect(page.getByRole('article').getByRole('heading', { name: 'Artwork 15' })).toBeFocused();
+  await page.goBack();
+  await expect(other).toBeFocused();
+  await expect.poll(async () => Math.abs(await page.evaluate(() => window.scrollY) - second)).toBeLessThan(8);
+  await page.goBack();
+  await expect(page.getByRole('article').getByRole('heading', { name: 'Artwork 51' })).toBeFocused();
+  await page.goBack();
+  await expect(oldest).toBeFocused();
+  await expect.poll(async () => Math.abs(await page.evaluate(() => window.scrollY) - before)).toBeLessThan(8);
+
+  // Scrolling a restored entry and leaving via Forward must save the new offset.
+  const changed = before - 150;
+  await page.evaluate((y) => window.scrollTo(0, y), changed);
+  await expect.poll(async () => Math.abs(await page.evaluate(() => window.scrollY) - changed)).toBeLessThan(8);
+  await page.goForward();
+  await expect(page.getByRole('article').getByRole('heading', { name: 'Artwork 51' })).toBeFocused();
+  await page.goForward();
+  await expect.poll(async () => Math.abs(await page.evaluate(() => window.scrollY) - second)).toBeLessThan(8);
+  await page.goBack();
+  await expect(page.getByRole('article').getByRole('heading', { name: 'Artwork 51' })).toBeFocused();
+  await page.goBack();
+  await expect(oldest).toBeFocused();
+  await expect.poll(async () => Math.abs(await page.evaluate(() => window.scrollY) - changed)).toBeLessThan(8);
   expect(state.listRequests).toEqual([null, '50']);
   expect(state.detailRequests).toEqual([]);
   await page.reload({ waitUntil: 'domcontentloaded' });
@@ -287,6 +316,30 @@ test('layout preference, pagination and scroll survive navigation and reload', a
   await expect(cards).toHaveAttribute('aria-pressed', 'true');
   await expect(grid).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('keyboard navigation restores the originating artwork and direct entry falls back to the collection heading', async ({ page }) => {
+  await setUp(page, true);
+  await mockAccount(page, pagedShares());
+  await page.goto('/library', { waitUntil: 'domcontentloaded' });
+  const list = page.getByRole('navigation', { name: 'All artworks' });
+  const item = list.getByRole('link', { name: /^Artwork 20\b/ });
+  await item.focus();
+  await page.keyboard.press('Enter');
+  const detail = page.getByRole('article');
+  await expect(detail.getByRole('heading', { name: 'Artwork 20' })).toBeFocused();
+  const back = page.getByRole('link', { name: 'All artworks' });
+  await back.focus();
+  await page.keyboard.press('Enter');
+  await expect(item).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(list.getByRole('link', { name: /^Artwork 21\b/ })).toBeFocused();
+
+  await page.goto('/library/' + oldestId, { waitUntil: 'domcontentloaded' });
+  await expect(detail.getByRole('heading', { name: 'Artwork 51' })).toBeFocused();
+  await back.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'My artworks', level: 1 })).toBeFocused();
 });
 
 test('signed in, browser-only shares are listed separately and can be added to the account', async ({ page }) => {

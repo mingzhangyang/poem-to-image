@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, ChevronRight, Copy, ExternalLink, ImageOff, LayoutGrid, List, Loader2, LogIn, Plus, Trash2 } from 'lucide-react';
 import { AuthSignInButton } from '../components/auth/ClerkUi';
 import { Logo } from '../components/logo';
@@ -19,6 +19,8 @@ import './library.css';
 type Item = { kind: 'account'; share: AccountShare } | { kind: 'local'; share: LocalShare };
 interface Group { title?: string; items: Item[]; footer?: ReactNode }
 type LibraryView = 'grid' | 'list';
+interface CollectionPosition { scrollY: number; artworkId?: string }
+interface LibraryNavigationState { collectionKey?: string }
 const VIEW_KEY = 'poem-to-image.library-view';
 
 function readLibraryView(): LibraryView {
@@ -211,8 +213,12 @@ function LibraryLayout({ language, loading, detailUnavailable = false, promos, a
   const gallery = galleryCopy[language];
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const originKey = (location.state as LibraryNavigationState | null)?.collectionKey;
   const [view, setView] = useState<LibraryView>(readLibraryView);
-  const listScroll = useRef(0);
+  const positions = useRef(new Map<string, CollectionPosition>());
+  const navigation = useRef<{ key: string; restored: boolean } | null>(null);
+  const layoutRef = useRef<HTMLDivElement>(null);
   const all = groups.flatMap((group) => group.items);
   const selected = id ? all.find((item) => item.share.id === id) ?? null : null;
   const hasPages = groups.some((group) => group.footer);
@@ -230,9 +236,52 @@ function LibraryLayout({ language, loading, detailUnavailable = false, promos, a
     window.history.scrollRestoration = 'manual';
     return () => { window.history.scrollRestoration = previous; };
   }, []);
+  // Each collection history entry owns its position. An explicit return link
+  // creates a new entry initialized from the collection that opened the detail.
+  // POP visits reuse their own saved entry instead of inheriting another visit.
   useLayoutEffect(() => {
-    window.scrollTo(0, id ? 0 : listScroll.current);
-  }, [id]);
+    if (navigation.current?.key !== location.key) {
+      navigation.current = { key: location.key, restored: false };
+      if (id) window.scrollTo(0, 0);
+    }
+    if (loading || navigation.current.restored) return;
+    navigation.current.restored = true;
+    const layout = layoutRef.current;
+    if (id) {
+      (layout?.querySelector<HTMLElement>('article h1') ??
+        layout?.querySelector<HTMLElement>('[data-library-back]'))?.focus({ preventScroll: true });
+      return;
+    }
+    const inherited = originKey ? positions.current.get(originKey) : undefined;
+    const position = positions.current.get(location.key) ?? { ...inherited, scrollY: inherited?.scrollY ?? 0 };
+    positions.current.set(location.key, position);
+    const artwork = Array.from(layout?.querySelectorAll<HTMLElement>('[data-library-artwork]') ?? [])
+      .find((element) => element.dataset.libraryArtwork === position.artworkId);
+    (artwork ?? layout?.querySelector<HTMLElement>('h1'))?.focus({ preventScroll: true });
+    window.scrollTo(0, position.scrollY);
+  }, [id, loading, location.key, originKey]);
+
+  // Capture scrolling even when a user leaves via browser Back/Forward rather
+  // than activating a link. Do not save during cleanup: the detail DOM can
+  // already have replaced the taller collection and clamped the scroll offset.
+  useLayoutEffect(() => {
+    if (id || loading) return;
+    const save = () => {
+      const position = positions.current.get(location.key) ?? { scrollY: 0 };
+      position.scrollY = window.scrollY;
+      positions.current.set(location.key, position);
+    };
+    window.addEventListener('scroll', save, { passive: true });
+    window.addEventListener('popstate', save);
+    return () => {
+      window.removeEventListener('scroll', save);
+      window.removeEventListener('popstate', save);
+    };
+  }, [id, loading, location.key]);
+
+  const rememberOpen = (artworkId: string) => {
+    positions.current.set(location.key, { scrollY: window.scrollY, artworkId });
+  };
 
   // After a successfully removed open artwork, return to the collection.
   // A direct lookup that never resolved must still show the not-found state.
@@ -242,22 +291,23 @@ function LibraryLayout({ language, loading, detailUnavailable = false, promos, a
     else if (!id) shownId.current = '';
     else if (!loading && !detailUnavailable && shownId.current === id) {
       shownId.current = '';
-      void navigate('/library', { replace: true });
+      void navigate('/library', { replace: true, state: { collectionKey: originKey } });
     }
-  }, [id, loading, detailUnavailable, navigate, selected]);
+  }, [id, loading, detailUnavailable, navigate, originKey, selected]);
 
   return (
-    <div className="space-y-5">
+    <div ref={layoutRef} className="space-y-5">
       {id ? (
         <div className="mx-auto max-w-3xl">
-          <Link to="/library" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-(--app-accent-800) hover:underline">
+          <Link to="/library" state={{ collectionKey: originKey }} data-library-back
+            className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-(--app-accent-800) hover:underline">
             <ArrowLeft size={16} aria-hidden="true" />{gallery.managerAll}
           </Link>
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="library-heading">{gallery.accountTitle}</h1>
+            <h1 tabIndex={-1} className="library-heading">{gallery.accountTitle}</h1>
             {!loading ? <p className="library-muted mt-1.5 text-sm">{gallery.libraryLoaded.replace('{count}', all.length.toLocaleString(language))}</p> : null}
           </div>
           <Link to="/" className="library-primary inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold">
@@ -300,7 +350,7 @@ function LibraryLayout({ language, loading, detailUnavailable = false, promos, a
               <ul className={view === 'grid' ? 'library-grid' : 'library-list'} data-view={view}>
                 {group.items.map((item) => (
                   <li key={item.share.id}>
-                    <LibraryListItem item={item} language={language} onOpen={() => { listScroll.current = window.scrollY; }} />
+                    <LibraryListItem item={item} language={language} collectionKey={location.key} onOpen={() => rememberOpen(item.share.id)} />
                   </li>
                 ))}
               </ul>
@@ -332,7 +382,7 @@ function ArtworkThumb({ src, pngFallback }: { src: string; pngFallback: boolean 
   );
 }
 
-function LibraryListItem({ item, language, onOpen }: { item: Item; language: Language; onOpen: () => void }) {
+function LibraryListItem({ item, language, collectionKey, onOpen }: { item: Item; language: Language; collectionKey: string; onOpen: () => void }) {
   const gallery = galleryCopy[language];
   const { share } = item;
   const published = item.kind === 'account' || item.share.state === 'published';
@@ -344,7 +394,8 @@ function LibraryListItem({ item, language, onOpen }: { item: Item; language: Lan
     ? formatShareDate(item.share.publishedAt, language) : formatLocalDate(item.share.createdAt, language);
   const src = item.kind === 'account' ? item.share.imageUrl : '/s/' + share.id + '/image.jpg';
   return (
-    <Link to={'/library/' + share.id} className="library-item" onClick={(event) => {
+    <Link to={'/library/' + share.id} state={{ collectionKey }} data-library-artwork={share.id}
+      className="library-item" onClick={(event) => {
       if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onOpen();
     }}>
       <span className="library-thumb-frame">
@@ -417,7 +468,7 @@ function AccountDetail({ share, language, state }: { share: AccountShare; langua
   return (
     <DetailFrame preview={<PreviewImage id={share.id} src={share.imageUrl} alt={share.title || gallery.untitled} />} heading={(
       <div>
-        <h1 className="library-heading break-words">{share.title || gallery.untitled}</h1>
+        <h1 tabIndex={-1} className="library-heading break-words">{share.title || gallery.untitled}</h1>
         {share.author ? <p className="library-muted mt-1 text-sm">{share.author}</p> : null}
         <p className="library-muted mt-1 text-sm">
           {gallery.managerPublished.replace('{date}', formatShareDate(share.publishedAt, language))} · {share.permanent || !share.expiresAt
@@ -490,7 +541,7 @@ function LocalDetail({ share, language, local, ownedElsewhere, onClaim, claiming
   return (
     <DetailFrame preview={preview} heading={(
       <div>
-        <h1 className="library-heading break-words">{share.title || gallery.untitled}</h1>
+        <h1 tabIndex={-1} className="library-heading break-words">{share.title || gallery.untitled}</h1>
         {share.author ? <p className="library-muted mt-1 text-sm">{share.author}</p> : null}
         <p className="library-muted mt-1 text-sm">
           {gallery.managerCreated.replace('{date}', formatLocalDate(share.createdAt, language))} · {localStatus(share, language)}
