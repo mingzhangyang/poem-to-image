@@ -81,10 +81,19 @@ interface DetachedNavigationDraft {
 let detachedNavigationDraft: DetachedNavigationDraft | null = null;
 let nextDetachedNavigationId = 0;
 
+// The editor's own listener is removed on router unmount. Keep protection
+// with the retained dirty snapshot, including while its write is pending.
+function warnIfDetachedDraftUnsaved(event: BeforeUnloadEvent): void {
+  if (!detachedNavigationDraft) return;
+  event.preventDefault();
+  event.returnValue = '';
+}
+
 function forgetDetachedNavigationDraft(id: number): void {
   if (detachedNavigationDraft?.id !== id) return;
   const old = detachedNavigationDraft;
   detachedNavigationDraft = null;
+  if (typeof window !== 'undefined') window.removeEventListener('beforeunload', warnIfDetachedDraftUnsaved);
   old.release();
 }
 
@@ -96,6 +105,9 @@ export function retainDraftForNavigation(scene: EditorDraftState, baseRevision: 
   detachedNavigationDraft = {
     id, scene, baseRevision, release, flush: null, offeredForAdoption: false,
   };
+  if (!previous && typeof window !== 'undefined') {
+    window.addEventListener('beforeunload', warnIfDetachedDraftUnsaved);
+  }
   previous?.release();
   return id;
 }

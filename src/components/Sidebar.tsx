@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Ellipsis, X } from 'lucide-react';
 import { EditorRouteLink } from './sidebar/EditorRouteLink';
@@ -63,7 +63,8 @@ export function Sidebar({
   isSharing,
   canShare,
   canLeaveEditor,
-}: SidebarProps & { canLeaveEditor: () => boolean }) {
+  saveNotice,
+}: SidebarProps & { canLeaveEditor: () => boolean; saveNotice?: ReactNode }) {
   const [activeMobilePanel, setActiveMobilePanel] = useState<MobilePanel | null>(null);
   const isMobileControlsOpen = activeMobilePanel !== null;
   const mobileDialogRef = useRef<HTMLElement>(null);
@@ -148,7 +149,7 @@ export function Sidebar({
   );
 
   const moreMenu = () => (
-    <ul className="app-sidebar-scrollbar flex-1 overflow-y-auto p-4 space-y-1.5">
+    <ul className="app-sidebar-scrollbar min-h-0 flex-1 overflow-y-auto p-4 space-y-1.5">
       {MOBILE_MORE.map((destination) => {
         const { icon: Icon, labelKey } = getMobileItem(destination);
         return (
@@ -236,8 +237,14 @@ export function Sidebar({
 
   return (
     <>
+      {saveNotice ? (
+        <div className="hidden lg:block fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-xl">{saveNotice}</div>
+      ) : null}
       {/* Mobile dock */}
       <div className="lg:hidden fixed inset-x-0 bottom-0 z-20 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pointer-events-none">
+        {!isMobileControlsOpen && saveNotice ? (
+          <div className="pointer-events-auto mx-auto mb-2 max-w-md max-h-[40dvh] overflow-y-auto">{saveNotice}</div>
+        ) : null}
         <div id="mobile-dock" className="pointer-events-auto mx-auto grid max-w-md grid-cols-5 items-stretch gap-1 rounded-[1.75rem] border border-white/70 bg-[rgba(255,253,249,0.92)] p-2 shadow-[0_18px_50px_var(--app-accent-shadow)] backdrop-blur">
           {MOBILE_DOCK.map((destination) => {
             const { icon: Icon, labelKey } = getMobileItem(destination);
@@ -316,6 +323,9 @@ export function Sidebar({
                 </div>
               </div>
 
+              {saveNotice ? (
+                <div className="shrink-0 max-h-[30dvh] overflow-y-auto px-4 pt-2 pb-1">{saveNotice}</div>
+              ) : null}
               {activeMobilePanel === 'settings' ? <SidebarHeader t={t} balance={billing.balance} /> : null}
               {mobileSections()}
             </motion.aside>
