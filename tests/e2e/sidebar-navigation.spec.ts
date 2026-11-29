@@ -165,17 +165,26 @@ test.describe('desktop navigation rail', () => {
     }
   });
 
-  test('the rail links to the public gallery outside the tab list', async ({ page }) => {
+  test('the rail links to the library and public gallery outside the tab list', async ({ page }) => {
     await dismissOnboarding(page);
     await page.goto('/', { waitUntil: 'domcontentloaded' });
 
+    const works = page.getByRole('link', { name: 'My Works', exact: true });
     const gallery = page.getByRole('link', { name: 'Public gallery', exact: true }).first();
+    await expect(works).toBeVisible();
+    await expect(works).toHaveAttribute('href', '/library');
     await expect(gallery).toBeVisible();
     await expect(rail(page).getByRole('link')).toHaveCount(0);
     const galleryBox = (await gallery.boundingBox())!;
     const settingsBox = (await tab(page, 'Settings').boundingBox())!;
     expect(galleryBox.x + galleryBox.width).toBeLessThanOrEqual(64);
     expect(galleryBox.y).toBeGreaterThan(settingsBox.y);
+    await works.focus();
+    await expect(works).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/library$/);
+    await page.goBack();
+    await expect(works).toBeVisible();
 
     await tab(page, 'Settings').click();
     await expect(page.getByRole('tabpanel').getByRole('link', { name: 'Public gallery', exact: true })).toHaveCount(0);
@@ -380,7 +389,11 @@ test.describe('mobile dock and More menu', () => {
     await expect(dock.locator('button, a')).toHaveText(['Templates', 'Content', 'Decor', 'Export', 'More']);
     await expect(dock.getByRole('link', { name: 'Public gallery', exact: true })).toHaveCount(0);
     await dock.getByRole('button', { name: 'More', exact: true }).click();
-    const gallery = page.getByRole('dialog', { name: 'More', exact: true }).getByRole('link', { name: 'Public gallery', exact: true });
+    const menu = page.getByRole('dialog', { name: 'More', exact: true });
+    const works = menu.getByRole('link', { name: 'My Works', exact: true });
+    const gallery = menu.getByRole('link', { name: 'Public gallery', exact: true });
+    await expect(works).toBeVisible();
+    await expect(works).toHaveAttribute('href', '/library');
     await expect(gallery).toBeVisible();
     await expect(gallery).toHaveAttribute('href', '/gallery');
     await expect(gallery).not.toHaveAttribute('aria-controls', 'mobile-controls-drawer');
@@ -401,6 +414,10 @@ test.describe('mobile dock and More menu', () => {
     await expect(dock.getByRole('button', { name: 'More', exact: true })).toBeVisible();
     await dock.getByRole('button', { name: 'More', exact: true }).click();
     await expect(gallery).toBeVisible();
+    await works.click();
+    await expect(page).toHaveURL(/\/library$/);
+    await page.goBack();
+    await expect(dock.getByRole('button', { name: 'More', exact: true })).toBeVisible();
   });
 
   test('More lists the panels that are not pinned and opens each one', async ({ page }) => {
@@ -424,7 +441,7 @@ test.describe('mobile dock and More menu', () => {
     const menu = page.getByRole('dialog', { name: 'More', exact: true });
     await expect(menu).toBeVisible();
     await expect(more).toHaveAttribute('aria-expanded', 'true');
-    await expect(menu.getByRole('listitem')).toHaveText([...destinations.map(([label]) => label), 'Public gallery']);
+    await expect(menu.getByRole('listitem')).toHaveText([...destinations.map(([label]) => label), 'My Works', 'Public gallery']);
     await menu.getByRole('button', { name: 'Close controls' }).click();
     await expect(drawer).toBeHidden();
 

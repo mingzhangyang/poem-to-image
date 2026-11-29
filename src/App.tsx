@@ -254,6 +254,13 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
     promoteInitial,
   });
 
+  // Normal navigation relies on the persistence hook's same-tab handoff.
+  // If a write has already failed, require an explicit choice to leave.
+  const canLeaveEditor = () => !saveError || window.confirm(
+    (saveError === 'conflict' ? draftMessages.saveConflict : draftMessages.saveFailed) +
+    '\n\n' + t('leaveUnsavedPrompt'),
+  );
+
   const onInteractionStart = useCallback(() => {
     activeInteractionCountRef.current += 1;
   }, []);
@@ -664,17 +671,20 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
   return (
     <OrnamentSelection.Provider value={ornamentSelection}>
     <div className="min-h-dvh bg-transparent flex flex-col lg:flex-row font-sans text-(--app-ink)">
-      <Sidebar {...sidebarProps} />
-      {saveError ? (
-        <div role="alert" className="fixed bottom-4 left-4 right-4 z-50 mx-auto flex max-w-xl items-center justify-between gap-3 rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-900 shadow-lg">
-          <span>{saveError === 'conflict' ? draftMessages.saveConflict : draftMessages.saveFailed}</span>
-          {saveError === 'failure' ? (
-            <button type="button" onClick={retrySave} className="shrink-0 rounded-md border border-red-400 px-3 py-2 font-medium hover:bg-red-100">
-              {draftMessages.retrySaving}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+      <Sidebar
+        {...sidebarProps}
+        canLeaveEditor={canLeaveEditor}
+        saveNotice={saveError ? (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-900 shadow-lg">
+            <span className="min-w-0 flex-1 break-words">{saveError === 'conflict' ? draftMessages.saveConflict : draftMessages.saveFailed}</span>
+            {saveError === 'failure' ? (
+              <button type="button" onClick={retrySave} className="shrink-0 rounded-md border border-red-400 px-3 py-2 font-medium hover:bg-red-100">
+                {draftMessages.retrySaving}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+      />
 
       <CanvasPreview {...canvasPreviewProps} canUndo={canUndo} canRedo={canRedo} onUndo={handleUndo} onRedo={handleRedo} />
 

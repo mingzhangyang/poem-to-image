@@ -1,10 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Images } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { EditorRouteLink } from './EditorRouteLink';
 import type { DesktopSidebarView, TranslateFn } from '../../types';
 import { Logo } from '../logo';
-import { PANEL_GROUP_ORDER, PANEL_GROUPS, SETTINGS_ITEM, type NavigationItem } from './panelGroups';
+import { APPLICATION_LINKS, PANEL_GROUP_ORDER, PANEL_GROUPS, SETTINGS_ITEM, type NavigationItem } from './panelGroups';
 
 interface RailItem extends NavigationItem {
   view: DesktopSidebarView;
@@ -103,7 +102,7 @@ export function SidebarRail({ t, activeView, onViewChange, panelId, badges }: Si
       role="tablist"
       aria-orientation="vertical"
       aria-label={t('controlsNavigation')}
-      className="flex min-h-0 w-full flex-1 flex-col gap-1.5 px-1 pt-2 pb-2 [@media(max-height:34rem)]:min-h-fit"
+      className="flex min-h-fit w-full flex-1 flex-col gap-1.5 px-1 pt-2 pb-2"
     >
       <div className="my-auto flex shrink-0 flex-col gap-1.5">
         {RAIL_GROUP_ITEMS.map((item) => renderItem(item))}
@@ -183,21 +182,23 @@ function RailTooltip({ children }: { children: string }) {
   );
 }
 
-/**
- * Link to the public gallery at the foot of the desktop rail. It leaves the
- * editor, so it is a link outside the tab list rather than a tab.
- */
-export function RailGalleryLink({ t }: { t: TranslateFn }) {
+/** Application routes are outside the tab list and have visible short labels. */
+export function RailApplicationLinks({ t, canLeaveEditor }: { t: TranslateFn; canLeaveEditor: () => boolean }) {
   return (
-    <div className="flex shrink-0 justify-center border-t border-[rgba(34,48,52,0.06)] px-1 pt-2 pb-4">
-      <Link
-        to="/gallery"
-        className="group relative flex h-11 w-11 items-center justify-center rounded-2xl text-(--app-accent-600) transition-colors hover:bg-[rgba(237,244,243,0.8)]"
-      >
-        <Images aria-hidden="true" className="h-5 w-5" />
-        <span className="sr-only">{t('publicGallery')}</span>
-        <RailTooltip>{t('publicGallery')}</RailTooltip>
-      </Link>
+    <div className="flex shrink-0 flex-col items-center gap-1 border-t border-[rgba(34,48,52,0.06)] px-1 pt-2 pb-4">
+      {APPLICATION_LINKS.map(({ to, icon: Icon, labelKey, titleKey }) => (
+        <EditorRouteLink
+          key={to}
+          to={to}
+          canLeaveEditor={canLeaveEditor}
+          aria-label={t(titleKey)}
+          className="group relative flex min-h-12 w-14 flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 py-1 text-(--app-accent-800) transition-colors hover:bg-[rgba(237,244,243,0.8)]"
+        >
+          <Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-(--app-accent-600)" />
+          <span className="max-w-full break-words text-center text-[11px] font-medium leading-tight">{t(labelKey)}</span>
+          <RailTooltip>{t(titleKey)}</RailTooltip>
+        </EditorRouteLink>
+      ))}
     </div>
   );
 }

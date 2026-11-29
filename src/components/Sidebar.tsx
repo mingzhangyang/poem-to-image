@@ -1,17 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Ellipsis, Images, X } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Ellipsis, X } from 'lucide-react';
+import { EditorRouteLink } from './sidebar/EditorRouteLink';
 import type { SidebarPanel, SidebarProps } from '../types';
 import { BackgroundPanel } from './sidebar/BackgroundPanel';
 import { CanvasSizePanel } from './sidebar/CanvasSizePanel';
 import { ContentPanel } from './sidebar/ContentPanel';
 import { DecorationsPanel } from './sidebar/DecorationsPanel';
-import { EXPORT_ITEM, PANEL_GROUP_ORDER, PANEL_GROUPS, SETTINGS_ITEM, isPanelGroup, type NavigationItem } from './sidebar/panelGroups';
+import { APPLICATION_LINKS, EXPORT_ITEM, PANEL_GROUP_ORDER, PANEL_GROUPS, SETTINGS_ITEM, isPanelGroup, type NavigationItem } from './sidebar/panelGroups';
 import { SettingsPanel } from './sidebar/SettingsPanel';
 import { SidebarFooter } from './sidebar/SidebarFooter';
 import { SidebarHeader } from './sidebar/SidebarHeader';
-import { RailBrand, RailGalleryLink, SidebarRail, getRailLabelId } from './sidebar/SidebarRail';
+import { RailApplicationLinks, RailBrand, SidebarRail, getRailLabelId } from './sidebar/SidebarRail';
 import { TemplatesPanel } from './sidebar/TemplatesPanel';
 import { TypographyPanel } from './sidebar/TypographyPanel';
 import { useDialogA11y } from '../hooks/useDialogA11y';
@@ -62,7 +62,9 @@ export function Sidebar({
   isExporting,
   isSharing,
   canShare,
-}: SidebarProps) {
+  canLeaveEditor,
+  saveNotice,
+}: SidebarProps & { canLeaveEditor: () => boolean; saveNotice?: ReactNode }) {
   const [activeMobilePanel, setActiveMobilePanel] = useState<MobilePanel | null>(null);
   const isMobileControlsOpen = activeMobilePanel !== null;
   const mobileDialogRef = useRef<HTMLElement>(null);
@@ -147,7 +149,7 @@ export function Sidebar({
   );
 
   const moreMenu = () => (
-    <ul className="app-sidebar-scrollbar flex-1 overflow-y-auto p-4 space-y-1.5">
+    <ul className="app-sidebar-scrollbar min-h-0 flex-1 overflow-y-auto p-4 space-y-1.5">
       {MOBILE_MORE.map((destination) => {
         const { icon: Icon, labelKey } = getMobileItem(destination);
         return (
@@ -163,15 +165,18 @@ export function Sidebar({
           </li>
         );
       })}
-      <li>
-        <Link
-          to="/gallery"
-          className="flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-sm font-medium text-(--app-accent-800) transition-colors hover:bg-[rgba(237,244,243,0.8)] active:bg-[rgba(237,244,243,0.8)]"
-        >
-          <Images aria-hidden="true" className="h-5 w-5 shrink-0 text-(--app-accent-600)" />
-          <span>{t('publicGallery')}</span>
-        </Link>
-      </li>
+      {APPLICATION_LINKS.map(({ to, icon: Icon, titleKey }) => (
+        <li key={to}>
+          <EditorRouteLink
+            to={to}
+            canLeaveEditor={canLeaveEditor}
+            className="flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-sm font-medium text-(--app-accent-800) transition-colors hover:bg-[rgba(237,244,243,0.8)] active:bg-[rgba(237,244,243,0.8)]"
+          >
+            <Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-(--app-accent-600)" />
+            <span>{t(titleKey)}</span>
+          </EditorRouteLink>
+        </li>
+      ))}
     </ul>
   );
 
@@ -232,8 +237,14 @@ export function Sidebar({
 
   return (
     <>
+      {saveNotice ? (
+        <div className="hidden lg:block fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-xl">{saveNotice}</div>
+      ) : null}
       {/* Mobile dock */}
       <div className="lg:hidden fixed inset-x-0 bottom-0 z-20 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pointer-events-none">
+        {!isMobileControlsOpen && saveNotice ? (
+          <div className="pointer-events-auto mx-auto mb-2 max-w-md max-h-[40dvh] overflow-y-auto">{saveNotice}</div>
+        ) : null}
         <div id="mobile-dock" className="pointer-events-auto mx-auto grid max-w-md grid-cols-5 items-stretch gap-1 rounded-[1.75rem] border border-white/70 bg-[rgba(255,253,249,0.92)] p-2 shadow-[0_18px_50px_var(--app-accent-shadow)] backdrop-blur">
           {MOBILE_DOCK.map((destination) => {
             const { icon: Icon, labelKey } = getMobileItem(destination);
@@ -312,6 +323,9 @@ export function Sidebar({
                 </div>
               </div>
 
+              {saveNotice ? (
+                <div className="shrink-0 max-h-[30dvh] overflow-y-auto px-4 pt-2 pb-1">{saveNotice}</div>
+              ) : null}
               {activeMobilePanel === 'settings' ? <SidebarHeader t={t} balance={billing.balance} /> : null}
               {mobileSections()}
             </motion.aside>
@@ -321,7 +335,7 @@ export function Sidebar({
 
       {/* Desktop sidebar: an opaque column holding the navigation rail and the active panel, flat against the page */}
       <aside className="hidden lg:flex lg:order-1 lg:h-screen shrink-0 bg-(--app-surface-strong) border-r border-[rgba(34,48,52,0.08)] z-10 flex-row">
-        <div className="flex w-16 shrink-0 flex-col border-r border-[rgba(34,48,52,0.06)] bg-(--app-surface) [@media(max-height:34rem)]:overflow-y-auto">
+        <div className="flex w-16 shrink-0 flex-col border-r border-[rgba(34,48,52,0.06)] bg-(--app-surface) overflow-y-auto">
           <RailBrand t={t} />
           <SidebarRail
             t={t}
@@ -330,7 +344,7 @@ export function Sidebar({
             panelId={DESKTOP_PANEL_ID}
             badges={{ decorations: placedDecorationCount }}
           />
-          <RailGalleryLink t={t} />
+          <RailApplicationLinks t={t} canLeaveEditor={canLeaveEditor} />
         </div>
         <div className="flex min-w-0 flex-col lg:w-[320px] xl:w-[360px]">
           <div

@@ -131,17 +131,21 @@ test('mobile dock pins four destinations and lists the rest under More', () => {
   assert.match(sidebar, /t\('quickMore'\)/);
 });
 
-test('mobile More menu links directly to the public gallery rather than hiding it in Settings', () => {
+test('mobile More menu exposes both application routes from the shared definition', () => {
   const sidebar = readRepoFile('src/components/Sidebar.tsx');
+  const groups = readRepoFile('src/components/sidebar/panelGroups.ts');
+  const routeLink = readRepoFile('src/components/sidebar/EditorRouteLink.tsx');
   const settings = readRepoFile('src/components/sidebar/SettingsPanel.tsx');
   const dock = sidebar.slice(sidebar.indexOf('{/* Mobile dock */}'), sidebar.indexOf('{/* Mobile drawer */}'));
   assert.match(dock, /grid-cols-5/);
-  assert.doesNotMatch(dock, /to="\/gallery"/);
+  assert.doesNotMatch(dock, /APPLICATION_LINKS/);
   const more = sidebar.slice(sidebar.indexOf('const moreMenu ='), sidebar.indexOf('const settingsPanel ='));
-  const link = more.match(/<Link\b[^>]*to="\/gallery"[\s\S]*?<\/Link>/);
-  assert.ok(link, 'the gallery must be a real navigation link in More');
-  assert.match(link[0], /t\('publicGallery'\)/);
-  assert.doesNotMatch(link[0], /aria-controls|aria-expanded|setActiveMobilePanel/);
+  assert.ok(more.includes('APPLICATION_LINKS.map'));
+  assert.ok(more.includes('<EditorRouteLink'));
+  assert.ok(more.includes('canLeaveEditor={canLeaveEditor}'));
+  assert.ok(groups.includes("to: '/library'"));
+  assert.ok(groups.includes("to: '/gallery'"));
+  assert.ok(routeLink.includes("if (!canLeaveEditor()) event.preventDefault()"));
   assert.doesNotMatch(settings, /to="\/gallery"/);
 });
 
@@ -182,7 +186,7 @@ test('desktop rail carries the app mark and the panel column drops the brand hea
   assert.equal(brand.includes('role="tab"'), false);
 });
 
-test('desktop rail tabs are icon-only and the gallery link sits outside the tab list', () => {
+test('desktop rail tabs are icon-only and application links sit outside the tab list', () => {
   const sidebar = readRepoFile('src/components/Sidebar.tsx');
   const rail = readRepoFile('src/components/sidebar/SidebarRail.tsx');
   // The label stays as the tab's accessible name (and names the tab panel) but is not shown.
@@ -192,10 +196,12 @@ test('desktop rail tabs are icon-only and the gallery link sits outside the tab 
   assert.match(tooltip, /aria-hidden="true"/, 'the tooltip repeats the accessible name');
   assert.match(tooltip, /anchor\.matches\(':focus-visible'\)/, 'keyboard users must see the tooltip too');
   assert.match(tooltip, /createPortal\([\s\S]*?document\.body/, 'the tooltip escapes the scrolling rail');
-  const link = rail.slice(rail.indexOf('export function RailGalleryLink'));
-  assert.match(link, /to="\/gallery"/);
-  assert.equal(link.includes('role="tab"'), false, 'the gallery leaves the editor, so it is a link, not a tab');
-  assert.match(sidebar, /<SidebarRail\b[\s\S]*?\/>\s*<RailGalleryLink t=\{t\} \/>/, 'the gallery link follows the tab list');
+  const link = rail.slice(rail.indexOf('export function RailApplicationLinks'), rail.indexOf('export function RailBrand'));
+  assert.ok(link.includes('APPLICATION_LINKS.map'));
+  assert.ok(link.includes('<EditorRouteLink'));
+  assert.ok(link.includes('aria-label={t(titleKey)}'));
+  assert.equal(link.includes('role="tab"'), false, 'application links leave the editor, so they are not tabs');
+  assert.match(sidebar, /<SidebarRail\b[\s\S]*?\/>\s*<RailApplicationLinks\b/, 'application links follow the tab list');
 });
 
 test('control panels float as cards only in the mobile drawer', () => {
