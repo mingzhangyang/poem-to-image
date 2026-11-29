@@ -6,7 +6,7 @@ import type { SidebarPanel, SidebarProps } from '../types';
 import { CanvasSizePanel } from './sidebar/CanvasSizePanel';
 import { ContentPanel } from './sidebar/ContentPanel';
 import { DecorationsPanel } from './sidebar/DecorationsPanel';
-import { APPLICATION_LINKS, EXPORT_ITEM, PANEL_GROUP_ORDER, PANEL_GROUPS, SETTINGS_ITEM, isPanelGroup, type NavigationItem } from './sidebar/panelGroups';
+import { APPLICATION_LINKS, EXPORT_ITEM, PANEL_GROUP_ORDER, PANEL_GROUPS, SETTINGS_ITEM, getPanelAccessibleName, isPanelGroup, type NavigationItem } from './sidebar/panelGroups';
 import { SettingsPanel } from './sidebar/SettingsPanel';
 import { SidebarFooter } from './sidebar/SidebarFooter';
 import { SidebarHeader } from './sidebar/SidebarHeader';
@@ -255,7 +255,7 @@ export function Sidebar({
                 key={destination}
                 type="button"
                 onClick={() => openMobilePanel(destination)}
-                aria-label={t(destination === 'export' ? labelKey : titleKey)}
+                aria-label={destination === 'export' ? t(labelKey) : getPanelAccessibleName(t, labelKey, titleKey)}
                 className={mobileButtonClassName(isActive)}
                 aria-expanded={isActive}
                 aria-controls="mobile-controls-drawer"

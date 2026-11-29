@@ -31,6 +31,8 @@ const allowedEnglishMatches: Record<keyof typeof locales, ReadonlySet<string>> =
     'signatureRotation', 'ornamentRotation', 'ornamentMoodSolitude',
     // “Dragon” and “Lotus” are also the natural French names for these motifs.
     'stampMotifDragon', 'stampMotifLotus',
+    // “Style” is also the natural French navigation label.
+    'navStyle',
   ]),
   ja: new Set(['appTitle', 'bgAI', 'exportFormatPng', 'exportFormatJpg', 'exportFormatWebp', 'allRightsReserved']),
   ko: new Set(['appTitle', 'bgAI', 'exportFormatPng', 'exportFormatJpg', 'exportFormatWebp', 'allRightsReserved']),

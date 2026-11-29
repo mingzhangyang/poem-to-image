@@ -1,6 +1,6 @@
 import { Download, FileText, FolderOpen, Frame, Images, Palette, Settings, Shapes, Type, type LucideIcon } from 'lucide-react';
 import type { TranslationKey } from '../../translations';
-import type { SidebarPanel } from '../../types';
+import type { SidebarPanel, TranslateFn } from '../../types';
 
 export interface NavigationItem {
   icon: LucideIcon;
@@ -8,6 +8,13 @@ export interface NavigationItem {
   labelKey: TranslationKey;
   /** Full title: the panel heading, the mobile drawer title and the desktop rail tooltip. */
   titleKey: TranslationKey;
+}
+
+/** Keep the visible label first for voice control, retaining the full title. */
+export function getPanelAccessibleName(t: TranslateFn, labelKey: TranslationKey, titleKey: TranslationKey): string {
+  const label = t(labelKey);
+  const title = t(titleKey);
+  return title.startsWith(label) ? title : `${label} (${title})`;
 }
 
 /**

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { EditorRouteLink } from './EditorRouteLink';
 import type { DesktopSidebarView, TranslateFn } from '../../types';
 import { Logo } from '../logo';
-import { APPLICATION_LINKS, PANEL_GROUP_ORDER, PANEL_GROUPS, SETTINGS_ITEM, type NavigationItem } from './panelGroups';
+import { APPLICATION_LINKS, PANEL_GROUP_ORDER, PANEL_GROUPS, SETTINGS_ITEM, getPanelAccessibleName, type NavigationItem } from './panelGroups';
 
 interface RailItem extends NavigationItem {
   view: DesktopSidebarView;
@@ -69,7 +69,7 @@ export function SidebarRail({ t, activeView, onViewChange, panelId, badges }: Si
         role="tab"
         id={getRailTabId(view)}
         aria-selected={selected}
-        aria-label={t(titleKey)}
+        aria-label={getPanelAccessibleName(t, labelKey, titleKey)}
         aria-controls={panelId}
         tabIndex={selected || (activeView === 'settings' && view === 'content') ? 0 : -1}
         onClick={() => onViewChange(view)}
