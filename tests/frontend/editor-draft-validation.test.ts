@@ -193,3 +193,21 @@ test('old poem styles without bodyScale still load; malformed present values are
     }
   }
 });
+
+test('optional vertical block settings survive draft reads and reject malformed values', async () => {
+  const legacy = validScene();
+  delete legacy.poemStyle.bodyVerticalBlocks;
+  delete legacy.poemStyle.bodyVerticalBlockGap;
+  const loaded = await loadStoredRecord({ version: 2, revision: 11, scene: legacy });
+  assert.deepEqual(loaded.state?.poemStyle, legacy.poemStyle);
+  const scene = validScene();
+  scene.poemStyle.bodyVerticalBlocks = 3;
+  scene.poemStyle.bodyVerticalBlockGap = 56;
+  const updated = await loadStoredRecord({ version: 2, revision: 12, scene });
+  assert.deepEqual(updated.state?.poemStyle, scene.poemStyle);
+  for (const key of ['bodyVerticalBlocks', 'bodyVerticalBlockGap'] as const) {
+    const invalid = validScene();
+    (invalid.poemStyle as unknown as Record<string, unknown>)[key] = 'invalid';
+    await assert.rejects(loadStoredRecord({ version: 2, revision: 13, scene: invalid }), /DRAFT_INVALID/);
+  }
+});

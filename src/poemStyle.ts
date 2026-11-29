@@ -12,6 +12,8 @@ export const DEFAULT_POEM_STYLE: PoemLayerStyle = {
   bodyScale: 1,
   bodyFontWeight: 'inherit',
   bodyLineHeight: 1.8,
+  bodyVerticalBlocks: 1,
+  bodyVerticalBlockGap: 32,
   bodyLetterSpacing: 4,
   bodyAlign: 'center',
   authorScale: 1,
@@ -59,6 +61,19 @@ export function getBodyFontScale(style: Pick<PoemLayerStyle, 'bodyScale'>): numb
     : 1;
 }
 
+/** Keep optional vertical settings bounded for legacy and cloud templates. */
+export function normalizeVerticalBlockCount(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(4, Math.max(1, Math.round(value)))
+    : 1;
+}
+
+export function normalizeVerticalBlockGap(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(200, Math.max(0, value))
+    : 32;
+}
+
 export function normalizePoemLayerStyle(input?: Partial<PoemLayerStyle> | null): PoemLayerStyle {
   const merged = {
     ...DEFAULT_POEM_STYLE,
@@ -67,6 +82,8 @@ export function normalizePoemLayerStyle(input?: Partial<PoemLayerStyle> | null):
   return {
     ...merged,
     bodyScale: getBodyFontScale(merged),
+    bodyVerticalBlocks: normalizeVerticalBlockCount(merged.bodyVerticalBlocks),
+    bodyVerticalBlockGap: normalizeVerticalBlockGap(merged.bodyVerticalBlockGap),
     titleFontWeight: normalizeWeightOverride(merged.titleFontWeight),
     bodyFontWeight: normalizeWeightOverride(merged.bodyFontWeight),
     authorFontWeight: normalizeWeightOverride(merged.authorFontWeight),

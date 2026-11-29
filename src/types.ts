@@ -380,6 +380,9 @@ export interface PoemLayerStyle {
   /** Inherits global poem weight until explicitly overridden. */
   bodyFontWeight?: FontWeight | 'inherit';
   bodyLineHeight: number;
+  /** Optional for legacy documents; affects only vertical body layout. */
+  bodyVerticalBlocks?: number;
+  bodyVerticalBlockGap?: number;
   bodyLetterSpacing: number;
   bodyAlign: TextAlign;
   authorScale: number;

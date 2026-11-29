@@ -306,6 +306,8 @@ export function createStructuredPoemLayout({
         letterSpacing: section.letterSpacing,
         columns: section.key === 'body' ? columns : 1,
         columnGap: section.key === 'body' ? columnGap : 0,
+        verticalBlocks: section.key === 'body' ? poemStyle.bodyVerticalBlocks : undefined,
+        verticalBlockGap: section.key === 'body' ? poemStyle.bodyVerticalBlockGap : undefined,
         textAlign: section.textAlign,
         wrapWidth: section.key === 'body'
           ? wrapWidth
