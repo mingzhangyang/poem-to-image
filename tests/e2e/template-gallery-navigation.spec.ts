@@ -1,15 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
 import { editorTemplates } from '../../src/templates';
-import { groupGalleryTemplates } from '../../src/templates/gallery';
+import { groupGalleryTemplates, uniqueBackgroundTemplates } from '../../src/templates/gallery';
 import { openPanel } from './helpers/sidebarNavigation';
 
-const allCount = editorTemplates.length;
-const categoryCounts = new Map(groupGalleryTemplates(editorTemplates).map((group) => [group.key, group.items.length]));
+const backgrounds = uniqueBackgroundTemplates(editorTemplates);
+const allCount = backgrounds.length;
+const categoryCounts = new Map(groupGalleryTemplates(backgrounds).map((group) => [group.key, group.items.length]));
 
 async function openLibrary(page: Page) {
   await openPanel(page, 'Templates');
-  await page.getByRole('button', { name: /^More \(/ }).click();
-  return page.getByRole('dialog', { name: 'Built-in Templates' });
+  await page.getByRole('button', { name: /^Browse all backgrounds \(/ }).click();
+  return page.getByRole('dialog', { name: 'Built-in backgrounds' });
 }
 
 test.beforeEach(async ({ page }) => {
@@ -28,7 +29,7 @@ test('compact recommendations include four featured templates and keep the selec
     await page.locator('#mobile-dock').getByRole('button', { name: 'Style', exact: true }).waitFor();
   }
   await openPanel(page, 'Templates');
-  const panel = page.getByRole('region', { name: 'Templates', exact: true });
+  const panel = page.getByRole('region', { name: 'Built-in backgrounds', exact: true });
   const cards = panel.locator('button[aria-pressed]');
   await expect(cards).toHaveCount(4);
   await expect(cards.nth(0)).toContainText('Graceful Whitespace');
@@ -43,8 +44,8 @@ test('compact recommendations include four featured templates and keep the selec
   await expect(cards.nth(2)).toContainText('Song Floral');
   await expect(cards.nth(3)).toContainText('Illuminated Manuscript');
 
-  await panel.getByRole('button', { name: /^More \(/ }).click();
-  await page.getByRole('dialog', { name: 'Built-in Templates' }).getByRole('button', { name: /Bluebird Manuscript/ }).click();
+  await panel.getByRole('button', { name: /^Browse all backgrounds \(/ }).click();
+  await page.getByRole('dialog', { name: 'Built-in backgrounds' }).getByRole('button', { name: /Bluebird Manuscript/ }).click();
   await expect(cards.nth(0)).toContainText('Bluebird Manuscript');
   await expect(cards.nth(0)).toHaveAttribute('aria-pressed', 'true');
   await expect(cards.nth(1)).toContainText('Graceful Whitespace');
@@ -55,7 +56,7 @@ test('compact recommendations include four featured templates and keep the selec
 test('categories and search narrow the gallery and selecting a template still applies it', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   let library = await openLibrary(page);
-  const filters = library.getByRole('group', { name: 'Template categories' });
+  const filters = library.getByRole('group', { name: 'Background categories' });
   await expect(filters.getByRole('button', { name: `All ${allCount}` })).toHaveAttribute('aria-pressed', 'true');
   await expect(filters.getByRole('button', { name: /Premium Postcards/ })).toHaveCount(0);
   await filters.getByRole('button', { name: `Postcards ${categoryCounts.get('templateCategoryPostcards')}` }).click();
@@ -68,21 +69,21 @@ test('categories and search narrow the gallery and selecting a template still ap
   await expect(library.getByRole('button', { name: /Bluebird Manuscript/ })).toHaveCount(0);
 
   await filters.getByRole('button', { name: `Manuscripts & Art ${categoryCounts.get('templateCategoryManuscripts')}` }).click();
-  const search = library.getByRole('searchbox', { name: 'Search templates' });
+  const search = library.getByRole('searchbox', { name: 'Search backgrounds' });
   await search.fill('blue butterfly');
   await expect(library.getByRole('status')).toContainText('Results:');
   await expect(library.getByRole('button', { name: /Blue Butterfly Manuscript/ })).toHaveCount(1);
   await expect(library.getByRole('button', { name: /Bluebird Manuscript/ })).toHaveCount(0);
   await search.fill('not-a-real-template');
-  await expect(library.getByText('No templates found. Try another category or search.')).toBeVisible();
+  await expect(library.getByText('No backgrounds found. Try another category or search.')).toBeVisible();
   await search.fill('bluebird');
   await library.getByRole('button', { name: /Bluebird Manuscript/ }).click();
   await expect(library).toBeHidden();
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('poem-to-image.active-template'))).toBe('bluebird-manuscript');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('poem-to-image.active-template'))).toBe(null);
 
   library = await openLibrary(page);
-  await expect(library.getByRole('searchbox', { name: 'Search templates' })).toHaveValue('');
-  await expect(library.getByRole('group', { name: 'Template categories' }).getByRole('button', { name: `All ${allCount}` })).toHaveAttribute('aria-pressed', 'true');
+  await expect(library.getByRole('searchbox', { name: 'Search backgrounds' })).toHaveValue('');
+  await expect(library.getByRole('group', { name: 'Background categories' }).getByRole('button', { name: `All ${allCount}` })).toHaveAttribute('aria-pressed', 'true');
   await expect(library.getByRole('button', { name: /Bluebird Manuscript/ })).toHaveAttribute('aria-pressed', 'true');
 });
 

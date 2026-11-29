@@ -202,16 +202,12 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
 
   const customTemplates = useCustomTemplates({ isLoaded, isSignedIn, userId, getToken });
 
-  const { activeTemplateId, handleApplyTemplate, handleApplyCustomTemplate, customTemplateSaveForm } =
+  const { activeTemplateId, backgroundSelectionRevision, handleApplyTemplate, handleApplyCustomTemplate, customTemplateSaveForm } =
     useTemplateManager({
       language,
       hasPersistedEditorState: initialState !== null,
-      typography,
-      decorations,
-      poemStyle,
       editorDocument,
       applyEditorTemplate: editorCommands.applyTemplate,
-      selectCanvasPreset: editorCommands.selectCanvasPreset,
       showPanel,
       customTemplates,
     });
@@ -245,6 +241,7 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
 
   const { canUndo, canRedo, handleUndo, handleRedo } = useEditorHistory({
     document: editorDocument,
+    discreteRevision: backgroundSelectionRevision,
     restoreDocument: editorCommands.restoreDocument,
   });
 
@@ -482,7 +479,6 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
     onStyleTabChange: setStyleTab,
     templates: {
       templates: editorTemplates,
-      activeTemplateId,
       onApplyTemplate: handleApplyTemplate,
       customTemplates: customTemplates.customTemplates,
       customTemplateSyncError: customTemplates.syncError,

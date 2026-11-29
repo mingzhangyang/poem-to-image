@@ -12,7 +12,7 @@ type StylePanelProps = Pick<SidebarProps, 't' | 'language' | 'templates' | 'back
 
 const TABS = ['templates', 'background'] as const;
 
-/** Navigation only; the existing controls and their asynchronous owners are unchanged. */
+/** Style navigation shares the same background and template state across layouts. */
 export function StylePanel({ t, language, templates, background, balance, tab, onTabChange, templateSession }: StylePanelProps) {
   const id = useId();
   const refs = useRef<Partial<Record<StyleTab, HTMLButtonElement | null>>>({});
@@ -37,7 +37,7 @@ export function StylePanel({ t, language, templates, background, balance, tab, o
               tabIndex={tab === item ? 0 : -1} onClick={() => onTabChange(item)}
               onKeyDown={(event) => onKeyDown(event, item)}
               className={`min-h-11 min-w-0 [overflow-wrap:anywhere] rounded-lg px-2 py-1 text-sm font-medium focus-visible:outline-2 focus-visible:outline-(--app-accent-500) ${tab === item ? 'bg-(--app-accent-700) text-white' : 'text-(--app-accent-800)'}`}>
-              {t(item === 'templates' ? 'templatesShort' : 'background')}
+              {t(item === 'templates' ? 'builtInBackgrounds' : 'customBackgrounds')}
             </button>
           ))}
         </div>
@@ -45,7 +45,7 @@ export function StylePanel({ t, language, templates, background, balance, tab, o
       {TABS.map((item) => (
         <div key={item} role="tabpanel" id={id + '-panel-' + item} aria-labelledby={id + '-' + item} hidden={tab !== item}>
           {tab === item && (item === 'templates'
-            ? <TemplatesPanel t={t} language={language} templates={templates} currentBackgroundType={background.backgroundType} session={templateSession} />
+            ? <TemplatesPanel t={t} language={language} templates={templates} background={background} session={templateSession} />
             : <BackgroundPanel t={t} language={language} background={background} balance={balance} />)}
         </div>
       ))}

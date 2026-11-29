@@ -36,10 +36,12 @@ test('new borders use a bright default and keep chosen styles and colors after r
 
   if (isMobile) await page.locator('#mobile-controls-drawer').getByRole('button', { name: 'Close controls' }).click();
   await openPanel(page, 'Templates');
-  await page.getByRole('button', { name: /^More \(/ }).click();
-  await page.getByRole('dialog', { name: 'Built-in Templates' }).getByRole('button', { name: /Modern Minimal/ }).click();
+  await page.getByRole('button', { name: /^Browse all backgrounds \(/ }).click();
+  await page.getByRole('dialog', { name: 'Built-in backgrounds' }).getByRole('button', { name: /Autumn Moon over Xunyang/ }).click();
+  await expect(page.locator('[data-export-layer="background"]').first()).toHaveCSS('background-image', /xunyang-autumn-moon\.webp/);
   if (isMobile) await page.locator('#mobile-controls-drawer').getByRole('button', { name: 'Close controls' }).click();
   await openPanel(page, 'Decor');
-  await panel.getByRole('checkbox', { name: 'Show Border' }).check();
-  await expect(panel.getByLabel('Border Color', { exact: true })).toHaveValue('#0f172a');
+  await expect(panel.getByRole('checkbox', { name: 'Show Border' })).toBeChecked();
+  await expect(panel.getByLabel('Border Style')).toHaveValue('wave');
+  await expect(panel.getByLabel('Border Color', { exact: true })).toHaveValue('#d97706');
 });

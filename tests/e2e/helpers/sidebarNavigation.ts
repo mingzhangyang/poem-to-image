@@ -11,7 +11,7 @@ export function isDesktopLayout(page: Page): boolean {
  * mobile the drawer must be closed, unless it already shows a docked panel.
  */
 export async function openPanel(page: Page, label: string): Promise<void> {
-  const sub = ({ Templates: 'Templates', Background: 'Background', '模版': '模板', '模板': '模板', '背景': '背景' } as Record<string, string>)[label] ?? null;
+  const sub = ({ Templates: 'Built-in backgrounds', Background: 'Custom background', '模版': '内置背景', '模板': '内置背景', '背景': '自定义背景' } as Record<string, string>)[label] ?? null;
   const aliases: Record<string, string> = { Typography: 'Layout (Typography)', Layout: 'Layout (Typography)', Templates: 'Style', Background: 'Style', Size: 'Canvas', Decor: 'Elements', '装饰': '元素', '裝飾': '元素', '模版': '风格', '模板': '风格', '背景': '风格', '尺寸': '画布' };
   label = aliases[label] ?? label;
   if (isDesktopLayout(page)) {

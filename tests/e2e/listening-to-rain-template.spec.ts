@@ -14,8 +14,8 @@ test.beforeEach(async ({ page }) => {
 test('Listening to Rain thumbnail loads and selection survives reload', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await openPanel(page, 'Templates');
-  await page.getByRole('button', { name: /^More \(/ }).click();
-  const library = page.getByRole('dialog', { name: 'Built-in Templates' });
+  await page.getByRole('button', { name: /^Browse all backgrounds \(/ }).click();
+  const library = page.getByRole('dialog', { name: 'Built-in backgrounds' });
   const card = library.getByRole('button', { name: /Listening to Rain/ });
   await expect(card).toHaveCount(1);
   await card.scrollIntoViewIfNeeded();

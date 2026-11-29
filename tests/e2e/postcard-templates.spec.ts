@@ -81,8 +81,8 @@ test('postcard gallery artwork loads and the edited postcard survives reload and
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   const isMobile = (page.viewportSize()?.width ?? 0) < 1024;
   await openPanel(page, 'Templates');
-  await page.getByRole('button', { name: /^More \(/ }).click();
-  const library = page.getByRole('dialog', { name: 'Built-in Templates' });
+  await page.getByRole('button', { name: /^Browse all backgrounds \(/ }).click();
+  const library = page.getByRole('dialog', { name: 'Built-in backgrounds' });
 
   for (const name of ['Vintage Travel Postcard', 'Poetry Postcard', 'Botanical Postcard']) {
     const card = library.getByRole('button', { name: new RegExp(name) });

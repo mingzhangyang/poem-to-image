@@ -8,9 +8,10 @@ interface UseEditorHistoryParams {
   /** The exact same canonical scene supplied to persistence and export. */
   document: EditorDocument;
   restoreDocument: (snapshot: EditorDocument) => void;
+  discreteRevision?: number;
 }
 
-export function useEditorHistory({ document, restoreDocument }: UseEditorHistoryParams) {
+export function useEditorHistory({ document, restoreDocument, discreteRevision = 0 }: UseEditorHistoryParams) {
   const {
     push: pushSnapshot,
     undo: undoHistory,
@@ -46,6 +47,7 @@ export function useEditorHistory({ document, restoreDocument }: UseEditorHistory
   const pendingRef = useRef<EditorDocument | null>(null);
   const [hasPendingEdit, setHasPendingEdit] = useState(false);
   const observedRef = useRef(document);
+  const discreteRevisionRef = useRef(discreteRevision);
   const firstRef = useRef(true);
 
   const refreshAssetReferences = useCallback(() => {
@@ -76,6 +78,8 @@ export function useEditorHistory({ document, restoreDocument }: UseEditorHistory
   }, [clearPending, getCurrentSnapshot, pushSnapshot, refreshAssetReferences]);
 
   useEffect(() => {
+    const discrete = discreteRevisionRef.current !== discreteRevision;
+    discreteRevisionRef.current = discreteRevision;
     if (restoringRef.current) {
       restoringRef.current = false;
       observedRef.current = document;
@@ -92,12 +96,12 @@ export function useEditorHistory({ document, restoreDocument }: UseEditorHistory
     if (observedRef.current === document) return;
     const previous = observedRef.current;
     observedRef.current = document;
-    if (previous.decorations.logos !== document.decorations.logos
+    if (discrete || (previous.decorations.logos !== document.decorations.logos
       && previous.decorations.logos.filter(item => item.ornamentId).length
-        !== document.decorations.logos.filter(item => item.ornamentId).length) {
+        !== document.decorations.logos.filter(item => item.ornamentId).length)) {
       // Each click adds or removes one layer, even during a burst of clicks.
       flushPending();
-      pushSnapshot(document);
+      if (!isDeepEqual(document, getCurrentSnapshot())) pushSnapshot(document);
       refreshAssetReferences();
       return;
     }
@@ -112,7 +116,7 @@ export function useEditorHistory({ document, restoreDocument }: UseEditorHistory
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(flushPending, 800);
     refreshAssetReferences();
-  }, [clearPending, document, flushPending, getCurrentSnapshot, pushSnapshot, refreshAssetReferences]);
+  }, [clearPending, document, discreteRevision, flushPending, getCurrentSnapshot, pushSnapshot, refreshAssetReferences]);
 
   useEffect(() => () => {
     if (timerRef.current) clearTimeout(timerRef.current);

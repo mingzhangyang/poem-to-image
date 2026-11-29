@@ -17,46 +17,32 @@ async function openTemplates(page: Page) {
   await openPanel(page, 'Templates');
 }
 
-/** Assert card's seal/signature is entirely inside the reserved artwork, not under caption. */
-async function expectPreviewDecorationAboveCaption(card: ReturnType<Page['getByRole']>, decoration: string) {
-  const art = card.getByTestId('graceful-gallery-artwork');
-  const caption = card.getByTestId('graceful-gallery-caption');
-  const signOff = card.getByTestId(decoration);
-  await expect(art).toBeVisible();
-  await expect(caption).toBeVisible();
-  await expect(signOff).toBeVisible();
-  const [artRect, captionRect, decorationRect] = await Promise.all([
-    art.boundingBox(),
-    caption.boundingBox(),
-    signOff.boundingBox(),
-  ]);
-  expect(artRect).not.toBeNull();
-  expect(captionRect).not.toBeNull();
-  expect(decorationRect).not.toBeNull();
-  if (!artRect || !captionRect || !decorationRect) return;
-  expect(artRect.height).toBeGreaterThan(100);
-  expect(artRect.y + artRect.height).toBeLessThanOrEqual(captionRect.y + 1);
-  expect(decorationRect.y).toBeGreaterThanOrEqual(artRect.y - 1);
-  expect(decorationRect.y + decorationRect.height).toBeLessThanOrEqual(captionRect.y + 1);
+/** A historical full-template selection still restores on first load. */
+async function seedLegacyGraceful(page: Page) {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('legacy-graceful-seeded')) return;
+    sessionStorage.setItem('legacy-graceful-seeded', 'true');
+    localStorage.setItem('poem-to-image.active-template', 'graceful-whitespace');
+  });
 }
 
 async function applyGracefulWhitespace(page: Page) {
   await openTemplates(page);
-  await page.getByRole('button', { name: /^More \(/ }).click();
-  const library = page.getByRole('dialog', { name: 'Built-in Templates' });
+  await page.getByRole('button', { name: /^Browse all backgrounds \(/ }).click();
+  const library = page.getByRole('dialog', { name: 'Built-in backgrounds' });
   await expect(library).toBeVisible();
   const card = library.getByRole('button', { name: /Graceful Whitespace/ });
   await expect(card).toBeVisible();
   // Latin layouts use real paper, not a preview SVG with a Chinese seal.
   await expect(card.locator('img')).toHaveCount(0);
-  await expect(card.getByTestId('template-preview-sample')).toBeVisible();
-  await expect(card.getByTestId('template-preview-signature')).toContainText('the poet');
-  await expectPreviewDecorationAboveCaption(card, 'template-preview-signature');
+  await expect(card.getByTestId('template-preview-sample')).toHaveCount(0);
+  await expect(card.getByTestId('template-preview-signature')).toHaveCount(0);
   await card.click();
   await expect(library).toBeHidden();
 }
 
-test('Latin Graceful Whitespace renders a handwritten signature but no seal, and survives reload', async ({ page }) => {
+test('legacy Latin Graceful Whitespace retains a handwritten signature and survives background selection and reload', async ({ page }) => {
+  await seedLegacyGraceful(page);
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await applyGracefulWhitespace(page);
   const signature = page.getByLabel('Signature element');
@@ -82,13 +68,14 @@ test('Latin Graceful Whitespace renders a handwritten signature but no seal, and
   await expect(page.getByLabel('Signature element')).toBeVisible();
   await expect(page.getByLabel('Stamp element')).toHaveCount(0);
   await openTemplates(page);
-  await page.getByRole('button', { name: /^More \(/ }).click();
-  const restored = page.getByRole('dialog', { name: 'Built-in Templates' })
+  await page.getByRole('button', { name: /^Browse all backgrounds \(/ }).click();
+  const restored = page.getByRole('dialog', { name: 'Built-in backgrounds' })
     .getByRole('button', { name: /Graceful Whitespace/ });
   await expect(restored).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('a custom copy keeps its handwriting and drops it when another template is applied', async ({ page }) => {
+test('a personal template keeps its handwriting; changing background preserves it and applying the copy restores paper', async ({ page }) => {
+  await seedLegacyGraceful(page);
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await applyGracefulWhitespace(page);
   const signature = page.getByLabel('Signature element');
@@ -108,15 +95,19 @@ test('a custom copy keeps its handwriting and drops it when another template is 
   )).toBe(null);
   await expect(signature).toBeVisible();
 
-  await page.getByRole('button', { name: /^More \(/ }).click();
-  await page.getByRole('dialog', { name: 'Built-in Templates' })
+  await page.getByRole('button', { name: /^Browse all backgrounds \(/ }).click();
+  await page.getByRole('dialog', { name: 'Built-in backgrounds' })
     .getByRole('button', { name: /Modern Minimal/ }).click();
-  await expect(signature).toHaveCount(0);
+  await expect(signature).toBeVisible();
 
   const savedName = page.getByText('Graceful Copy', { exact: true }).and(page.locator(':visible'));
   await savedName.locator('xpath=../..').getByRole('button', { name: 'Apply', exact: true }).click();
   await expect(signature).toBeVisible();
   await expect(page.getByLabel('Stamp element')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => {
+    const bg = JSON.parse(localStorage.getItem('inkpoem.editor-state.v1') || 'null')?.background;
+    return [bg?.backgroundType, bg?.paperId];
+  })).toEqual(['paper', 'ivory']);
 
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(signature).toBeVisible();
@@ -145,29 +136,28 @@ test('Chinese style navigation keeps the dock label and template tab at 320px', 
   await templates.click();
   const drawer = page.getByRole('dialog', { name: '风格', exact: true });
   await expect(drawer).toBeVisible();
-  await drawer.getByRole('tab', { name: '模板', exact: true }).click();
-  await expect(drawer.getByRole('tab', { name: '模板', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await drawer.getByRole('tab', { name: '内置背景', exact: true }).click();
+  await expect(drawer.getByRole('tab', { name: '内置背景', exact: true })).toHaveAttribute('aria-selected', 'true');
 });
 
-test('Chinese variant previews exactly one poem and keeps its seal, without Latin handwriting', async ({ page }) => {
+test('Chinese paper preview contains no poem, seal or handwriting and does not add them on selection', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.evaluate(() => localStorage.setItem('poem-to-image.language', 'zh-CN'));
   await page.reload({ waitUntil: 'domcontentloaded' });
 
   await openPanel(page, '模版');
-  await page.getByRole('button', { name: /^更多 \(/ }).click();
-  const library = page.getByRole('dialog', { name: '系统模板' });
+  await page.getByRole('button', { name: /^浏览全部背景 \(/ }).click();
+  const library = page.getByRole('dialog', { name: '内置背景' });
   const card = library.getByRole('button', { name: /婉约留白/ });
   await expect(card).toBeVisible();
-  // The expanded card uses live paper/text; SVG already contains a poem.
+  // The expanded card uses only the actual paper configuration.
   await expect(card.locator('img')).toHaveCount(0);
-  await expect(card.getByTestId('template-preview-sample')).toBeVisible();
-  await expect(card.getByTestId('template-preview-stamp')).toBeVisible();
-  await expectPreviewDecorationAboveCaption(card, 'template-preview-stamp');
+  await expect(card.getByTestId('template-preview-sample')).toHaveCount(0);
+  await expect(card.getByTestId('template-preview-stamp')).toHaveCount(0);
   await expect(card.getByTestId('template-preview-signature')).toHaveCount(0);
 
   await card.click();
   await expect(library).toBeHidden();
-  await expect(page.getByLabel('印章元素')).toBeVisible();
+  await expect(page.getByLabel('印章元素')).toHaveCount(0);
   await expect(page.getByLabel('签名元素')).toHaveCount(0);
 });

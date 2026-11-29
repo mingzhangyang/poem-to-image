@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { openPanel } from './helpers/sidebarNavigation';
 
-test('Xunyang artwork and vertical body pitch survive selection and reload', async ({ page }) => {
+test('Xunyang background preserves canvas size and independently edited vertical body pitch', async ({ page }) => {
   await page.route('**/api/billing/packages', route => route.fulfill({
     contentType: 'application/json', body: JSON.stringify({ packages: [] }),
   }));
@@ -11,8 +11,8 @@ test('Xunyang artwork and vertical body pitch survive selection and reload', asy
   });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await openPanel(page, 'Templates');
-  await page.getByRole('button', { name: /^More \(/ }).click();
-  const library = page.getByRole('dialog', { name: 'Built-in Templates' });
+  await page.getByRole('button', { name: /^Browse all backgrounds \(/ }).click();
+  const library = page.getByRole('dialog', { name: 'Built-in backgrounds' });
   const card = library.getByRole('button', { name: /Autumn Moon over Xunyang/ });
   await card.scrollIntoViewIfNeeded();
   const thumbnail = card.locator('img');
@@ -24,7 +24,7 @@ test('Xunyang artwork and vertical body pitch survive selection and reload', asy
   await expect.poll(() => page.evaluate(() => {
     const draft = JSON.parse(localStorage.getItem('inkpoem.editor-state.v1') || 'null');
     return [draft?.background?.backgroundImage, draft?.canvasWidth, draft?.canvasHeight, draft?.decorations?.logos?.length];
-  })).toEqual(['/template-backgrounds/xunyang-autumn-moon.webp', 1920, 1080, 0]);
+  })).toEqual(['/template-backgrounds/xunyang-autumn-moon.webp', 1080, 1350, 0]);
 
   const isMobile = (page.viewportSize()?.width ?? 0) < 1024;
   if (isMobile) await page.locator('#mobile-controls-drawer').getByRole('button', { name: 'Close controls' }).click();
@@ -35,9 +35,16 @@ test('Xunyang artwork and vertical body pitch survive selection and reload', asy
   await editor.getByRole('button', { name: 'Done' }).click();
   if (isMobile) await page.locator('#mobile-controls-drawer').getByRole('button', { name: 'Close controls' }).click();
   await openPanel(page, 'Typography');
+  await page.getByRole('button', { name: 'Vertical', exact: true }).click();
   const pitch = page.getByRole('slider', { name: /Body vertical character pitch/ });
-  if (!await pitch.isVisible()) await page.getByRole('button', { name: /^Layout/ }).click();
-  await expect(pitch).toHaveValue('1');
+  if (!await pitch.isVisible()) {
+    const layout = isMobile
+      ? page.locator('#mobile-controls-drawer').getByRole('button', { name: /^Layout/ })
+      : page.getByRole('button', { name: /^Layout/ });
+    await layout.click();
+  }
+  await expect(pitch).toBeVisible();
+  await pitch.fill('1');
   const glyph = page.locator('svg[data-vertical-text-layout="true"] text[data-original-char="阳"]');
   await expect(glyph).toHaveCount(1);
   const before = await glyph.getAttribute('transform');

@@ -26,7 +26,7 @@ export function OnboardingModal({ isOpen, onClose, onStartEditing, t }: Onboardi
   if (!isOpen) return null;
 
   const steps = [
-    { icon: LayoutTemplate, label: t('templates') },
+    { icon: LayoutTemplate, label: t('builtInBackgrounds') },
     { icon: PencilLine, label: t('content') },
     { icon: Download, label: t('exportImage') },
   ];

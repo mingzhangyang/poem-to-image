@@ -105,8 +105,8 @@ test('filters, places, restores and exports an ornament', async ({ page }) => {
     expect(deviation / samples[0].length).toBeLessThan(5);
 
     await openPanel(page, 'Templates');
-    await page.getByRole('button', { name: /^More \(/ }).click();
-    await page.getByRole('dialog', { name: 'Built-in Templates' }).getByRole('button', { name: /Song Floral/ }).click();
+    await page.getByRole('button', { name: /^Browse all backgrounds \(/ }).click();
+    await page.getByRole('dialog', { name: 'Built-in backgrounds' }).getByRole('button', { name: /Song Floral/ }).click();
     await expect(images).toHaveCount(2);
     await openPanel(page, 'Background');
     await button('Solid').click();

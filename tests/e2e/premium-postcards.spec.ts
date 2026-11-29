@@ -25,8 +25,8 @@ test('premium gallery assets load, poem stays editable, selection restores and e
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   const mobile = (page.viewportSize()?.width ?? 0) < 1024;
   await openPanel(page, 'Templates');
-  await page.getByRole('button', { name: /^More \(/ }).click();
-  const gallery = page.getByRole('dialog', { name: 'Built-in Templates' });
+  await page.getByRole('button', { name: /^Browse all backgrounds \(/ }).click();
+  const gallery = page.getByRole('dialog', { name: 'Built-in backgrounds' });
   for (const [name] of cards) {
     const card = gallery.getByRole('button', { name: new RegExp(name) });
     await card.scrollIntoViewIfNeeded();

@@ -321,7 +321,6 @@ export interface CustomTemplateSaveFormProps {
 
 export interface TemplateSectionProps {
   templates: EditorTemplateDefinition[];
-  activeTemplateId: EditorTemplateId | null;
   onApplyTemplate: (id: EditorTemplateId) => void;
   customTemplates: UserCustomTemplate[];
   customTemplateSyncError: 'load' | 'mutation' | 'storage' | null;
