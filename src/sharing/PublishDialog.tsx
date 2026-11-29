@@ -147,7 +147,7 @@ export function PublishDialog({ language, isOpen, onClose, publish, initialLibra
       return authRef.current.isSignedIn && authRef.current.userId === intent.userId ? token : null;
     };
     // Both requests time out (accountSharesApi), which counts as a failure:
-    // the creator can add the share or resubmit it from My shares.
+    // the creator can add the share or resubmit it from the library.
     let linked: boolean;
     let galleryOutcome: 'submitted' | 'failed' | 'pending' | 'rejected' | null = null;
     try {
@@ -161,7 +161,7 @@ export function PublishDialog({ language, isOpen, onClose, publish, initialLibra
         const status = await requestGalleryListing(getPublicationToken, published.id);
         galleryOutcome = status === 'listed' ? 'submitted' : status === 'none' ? 'failed' : status;
       } catch {
-        // The share itself is live; the creator can resubmit from My shares.
+        // The share itself is live; the creator can resubmit from the library.
         galleryOutcome = 'failed';
       }
     }

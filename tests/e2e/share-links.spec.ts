@@ -181,8 +181,8 @@ test('My Shares persists a published link and its removal key after closing and 
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Export Image' }).click();
   await page.getByRole('dialog', { name: 'Export Image' })
-    .getByRole('button', { name: 'My shares' }).click();
-  const library = page.getByRole('dialog', { name: 'My shares' });
+    .getByRole('button', { name: 'Library' }).click();
+  const library = page.getByRole('dialog', { name: 'Library' });
   await expect(library).toBeVisible();
   await expect(library.getByRole('link', { name: root + '/s/' + publishedId })).toBeVisible();
   await expect(library.getByText('Published', { exact: true })).toBeVisible();
@@ -225,8 +225,8 @@ test('My Shares migrates existing legacy owner keys without publishing a second 
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Export Image' }).click();
   await page.getByRole('dialog', { name: 'Export Image' })
-    .getByRole('button', { name: 'My shares' }).click();
-  const library = page.getByRole('dialog', { name: 'My shares' });
+    .getByRole('button', { name: 'Library' }).click();
+  const library = page.getByRole('dialog', { name: 'Library' });
   await expect(library.getByRole('link', { name: root + '/s/' + legacyId })).toBeVisible();
   await expect(library.getByText('Unverified', { exact: true })).toBeVisible();
   await library.getByRole('button', { name: 'Publish a new artwork' }).click();
@@ -258,8 +258,8 @@ test('a pending publication remains manageable after closing the recovery dialog
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Export Image' }).click();
   await page.getByRole('dialog', { name: 'Export Image' })
-    .getByRole('button', { name: 'My shares' }).click();
-  const library = page.getByRole('dialog', { name: 'My shares' });
+    .getByRole('button', { name: 'Library' }).click();
+  const library = page.getByRole('dialog', { name: 'Library' });
   await expect(library.getByRole('link', { name: root + '/s/' + pendingId })).toBeVisible();
   await expect(library.getByText('Pending', { exact: true })).toBeVisible();
   expect((await savedShare(page, pendingId))?.state).toBe('pending');

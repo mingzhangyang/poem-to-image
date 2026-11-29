@@ -37,7 +37,8 @@ export function LibraryPage() {
   const { isLoaded, isSignedIn, userId } = useAppAuth();
   const { t, language } = useLang();
   const gallery = galleryCopy[language];
-  usePageMetadata({ title: gallery.libraryTitle + ' – InkPoem', robots: 'noindex, nofollow' });
+  const title = shareCopy[language].manageShares;
+  usePageMetadata({ title: title + ' – InkPoem', robots: 'noindex, nofollow' });
 
   return (
     <div className="min-h-screen bg-transparent">
@@ -56,7 +57,7 @@ export function LibraryPage() {
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6">
-        <h1 className="mb-5 text-2xl font-bold text-gray-900">{gallery.libraryTitle}</h1>
+        <h1 className="mb-5 text-2xl font-bold text-gray-900">{title}</h1>
         {!isLoaded ? (
           <p role="status" className="flex items-center gap-2 text-sm text-(--app-accent-700)">
             <Loader2 size={15} className="animate-spin" />{gallery.loading}
