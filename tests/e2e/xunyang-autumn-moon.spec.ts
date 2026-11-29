@@ -37,7 +37,7 @@ test('Xunyang background preserves canvas size and independently edited vertical
   await openPanel(page, 'Typography');
   await page.getByRole('button', { name: 'Vertical', exact: true }).click();
   const pitch = page.getByRole('slider', { name: /Body vertical character pitch/ });
-  if (!await pitch.isVisible()) await page.getByRole('button', { name: /^Layout/ }).click();
+  if (!await pitch.isVisible()) await page.locator('#mobile-controls-drawer').getByRole('button', { name: /^Layout/ }).click();
   await expect(pitch).toBeVisible();
   await pitch.fill('1');
   const glyph = page.locator('svg[data-vertical-text-layout="true"] text[data-original-char="阳"]');
