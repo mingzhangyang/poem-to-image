@@ -54,8 +54,8 @@ function AppRoutes() {
       <Routes>
         <Route path="/" element={<App />} />
         <Route path="/account" element={<AccountPage />} />
-        <Route path="/library" element={<LibraryPage />} />
-        <Route path="/library/:id" element={<LibraryPage />} />
+        {/* One route keeps loaded pages and collection scroll state across detail navigation. */}
+        <Route path="/library/:id?" element={<LibraryPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/about" element={<AboutPage />} />
       </Routes>
