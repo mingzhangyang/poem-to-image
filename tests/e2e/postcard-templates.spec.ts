@@ -103,7 +103,7 @@ test('postcard gallery artwork loads and the edited postcard survives reload and
 
 
   if (isMobile) {
-    const drawer = page.getByRole('dialog', { name: 'Templates', exact: true });
+    const drawer = page.getByRole('dialog', { name: 'Style', exact: true });
     await drawer.getByRole('button', { name: 'Close controls', exact: true }).click();
     await expect(drawer).toBeHidden();
   }
