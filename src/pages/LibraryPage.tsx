@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, Copy, ExternalLink, ImageOff, Loader2, LogIn, Trash2 } from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight, Copy, ExternalLink, ImageOff, LayoutGrid, List, Loader2, LogIn, Plus, Trash2 } from 'lucide-react';
 import { AuthSignInButton } from '../components/auth/ClerkUi';
 import { Logo } from '../components/logo';
 import { useAppAuth } from '../context/auth';
@@ -14,9 +14,17 @@ import type { LocalShare } from '../sharing/shareLibrary';
 import { formatShareDate, isInGallery, useAccountShares, type AccountSharesState } from '../sharing/useAccountShares';
 import { useLocalShares, type LocalSharesState } from '../sharing/useLocalShares';
 import type { Language } from '../translations';
+import './library.css';
 
 type Item = { kind: 'account'; share: AccountShare } | { kind: 'local'; share: LocalShare };
 interface Group { title?: string; items: Item[]; footer?: ReactNode }
+type LibraryView = 'grid' | 'list';
+const VIEW_KEY = 'poem-to-image.library-view';
+
+function readLibraryView(): LibraryView {
+  try { return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid'; }
+  catch { return 'grid'; }
+}
 
 function shareUrl(id: string): string {
   return new URL('/s/' + id, window.location.origin).toString();
@@ -27,12 +35,7 @@ function formatLocalDate(value: string, language: Language): string {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(language, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
-/**
- * The creator's library: shares in their account and shares this browser
- * published, as a list on the left and a large preview with actions on the
- * right. On narrow screens the list and the detail are separate views, linked
- * by `/library/:id`. Signed out, it shows this browser's shares only.
- */
+/** The creator's collection and independent artwork detail, on every screen size. */
 export function LibraryPage() {
   const { isLoaded, isSignedIn, userId } = useAppAuth();
   const { t, language } = useLang();
@@ -41,14 +44,14 @@ export function LibraryPage() {
   usePageMetadata({ title: title + ' – InkPoem', robots: 'noindex, nofollow' });
 
   return (
-    <div className="min-h-screen bg-transparent">
-      <header className="sticky top-0 z-10 border-b border-[rgba(34,48,52,0.08)] bg-[rgba(255,253,249,0.92)] backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4">
+    <div className="library-page min-h-dvh">
+      <header className="library-topbar sticky top-0 z-10">
+        <div className="mx-auto flex min-h-14 max-w-6xl flex-wrap items-center justify-between gap-x-4 px-4 sm:px-6">
           <Link to="/" className="flex items-center gap-2 text-lg font-bold text-(--app-accent-900)">
             <Logo className="h-7 w-7" />
             <span>InkPoem</span>
           </Link>
-          <nav aria-label="InkPoem" className="flex items-center gap-4 text-sm text-gray-500">
+          <nav aria-label="InkPoem" className="flex flex-wrap items-center gap-3 py-2 text-xs text-gray-600 sm:gap-5 sm:text-sm">
             {isSignedIn ? <Link to="/account" className="hover:text-(--app-accent-800)">{t('account')}</Link> : null}
             <Link to="/" className="flex items-center gap-1.5 hover:text-(--app-accent-800)">
               <ArrowLeft className="h-4 w-4" />{t('backToEditor')}
@@ -56,8 +59,7 @@ export function LibraryPage() {
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-6">
-        <h1 className="mb-5 text-2xl font-bold text-gray-900">{title}</h1>
+      <main className="mx-auto max-w-6xl px-4 pb-14 pt-7 sm:px-6 sm:pt-9">
         {!isLoaded ? (
           <p role="status" className="flex items-center gap-2 text-sm text-(--app-accent-700)">
             <Loader2 size={15} className="animate-spin" />{gallery.loading}
@@ -132,13 +134,13 @@ function SignedInLibrary({ language }: { language: Language }) {
   const localOnly = local.records.filter((share) => !accountIds?.has(share.id)
     || (busy === 'claim' && !inAccountList.has(share.id)));
   const groups: Group[] = [];
-  if (visibleShares?.length) {
+  if (visibleShares?.length || nextCursor) {
     groups.push({
-      title: gallery.accountTitle,
-      items: visibleShares.map((share) => ({ kind: 'account', share })),
+      title: gallery.libraryAccountGroup,
+      items: (visibleShares ?? []).map((share) => ({ kind: 'account', share })),
       footer: nextCursor ? (
         <button type="button" onClick={() => void loadMore()} disabled={loadingMore}
-          className="app-button-secondary mt-1 w-full rounded-xl px-4 py-2.5 text-sm font-medium disabled:opacity-50">
+          className="library-secondary mx-auto mt-5 block min-h-11 rounded-lg px-6 py-2.5 text-sm font-medium disabled:opacity-50">
           {loadingMore ? gallery.loading : gallery.loadMore}
         </button>
       ) : undefined,
@@ -154,8 +156,8 @@ function SignedInLibrary({ language }: { language: Language }) {
       loading={(shares === null && !loadFailed) || !local.loaded || detailLoading}
       detailUnavailable={loadFailed || !!detailError}
       promos={unclaimed.length > 0 ? (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-(--app-accent-200) bg-(--app-accent-50) p-3 text-sm text-(--app-accent-800)">
-          <p className="min-w-0 flex-1 truncate" title={(loadFailed ? gallery.claimRecoveryBanner : gallery.claimBanner).replace('{count}', String(unclaimed.length))}>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-(--app-accent-200) bg-(--app-accent-50) p-3 text-sm text-(--app-accent-800)">
+          <p className="min-w-0 flex-1 basis-48" title={(loadFailed ? gallery.claimRecoveryBanner : gallery.claimBanner).replace('{count}', String(unclaimed.length))}>
             {(loadFailed ? gallery.claimRecoveryBanner : gallery.claimBannerShort).replace('{count}', String(unclaimed.length))}
           </p>
           <button type="button" onClick={() => void claim()} disabled={!!busy}
@@ -200,7 +202,6 @@ function LibraryLayout({ language, loading, detailUnavailable = false, promos, a
   language: Language;
   loading: boolean;
   detailUnavailable?: boolean;
-  /** Shown above the list. Hidden on a phone detail view so the artwork can start higher. */
   promos: ReactNode;
   alerts: ReactNode;
   groups: Group[];
@@ -210,81 +211,103 @@ function LibraryLayout({ language, loading, detailUnavailable = false, promos, a
   const gallery = galleryCopy[language];
   const { id } = useParams();
   const navigate = useNavigate();
+  const [view, setView] = useState<LibraryView>(readLibraryView);
+  const listScroll = useRef(0);
   const all = groups.flatMap((group) => group.items);
   const selected = id ? all.find((item) => item.share.id === id) ?? null : null;
-  // Wide screens preview the first artwork when none is chosen.
-  const preview = selected ?? (id ? null : all[0] ?? null);
-  const firstId = !id && !loading ? (all[0]?.share.id ?? '') : '';
+  const hasPages = groups.some((group) => group.footer);
 
-  // After the open artwork is removed, return to the list instead of "not found".
+  const chooseView = (next: LibraryView) => {
+    setView(next);
+    try { localStorage.setItem(VIEW_KEY, next); }
+    catch { /* The preference still works for this visit. */ }
+  };
+
+  // This route keeps the account hook and loaded pages mounted. Restore the
+  // collection's scroll on Back or the explicit return link, not on mutations.
+  useLayoutEffect(() => {
+    const previous = window.history.scrollRestoration;
+    window.history.scrollRestoration = 'manual';
+    return () => { window.history.scrollRestoration = previous; };
+  }, []);
+  useLayoutEffect(() => {
+    window.scrollTo(0, id ? 0 : listScroll.current);
+  }, [id]);
+
+  // After a successfully removed open artwork, return to the collection.
+  // A direct lookup that never resolved must still show the not-found state.
   const shownId = useRef('');
   useEffect(() => {
     if (selected) shownId.current = selected.share.id;
-    else if (id && !loading && !detailUnavailable && shownId.current === id) {
+    else if (!id) shownId.current = '';
+    else if (!loading && !detailUnavailable && shownId.current === id) {
       shownId.current = '';
       void navigate('/library', { replace: true });
     }
   }, [id, loading, detailUnavailable, navigate, selected]);
 
-  // A wide screen is already showing that first artwork. Put it in the URL so
-  // refresh and Back match the preview. Phones stay on the list.
-  useEffect(() => {
-    if (!firstId || !window.matchMedia('(min-width: 768px)').matches) return;
-    void navigate('/library/' + firstId, { replace: true });
-  }, [firstId, navigate]);
-
   return (
-    <div className="space-y-4">
-      {promos ? <div className={id ? 'hidden md:block' : undefined}>{promos}</div> : null}
+    <div className="space-y-5">
+      {id ? (
+        <div className="mx-auto max-w-3xl">
+          <Link to="/library" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-(--app-accent-800) hover:underline">
+            <ArrowLeft size={16} aria-hidden="true" />{gallery.managerAll}
+          </Link>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="library-heading">{gallery.accountTitle}</h1>
+            {!loading ? <p className="library-muted mt-1.5 text-sm">{gallery.libraryLoaded.replace('{count}', all.length.toLocaleString(language))}</p> : null}
+          </div>
+          <Link to="/" className="library-primary inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold">
+            <Plus size={17} aria-hidden="true" />{gallery.create}
+          </Link>
+        </div>
+      )}
+      {!id ? promos : null}
       {alerts}
       {loading ? (
         <p role="status" className="flex items-center gap-2 text-sm text-(--app-accent-700)">
           <Loader2 size={15} className="animate-spin" />{gallery.loading}
         </p>
-      ) : all.length === 0 && !id ? (
-        empty ? (
-          <div className="app-panel-surface space-y-3 rounded-2xl p-8 text-center text-sm text-(--app-accent-700)">
-            <p>{empty}</p>
-            <Link to="/" className="app-button-primary inline-flex rounded-xl px-4 py-2 font-medium">{gallery.create}</Link>
-          </div>
-        ) : null
+      ) : id ? (
+        <section className="mx-auto max-w-3xl">
+          {selected ? (
+            <div key={selected.kind + selected.share.id}>{renderDetail(selected)}</div>
+          ) : detailUnavailable ? null : (
+            <p className="library-detail-panel p-8 text-center text-sm text-(--app-accent-800)">{gallery.managerNotFound}</p>
+          )}
+        </section>
+      ) : all.length === 0 && !hasPages ? (
+        empty ? <div className="library-detail-panel p-10 text-center text-sm text-(--app-accent-800)">{empty}</div> : null
       ) : (
-        <div className="grid gap-6 md:grid-cols-[minmax(16rem,20rem)_1fr]">
-          <nav aria-label={gallery.managerAll} className={id ? 'hidden md:block' : undefined}>
-            <div className="space-y-5 md:max-h-[calc(100dvh-12rem)] md:overflow-y-auto md:pr-1">
-              {groups.map((group, index) => (
-                <section key={group.title ?? index} aria-label={group.title} className="space-y-2">
-                  {group.title && groups.length > 1 ? (
-                    <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-400">{group.title}</h2>
-                  ) : null}
-                  <ul className="grid grid-cols-2 gap-3 md:grid-cols-1 md:gap-2">
-                    {group.items.map((item) => (
-                      <li key={item.share.id}>
-                        <LibraryListItem item={item} language={language}
-                          current={item.share.id === preview?.share.id} implicit={!id} />
-                      </li>
-                    ))}
-                  </ul>
-                  {group.footer}
-                </section>
-              ))}
+        <nav aria-label={gallery.managerAll} className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-sm font-medium">{gallery.managerAll}</span>
+            <div role="group" aria-label={gallery.libraryView} className="library-view-toggle">
+              <button type="button" aria-pressed={view === 'grid'} onClick={() => chooseView('grid')}>
+                <LayoutGrid size={16} aria-hidden="true" />{gallery.libraryGrid}
+              </button>
+              <button type="button" aria-pressed={view === 'list'} onClick={() => chooseView('list')}>
+                <List size={16} aria-hidden="true" />{gallery.libraryList}
+              </button>
             </div>
-          </nav>
-          <section className={id ? undefined : 'hidden md:block'}>
-            {id ? (
-              <Link to="/library" className="mb-3 inline-flex items-center gap-1.5 text-sm text-(--app-accent-800) md:hidden">
-                <ArrowLeft className="h-4 w-4" />{gallery.managerAll}
-              </Link>
-            ) : null}
-            {preview ? (
-              <div key={preview.kind + preview.share.id}>{renderDetail(preview)}</div>
-            ) : detailUnavailable ? null : (
-              <p className="app-panel-surface rounded-2xl p-8 text-center text-sm text-(--app-accent-700)">
-                {id ? gallery.managerNotFound : gallery.managerSelect}
-              </p>
-            )}
-          </section>
-        </div>
+          </div>
+          {groups.map((group, index) => (
+            <section key={group.title ?? index} aria-label={group.title} className="space-y-3">
+              {group.title ? <h2 className="library-muted text-sm font-semibold">{group.title}</h2> : null}
+              <ul className={view === 'grid' ? 'library-grid' : 'library-list'} data-view={view}>
+                {group.items.map((item) => (
+                  <li key={item.share.id}>
+                    <LibraryListItem item={item} language={language} onOpen={() => { listScroll.current = window.scrollY; }} />
+                  </li>
+                ))}
+              </ul>
+              {group.footer}
+            </section>
+          ))}
+        </nav>
       )}
     </div>
   );
@@ -296,20 +319,12 @@ function localStatus(share: LocalShare, language: Language): string {
     : share.state === 'pending' ? copy.libraryPending : copy.libraryUnverified;
 }
 
-function PortraitThumb({ src, pngFallback }: { src: string; pngFallback: boolean }) {
+function ArtworkThumb({ src, pngFallback }: { src: string; pngFallback: boolean }) {
   const [current, setCurrent] = useState(src);
   const [failed, setFailed] = useState(false);
-  useEffect(() => { setCurrent(src); setFailed(false); }, [src]);
-  const frame = 'aspect-[3/4] w-full shrink-0 rounded-md bg-[#f7f4ed] object-contain md:aspect-auto md:h-20 md:w-14';
-  if (failed) {
-    return (
-      <span className={'flex items-center justify-center text-(--app-accent-400) ' + frame}>
-        <ImageOff size={18} />
-      </span>
-    );
-  }
+  if (failed) return <ImageOff size={22} aria-hidden="true" />;
   return (
-    <img src={current} alt="" loading="lazy" className={frame}
+    <img src={current} alt="" loading="lazy" decoding="async" className="library-thumb"
       onError={() => {
         if (pngFallback && current.endsWith('.jpg')) setCurrent(current.replace(/\.jpg$/, '.png'));
         else setFailed(true);
@@ -317,53 +332,43 @@ function PortraitThumb({ src, pngFallback }: { src: string; pngFallback: boolean
   );
 }
 
-function LibraryListItem({ item, language, current, implicit }: {
-  item: Item; language: Language; current: boolean;
-  /** The artwork is previewed by default, which only wide screens show. */
-  implicit: boolean;
-}) {
+function LibraryListItem({ item, language, onOpen }: { item: Item; language: Language; onOpen: () => void }) {
   const gallery = galleryCopy[language];
-  const idle = 'border-(--app-accent-200) bg-white/75 hover:bg-(--app-accent-50)';
-  const active = 'border-(--app-accent-400) bg-(--app-accent-50)';
-  const state = !current ? idle : implicit
-    ? idle + ' md:border-(--app-accent-400) md:bg-(--app-accent-50)' : active;
   const { share } = item;
   const published = item.kind === 'account' || item.share.state === 'published';
+  const listed = item.kind === 'account' && item.share.galleryStatus === 'listed';
   const status = item.kind === 'account'
-    ? (isInGallery(item.share) || item.share.galleryStatus === 'rejected' ? gallery.status[item.share.galleryStatus] : '')
+    ? (item.share.galleryStatus === 'none' ? gallery.libraryLinkOnly : gallery.status[item.share.galleryStatus])
     : localStatus(item.share, language);
   const date = item.kind === 'account'
     ? formatShareDate(item.share.publishedAt, language) : formatLocalDate(item.share.createdAt, language);
+  const src = item.kind === 'account' ? item.share.imageUrl : '/s/' + share.id + '/image.jpg';
   return (
-    <Link to={'/library/' + share.id} aria-current={current && !implicit ? 'page' : undefined}
-      className={'flex flex-col gap-2 rounded-xl border p-2 transition-colors md:flex-row md:items-center md:gap-3 ' + state}>
-      {published ? (
-        <PortraitThumb
-          src={item.kind === 'account' ? item.share.imageUrl : '/s/' + share.id + '/image.jpg'}
-          pngFallback={item.kind === 'local'} />
-      ) : (
-        <span className="flex aspect-[3/4] w-full shrink-0 items-center justify-center rounded-md bg-[#f7f4ed] text-(--app-accent-400) md:aspect-auto md:h-20 md:w-14">
-          <ImageOff size={18} />
-        </span>
-      )}
-      <span className="min-w-0 md:flex-1">
-        <span className="block truncate text-sm font-medium text-(--app-accent-900)">{share.title || gallery.untitled}</span>
-        <span className="mt-0.5 block truncate text-xs text-(--app-accent-600)">{date}</span>
-        {status ? (
-          <span className="mt-1 inline-block max-w-full truncate rounded-full bg-(--app-accent-50) px-1.5 py-0.5 text-[11px] leading-4 text-(--app-accent-800)">{status}</span>
-        ) : null}
+    <Link to={'/library/' + share.id} className="library-item" onClick={(event) => {
+      if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onOpen();
+    }}>
+      <span className="library-thumb-frame">
+        {published ? <ArtworkThumb key={src} src={src} pngFallback={item.kind === 'local'} /> : <ImageOff size={22} aria-hidden="true" />}
       </span>
+      <span className="library-item-info">
+        <span className="library-item-title">{share.title || gallery.untitled}</span>
+        {share.author ? <span className="library-muted library-item-author">{share.author}</span> : null}
+      </span>
+      <span className="library-item-meta">
+        <span className="library-muted library-date">{date}</span>
+        <span className={'library-status' + (listed ? ' library-status-listed' : '')}>{status}</span>
+      </span>
+      <ChevronRight size={17} className="library-item-chevron" aria-hidden="true" />
     </Link>
   );
 }
 
-function DetailFrame({ preview, children }: { preview: ReactNode; children: ReactNode }) {
+function DetailFrame({ heading, preview, children }: { heading: ReactNode; preview: ReactNode; children: ReactNode }) {
   return (
-    <article className="app-panel-surface grid gap-5 rounded-2xl p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start">
-      {/* Actions first in the DOM so a phone reaches them without passing the picture.
-          Wide screens place the picture on the left. */}
-      <div className="space-y-4 lg:col-start-2">{children}</div>
-      <div className="lg:col-start-1 lg:row-start-1 lg:self-start">{preview}</div>
+    <article className="space-y-5">
+      {heading}
+      <div className="library-preview-stage">{preview}</div>
+      {children}
     </article>
   );
 }
@@ -371,9 +376,9 @@ function DetailFrame({ preview, children }: { preview: ReactNode; children: Reac
 function PreviewImage({ id, src, alt }: { id: string; src: string; alt: string }) {
   return (
     <a href={'/s/' + id} target="_blank" rel="noopener noreferrer"
-      className="mx-auto flex w-fit max-w-full justify-center overflow-hidden rounded-xl bg-[#f7f4ed]">
+      className="mx-auto flex w-fit max-w-full justify-center overflow-hidden rounded-sm">
       <img src={src} alt={alt}
-        className="max-h-[40dvh] w-auto max-w-full object-contain md:max-h-[65dvh] lg:max-h-[calc(100dvh-14rem)]" />
+        className="library-preview-image" />
     </a>
   );
 }
@@ -382,24 +387,24 @@ function LinkActions({ id, language, copied, onCopy }: { id: string; language: L
   const copy = shareCopy[language];
   const gallery = galleryCopy[language];
   return (
-    <>
-      <label className="block text-xs text-(--app-accent-700)">
+    <div className="library-detail-panel space-y-3 p-4">
+      <label className="block text-sm font-medium">
         {gallery.managerLink}
         <input readOnly value={shareUrl(id)} onFocus={(event) => event.target.select()}
           className="mt-1 w-full rounded-lg border border-(--app-accent-200) bg-white p-2 text-sm text-slate-900" />
       </label>
       <div className="flex flex-wrap gap-2">
         <a href={'/s/' + id} target="_blank" rel="noopener noreferrer"
-          className="app-button-secondary inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm">
+          className="library-secondary inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 py-2 text-sm">
           <ExternalLink size={15} />{copy.view}
         </a>
         <button type="button" onClick={onCopy}
-          className="app-button-secondary inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm">
+          className="library-secondary inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 py-2 text-sm">
           {copied ? <Check size={15} /> : <Copy size={15} />}
           {copied ? copy.copied : copy.copy}
         </button>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -410,26 +415,27 @@ function AccountDetail({ share, language, state }: { share: AccountShare; langua
   const gallery = galleryCopy[language];
   const { busy, copiedId, confirmingId, setConfirmingId, revoke, toggleGallery, copyLink } = state;
   return (
-    <DetailFrame preview={<PreviewImage id={share.id} src={share.imageUrl} alt={share.title || gallery.untitled} />}>
+    <DetailFrame preview={<PreviewImage id={share.id} src={share.imageUrl} alt={share.title || gallery.untitled} />} heading={(
       <div>
-        <h2 className="text-xl font-semibold text-(--app-accent-900)">{share.title || gallery.untitled}</h2>
-        {share.author ? <p className="text-sm text-(--app-accent-700)">{share.author}</p> : null}
-        <p className="mt-1 text-xs text-(--app-accent-600)">
+        <h1 className="library-heading break-words">{share.title || gallery.untitled}</h1>
+        {share.author ? <p className="library-muted mt-1 text-sm">{share.author}</p> : null}
+        <p className="library-muted mt-1 text-sm">
           {gallery.managerPublished.replace('{date}', formatShareDate(share.publishedAt, language))} · {share.permanent || !share.expiresAt
             ? gallery.permanent : gallery.expiresOn.replace('{date}', formatShareDate(share.expiresAt, language))}
         </p>
       </div>
+    )}>
       <LinkActions id={share.id} language={language} copied={copiedId === share.id} onCopy={() => void copyLink(share)} />
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-(--app-accent-50) px-3 py-2 text-sm text-(--app-accent-800)">
+      <div className="library-detail-panel flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
         <span>{gallery.label}: {share.permanent ? gallery.status[share.galleryStatus] : gallery.notEligible}</span>
         {share.permanent && share.galleryStatus !== 'rejected' ? (
           <button type="button" onClick={() => toggleGallery(share)} disabled={!!busy}
-            className="app-button-secondary rounded-lg px-3 py-1.5 text-xs disabled:opacity-50">
+            className="library-secondary min-h-11 rounded-lg px-3 py-2 text-sm disabled:opacity-50">
             {busy === share.id ? gallery.loading : isInGallery(share) ? gallery.withdraw : gallery.request}
           </button>
         ) : null}
       </div>
-      <div className="flex flex-wrap border-t border-(--app-accent-100) pt-4">
+      <div className="flex flex-wrap border-t border-[#e6e7e1] pt-4">
         <RevokeConfirm confirming={confirmingId === share.id} disabled={!!busy}
           onRequest={() => setConfirmingId(share.id)} onCancel={() => setConfirmingId('')}
           onConfirm={() => revoke(share)} triggerClassName={revokeTriggerClass}
@@ -482,14 +488,15 @@ function LocalDetail({ share, language, local, ownedElsewhere, onClaim, claiming
     </div>
   );
   return (
-    <DetailFrame preview={preview}>
+    <DetailFrame preview={preview} heading={(
       <div>
-        <h2 className="text-xl font-semibold text-(--app-accent-900)">{share.title || gallery.untitled}</h2>
-        {share.author ? <p className="text-sm text-(--app-accent-700)">{share.author}</p> : null}
-        <p className="mt-1 text-xs text-(--app-accent-600)">
+        <h1 className="library-heading break-words">{share.title || gallery.untitled}</h1>
+        {share.author ? <p className="library-muted mt-1 text-sm">{share.author}</p> : null}
+        <p className="library-muted mt-1 text-sm">
           {gallery.managerCreated.replace('{date}', formatLocalDate(share.createdAt, language))} · {localStatus(share, language)}
         </p>
       </div>
+    )}>
       <p className="rounded-lg bg-(--app-accent-50) px-3 py-2 text-xs leading-5 text-(--app-accent-800)">
         {ownedElsewhere ? gallery.managerOwnedElsewhere : copy.libraryLocalOnly}
       </p>
@@ -501,16 +508,16 @@ function LocalDetail({ share, language, local, ownedElsewhere, onClaim, claiming
       <div className="flex flex-wrap gap-2">
         {onClaim && published && !ownedElsewhere ? (
           <button type="button" onClick={onClaim} disabled={busy || claiming}
-            className="app-button-primary rounded-lg px-3 py-2 text-sm font-semibold disabled:opacity-50">
+            className="library-primary min-h-11 rounded-lg px-3 py-2 text-sm font-semibold disabled:opacity-50">
             {claiming ? gallery.loading : gallery.claimButton}
           </button>
         ) : null}
         <button type="button" onClick={() => void local.check(share)} disabled={busy}
-          className="app-button-secondary rounded-lg px-3 py-2 text-sm disabled:opacity-50">
+          className="library-secondary min-h-11 rounded-lg px-3 py-2 text-sm disabled:opacity-50">
           {local.action === share.id ? copy.loading : copy.libraryCheck}
         </button>
       </div>
-      <details className="text-xs text-(--app-accent-700)">
+      <details className="library-detail-panel p-4 text-sm text-(--app-accent-800)">
         <summary className="cursor-pointer select-none">{gallery.advancedKey}</summary>
         <button type="button" onClick={() => void local.copyText(share.deleteToken, share.id)}
           className="app-button-secondary mt-2 rounded-lg px-3 py-2 text-xs">{copy.recoveryCopy}</button>
@@ -523,7 +530,7 @@ function LocalDetail({ share, language, local, ownedElsewhere, onClaim, claiming
           </label>
         ) : null}
       </details>
-      <div className="flex flex-wrap border-t border-(--app-accent-100) pt-4">
+      <div className="flex flex-wrap border-t border-[#e6e7e1] pt-4">
         <RevokeConfirm confirming={local.confirmingId === share.id} disabled={busy}
           onRequest={() => local.setConfirmingId(share.id)} onCancel={() => local.setConfirmingId('')}
           onConfirm={() => void local.remove(share)} triggerClassName={revokeTriggerClass}

@@ -102,8 +102,7 @@ const oldestId = 'PAGED0000051';
 const missingId = 'FOREIGNSHR01';
 const missingText = 'This artwork is not in your account, or it was removed.';
 
-test('older account artwork survives pagination, refresh and direct navigation', async ({ page }, testInfo) => {
-  const mobile = testInfo.project.name === 'chromium-mobile';
+test('older account artwork survives pagination, refresh and direct navigation', async ({ page }) => {
   await setUp(page, true);
   const state = await mockAccount(page, pagedShares());
   await page.goto('/library', { waitUntil: 'domcontentloaded' });
@@ -123,16 +122,14 @@ test('older account artwork survives pagination, refresh and direct navigation',
   await expect(page.getByText(missingText)).toHaveCount(0);
   expect(state.listRequests).toEqual([null, '50', null]);
   expect(state.detailRequests).toEqual([oldestId]);
-  await expect(list).toBeVisible({ visible: !mobile });
+  await expect(list).toHaveCount(0);
 
   await page.goto('/library/' + oldestId, { waitUntil: 'domcontentloaded' });
   await expect(detail.getByRole('heading', { name: 'Artwork 51' })).toBeVisible();
   expect(state.listRequests).toEqual([null, '50', null, null]);
   expect(state.detailRequests).toEqual([oldestId, oldestId]);
-  if (mobile) {
-    await page.getByRole('link', { name: 'All artworks' }).click();
-    await expect(page).toHaveURL(/\/library$/);
-  }
+  await page.getByRole('link', { name: 'All artworks' }).click();
+  await expect(page).toHaveURL(/\/library$/);
   await list.getByRole('button', { name: 'Load more' }).click();
   await expect(list.getByRole('button', { name: 'Load more' })).toHaveCount(0);
   await expect(list.getByRole('link', { name: /^Artwork 51\b/ })).toHaveCount(1);
@@ -167,8 +164,7 @@ test('a direct artwork lookup distinguishes a transient failure from not found',
 });
 
 for (const operation of ['revoke', 'submit', 'withdraw'] as const) {
-  test(`delayed pagination cannot undo a successful ${operation} of a deep-linked artwork`, async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name === 'chromium-mobile', 'Concurrent list and detail controls are desktop-only.');
+  test(`delayed pagination cannot undo a successful ${operation} of a deep-linked artwork`, async ({ page }) => {
     await setUp(page, true);
     const shares = [...pagedShares(), accountShare('PAGED0000052', 'Artwork 52', 'none')];
     if (operation === 'withdraw') shares[50]!.galleryStatus = 'listed';
@@ -183,21 +179,27 @@ for (const operation of ['revoke', 'submit', 'withdraw'] as const) {
     const oldest = list.getByRole('link', { name: /^Artwork 51\b/ });
     await expect(detail.getByRole('heading', { name: 'Artwork 51' })).toBeVisible();
     expect(state.detailRequests).toEqual([oldestId]);
+    await expect(list).toHaveCount(0);
+    await page.getByRole('link', { name: 'All artworks' }).click();
     await expect(list.getByRole('link', { name: /^Artwork 52\b/ })).toHaveCount(0);
 
     const expectedStatus = operation === 'submit' ? 'In the gallery' : 'Not submitted';
     try {
       await list.getByRole('button', { name: 'Load more' }).click();
       await expect.poll(() => state.listRequests).toEqual([null, '50']);
+      // Back opens the independently fetched artwork while the older page is in flight.
+      await page.goBack();
+      await expect(detail.getByRole('heading', { name: 'Artwork 51' })).toBeVisible();
       if (operation === 'revoke') {
         await detail.getByRole('button', { name: 'Remove this share' }).click();
         await detail.getByRole('button', { name: 'Remove share', exact: true }).click();
-        await expect(page).toHaveURL(/\/library\/PAGED0000001$/);
+        await expect(page).toHaveURL(/\/library$/);
         expect(state.revoked).toEqual([oldestId]);
         await expect(oldest).toHaveCount(0);
       } else {
         await detail.getByRole('button', { name: operation === 'submit' ? 'Submit to gallery' : 'Withdraw from gallery' }).click();
         await expect(detail.getByText('Public gallery: ' + expectedStatus)).toBeVisible();
+        await page.getByRole('link', { name: 'All artworks' }).click();
       }
     } finally {
       releasePage();
@@ -208,54 +210,83 @@ for (const operation of ['revoke', 'submit', 'withdraw'] as const) {
     await expect(list.getByRole('button', { name: 'Load more' })).toHaveCount(0);
     if (operation === 'revoke') {
       await expect(oldest).toHaveCount(0);
-      await expect(page).toHaveURL(/\/library\/PAGED0000001$/);
+      await expect(page).toHaveURL(/\/library$/);
     } else {
       await expect(oldest).toHaveCount(1);
+      await oldest.click();
       await expect(detail.getByText('Public gallery: ' + expectedStatus)).toBeVisible();
       await expect(detail.getByRole('button', { name: operation === 'submit' ? 'Withdraw from gallery' : 'Submit to gallery' })).toBeEnabled();
     }
   });
 }
 
-test('signed-in creators manage account shares in the library with a preview', async ({ page }, testInfo) => {
-  const mobile = testInfo.project.name === 'chromium-mobile';
+test('signed-in creators manage account shares in a standalone detail view', async ({ page }) => {
   await setUp(page, true);
   const state = await mockAccount(page);
   await page.goto('/library', { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'Library', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'My artworks', level: 1 })).toBeVisible();
   const list = page.getByRole('navigation', { name: 'All artworks' });
   await expect(list.getByRole('link', { name: /Quiet Night Thought/ })).toBeVisible();
-  // With only account shares, the list needs no group headings.
-  await expect(list.getByRole('heading')).toHaveCount(0);
-
-  // Wide screens open the newest share and record it in the URL. Narrow screens list first.
-  await expect(page.getByRole('heading', { name: 'Quiet Night Thought', level: 2 })).toBeVisible({ visible: !mobile });
-  if (!mobile) await expect(page).toHaveURL(/\/library\/NEWESTSHARE1$/);
+  await expect(page).toHaveURL(/\/library$/);
+  await expect(page.getByRole('article')).toHaveCount(0);
 
   await list.getByRole('link', { name: /Moon Over the Mountain/ }).click();
   await expect(page).toHaveURL(/\/library\/OLDERSHARE01$/);
-  if (!mobile) await expect(list.getByRole('link', { name: /Moon Over the Mountain/ })).toHaveAttribute('aria-current', 'page');
   const detail = page.getByRole('article');
   await expect(detail.getByRole('heading', { name: 'Moon Over the Mountain' })).toBeVisible();
   await expect(detail.getByRole('textbox', { name: 'Share link' })).toHaveValue('http://127.0.0.1:3000/s/OLDERSHARE01');
-  await expect(list).toBeVisible({ visible: !mobile });
+  await expect(list).toHaveCount(0);
 
   await detail.getByRole('button', { name: 'Submit to gallery' }).click();
   await expect(detail.getByText('Public gallery: In the gallery')).toBeVisible();
 
   await detail.getByRole('button', { name: 'Remove this share' }).click();
   await detail.getByRole('button', { name: 'Remove share', exact: true }).click();
-  // The revoked share leaves the list. A phone returns to the list; a wide
-  // screen opens the next artwork so the address still matches the preview.
-  await expect(page).toHaveURL(mobile ? /\/library$/ : /\/library\/NEWESTSHARE1$/);
+  await expect(page).toHaveURL(/\/library$/);
   expect(state.revoked).toEqual(['OLDERSHARE01']);
-  await expect(page.getByRole('link', { name: /Moon Over the Mountain/ })).toHaveCount(0);
+  await expect(list.getByRole('link', { name: /Moon Over the Mountain/ })).toHaveCount(0);
+  await expect(list.getByRole('link', { name: /Quiet Night Thought/ })).toBeVisible();
+  expect(state.listRequests).toEqual([null]);
+});
 
-  if (mobile) {
-    await page.goto('/library/NEWESTSHARE1', { waitUntil: 'domcontentloaded' });
-    await page.getByRole('link', { name: 'All artworks' }).click();
-    await expect(page).toHaveURL(/\/library$/);
-  }
+test('layout preference, pagination and scroll survive navigation and reload', async ({ page }, testInfo) => {
+  await setUp(page, true);
+  const state = await mockAccount(page, pagedShares());
+  await page.goto('/library', { waitUntil: 'domcontentloaded' });
+  const list = page.getByRole('navigation', { name: 'All artworks' });
+  const cards = list.getByRole('button', { name: 'Cards' });
+  const rows = list.getByRole('button', { name: 'List', exact: true });
+  await expect(cards).toHaveAttribute('aria-pressed', 'true');
+  const grid = list.locator('ul[data-view="grid"]');
+  const expectedColumns = testInfo.project.name === 'chromium-mobile' ? 2 : 4;
+  await expect.poll(() => grid.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(expectedColumns);
+  await expect(list.getByRole('link', { name: /^Artwork 1\b/ })).toContainText('Li Bai');
+  await expect(list.getByRole('link', { name: /^Artwork 1\b/ })).toContainText('Link only');
+  await rows.click();
+  await expect(rows).toHaveAttribute('aria-pressed', 'true');
+  await expect(list.locator('ul[data-view="list"]')).toBeVisible();
+  await list.getByRole('button', { name: 'Load more' }).click();
+  const oldest = list.getByRole('link', { name: /^Artwork 51\b/ });
+  await oldest.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => window.scrollY);
+  expect(before).toBeGreaterThan(0);
+  await oldest.click();
+  await expect(page.getByRole('article').getByRole('heading', { name: 'Artwork 51' })).toBeVisible();
+  await expect(list).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await page.getByRole('link', { name: 'All artworks' }).click();
+  await expect(oldest).toBeVisible();
+  await expect(rows).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(async () => Math.abs(await page.evaluate(() => window.scrollY) - before)).toBeLessThan(8);
+  expect(state.listRequests).toEqual([null, '50']);
+  expect(state.detailRequests).toEqual([]);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(rows).toHaveAttribute('aria-pressed', 'true');
+  await expect(list.locator('ul[data-view="list"]')).toBeVisible();
+  await cards.click();
+  await expect(cards).toHaveAttribute('aria-pressed', 'true');
+  await expect(grid).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
 test('signed in, browser-only shares are listed separately and can be added to the account', async ({ page }) => {
@@ -271,7 +302,7 @@ test('signed in, browser-only shares are listed separately and can be added to t
   ]);
   await page.goto('/library', { waitUntil: 'domcontentloaded' });
   const list = page.getByRole('navigation', { name: 'All artworks' });
-  await expect(list.getByRole('heading', { name: 'My artworks' })).toBeVisible();
+  await expect(list.getByRole('heading', { name: 'Account artworks' })).toBeVisible();
   const browserOnly = list.getByRole('region', { name: 'Shares saved only in this browser' });
   await expect(browserOnly.getByRole('link', { name: /Unconfirmed/ })).toBeVisible();
   await browserOnly.getByRole('link', { name: /Spring View/ }).click();
@@ -285,7 +316,7 @@ test('signed in, browser-only shares are listed separately and can be added to t
   expect(state.claimed).toEqual(['LOCALSHARE01']);
   await expect(page).toHaveURL(/\/library\/LOCALSHARE01$/);
   await page.goto('/library', { waitUntil: 'domcontentloaded' });
-  await expect(list.getByRole('region', { name: 'My artworks' }).getByRole('link', { name: /Spring View/ })).toBeVisible();
+  await expect(list.getByRole('region', { name: 'Account artworks' }).getByRole('link', { name: /Spring View/ })).toBeVisible();
   await expect(browserOnly.getByRole('link', { name: /Spring View/ })).toHaveCount(0);
 
   // A share whose publication is unconfirmed offers recovery, not a preview or a claim.
