@@ -337,3 +337,8 @@ Typography now provides Global, Title, Author, Body and Source scopes. The full-
 ## P3-B implementation
 
 Moved the existing BorderControls into CanvasSizePanel on desktop and mobile. The canvas summary includes the active border style; Elements no longer contains or summarizes the border. All 16 styles, colors, widths, presets, history and persisted decorations fields remain unchanged. Updated border, history and background-only regression tests. CI and real-device acceptance pending; P3-C/D excluded.
+
+
+## P3-C implementation
+
+Elements now presents add actions (including the existing single-seal toggle), the ornament asset library, and added objects with their existing type-specific property editors. Placed ornament controls remain accessible when the gallery is collapsed. Eight locales updated; no changes to stored objects, rendering order or seal capabilities. P3-D unified canvas selection remains separate. CI and device acceptance pending.

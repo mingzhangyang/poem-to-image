@@ -30,22 +30,27 @@ test('desktop rail centers the controls and keeps its end items reachable at sho
   await expect(page.getByRole('link', { name: 'Public gallery', exact: true }).first()).toBeInViewport();
 });
 
-test('decorations place ornaments before consistent, usable element actions', async ({ page }) => {
+test('elements separate adding, library and existing object properties', async ({ page }) => {
   await page.goto('/');
   await openPanel(page, 'Decor');
   const panel = page.getByRole('region', { name: 'Decorations & Elements' });
   const ornaments = panel.getByRole('button', { name: /^Ornaments/ });
   const actions = panel.getByRole('group', { name: 'Add elements' });
   await expect(ornaments).toBeVisible();
-  expect(await actions.evaluate((node) => Boolean(node.previousElementSibling?.querySelector('button[aria-expanded]')))).toBe(true);
+  const library = panel.getByRole('region', { name: 'Asset library' });
+  const placed = panel.getByRole('region', { name: 'Added elements' });
+  await expect(library.getByRole('button', { name: /^Ornaments/ })).toBeVisible();
+  await expect(placed.getByText('No elements yet')).toBeVisible();
+  expect(await actions.evaluate(node => node.nextElementSibling?.getAttribute('aria-label'))).toBe('Asset library');
   for (const label of ['Add Text Box', 'Signature', 'Upload Logo']) {
     await expect(actions.getByText(label, { exact: true })).toBeVisible();
   }
 
   await actions.getByRole('button', { name: 'Add Text Box' }).click();
-  await expect(panel.getByPlaceholder('Text content')).toBeVisible();
+  await expect(placed.getByPlaceholder('Text content')).toBeVisible();
+  await expect(placed.getByText('No elements yet')).toHaveCount(0);
   await actions.getByRole('button', { name: 'Signature' }).click();
-  await expect(panel.getByPlaceholder('Signature Text')).toBeVisible();
+  await expect(placed.getByPlaceholder('Signature Text')).toBeVisible();
   const upload = actions.getByLabel('Upload Logo');
   await upload.focus();
   await expect(upload).toBeFocused();
@@ -53,5 +58,5 @@ test('decorations place ornaments before consistent, usable element actions', as
     name: 'logo.png', mimeType: 'image/png',
     buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aXkAAAAASUVORK5CYII=', 'base64'),
   });
-  await expect(panel.locator('img[alt="Logo"]')).toBeVisible();
+  await expect(placed.locator('img[alt="Logo"]')).toBeVisible();
 });

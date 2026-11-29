@@ -57,22 +57,7 @@ export function SealControls({ t, decorations }: SealControlsProps) {
 
   return (
     <>
-      {decorations.stampSupported ? (
-        <div className="flex items-center justify-between">
-          <label className="text-xs text-(--app-accent-700) flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={decorations.showStamp}
-              onChange={(event) => decorations.onShowStampChange(event.target.checked)}
-              className="app-checkbox rounded"
-            />
-            {t('showStamp')}
-          </label>
-          {decorations.showStamp ? (
-            <span className="text-[11px] font-medium rounded-full bg-[rgba(155,95,67,0.12)] px-2 py-1 text-[#8a523b]">{t('dragStampHint')}</span>
-          ) : null}
-        </div>
-      ) : null}
+
 
       {decorations.showStamp && decorations.stampSupported ? (
         <div className="rounded-xl bg-white border border-[rgba(34,48,52,0.08)] p-3 space-y-3">

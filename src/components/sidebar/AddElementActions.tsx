@@ -49,6 +49,22 @@ export function AddElementActions({ t, decorations }: AddElementActionsProps) {
           />
         </label>
       </div>
+      {decorations.stampSupported ? (
+        <div className="flex items-center justify-between">
+          <label className="text-xs text-(--app-accent-700) flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={decorations.showStamp}
+              onChange={(event) => decorations.onShowStampChange(event.target.checked)}
+              className="app-checkbox rounded"
+            />
+            {t('showStamp')}
+          </label>
+          {decorations.showStamp ? (
+            <span className="text-[11px] font-medium rounded-full bg-[rgba(155,95,67,0.12)] px-2 py-1 text-[#8a523b]">{t('dragStampHint')}</span>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
