@@ -10,8 +10,7 @@ interface RailItem extends NavigationItem {
 }
 
 const RAIL_GROUP_ITEMS: readonly RailItem[] = PANEL_GROUP_ORDER.map((view) => ({ view, ...PANEL_GROUPS[view] }));
-const RAIL_SETTINGS_ITEM: RailItem = { view: 'settings', ...SETTINGS_ITEM };
-const RAIL_VIEWS: readonly DesktopSidebarView[] = [...RAIL_GROUP_ITEMS.map((item) => item.view), 'settings'];
+const RAIL_VIEWS: readonly DesktopSidebarView[] = RAIL_GROUP_ITEMS.map((item) => item.view);
 
 export const getRailTabId = (view: DesktopSidebarView) => `sidebar-rail-tab-${view}`;
 /** Id of a tab's visible label, which names the tab panel without the badge. */
@@ -28,9 +27,8 @@ interface SidebarRailProps {
 }
 
 /**
- * Vertical tab list on the left edge of the desktop sidebar. Tabs show only
- * an icon, with the label as screen-reader text and a tooltip on hover or
- * keyboard focus. Panels sit in the center and Settings at the bottom; focus
+ * Vertical creation tab list with visible labels and full-title tooltips.
+ * Application links and Settings sit outside the tab list; focus
  * follows the roving tab index and arrow keys move and activate in one step.
  */
 export function SidebarRail({ t, activeView, onViewChange, panelId, badges }: SidebarRailProps) {
@@ -38,7 +36,9 @@ export function SidebarRail({ t, activeView, onViewChange, panelId, badges }: Si
 
   const activate = (view: DesktopSidebarView) => {
     onViewChange(view);
-    tabRefs.current.get(view)?.focus();
+    const button = tabRefs.current.get(view);
+    button?.focus();
+    button?.scrollIntoView({ block: 'nearest' });
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, view: DesktopSidebarView) => {
@@ -69,17 +69,18 @@ export function SidebarRail({ t, activeView, onViewChange, panelId, badges }: Si
         role="tab"
         id={getRailTabId(view)}
         aria-selected={selected}
+        aria-label={t(titleKey)}
         aria-controls={panelId}
-        tabIndex={selected ? 0 : -1}
+        tabIndex={selected || (activeView === 'settings' && view === 'content') ? 0 : -1}
         onClick={() => onViewChange(view)}
         onKeyDown={(event) => handleKeyDown(event, view)}
-        className={`${placement} group relative mx-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl transition-colors ${
+        className={`${placement} group relative mx-auto flex min-h-12 w-full shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 py-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-(--app-accent-500) ${
           selected
             ? 'bg-(--app-accent-700) text-white shadow-[0_10px_22px_var(--app-accent-shadow)]'
             : 'text-(--app-accent-600) hover:bg-[rgba(237,244,243,0.8)]'
         }`}
       >
-        <Icon aria-hidden="true" className="h-5 w-5" />
+        <Icon aria-hidden="true" className="h-5 w-5 shrink-0" />
         {badge > 0 ? (
           <span
             aria-hidden="true"
@@ -90,8 +91,7 @@ export function SidebarRail({ t, activeView, onViewChange, panelId, badges }: Si
             {badge > 99 ? '99+' : badge}
           </span>
         ) : null}
-        {/* The short label names the tab and the tab panel; the tooltip shows the full title. */}
-        <span id={getRailLabelId(view)} className="sr-only">{t(labelKey)}</span>
+        <span id={getRailLabelId(view)} className="max-w-full [overflow-wrap:anywhere] text-center text-[11px] font-medium leading-tight">{t(labelKey)}</span>
         <RailTooltip>{t(titleKey)}</RailTooltip>
       </button>
     );
@@ -107,13 +107,12 @@ export function SidebarRail({ t, activeView, onViewChange, panelId, badges }: Si
       <div className="my-auto flex shrink-0 flex-col gap-1.5">
         {RAIL_GROUP_ITEMS.map((item) => renderItem(item))}
       </div>
-      {renderItem(RAIL_SETTINGS_ITEM)}
     </div>
   );
 }
 
 /**
- * Hover and keyboard-focus label for an icon-only rail item. It repeats the
+ * Hover and keyboard-focus full title for a rail item. It repeats the
  * item's accessible name, so it is hidden from assistive technology.
  */
 function RailTooltip({ children }: { children: string }) {
@@ -183,7 +182,9 @@ function RailTooltip({ children }: { children: string }) {
 }
 
 /** Application routes are outside the tab list and have visible short labels. */
-export function RailApplicationLinks({ t, canLeaveEditor }: { t: TranslateFn; canLeaveEditor: () => boolean }) {
+export function RailApplicationLinks({ t, canLeaveEditor, activeView, onViewChange, panelId }: Pick<SidebarRailProps, 't' | 'activeView' | 'onViewChange' | 'panelId'> & { canLeaveEditor: () => boolean }) {
+  const SettingsIcon = SETTINGS_ITEM.icon;
+  const selected = activeView === 'settings';
   return (
     <div className="flex shrink-0 flex-col items-center gap-1 border-t border-[rgba(34,48,52,0.06)] px-1 pt-2 pb-4">
       {APPLICATION_LINKS.map(({ to, icon: Icon, labelKey, titleKey }) => (
@@ -192,13 +193,20 @@ export function RailApplicationLinks({ t, canLeaveEditor }: { t: TranslateFn; ca
           to={to}
           canLeaveEditor={canLeaveEditor}
           aria-label={t(titleKey)}
-          className="group relative flex min-h-12 w-14 flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 py-1 text-(--app-accent-800) transition-colors hover:bg-[rgba(237,244,243,0.8)]"
+          className="group relative flex min-h-12 w-full flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 py-1 text-(--app-accent-800) transition-colors hover:bg-[rgba(237,244,243,0.8)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-(--app-accent-500)"
         >
           <Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-(--app-accent-600)" />
-          <span className="max-w-full break-words text-center text-[11px] font-medium leading-tight">{t(labelKey)}</span>
+          <span className="max-w-full [overflow-wrap:anywhere] text-center text-[11px] font-medium leading-tight">{t(labelKey)}</span>
           <RailTooltip>{t(titleKey)}</RailTooltip>
         </EditorRouteLink>
       ))}
+      <button type="button" id={getRailTabId('settings')} aria-controls={panelId} aria-pressed={selected}
+        onClick={() => onViewChange('settings')}
+        className={`group relative flex min-h-12 w-full flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 py-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-(--app-accent-500) ${selected ? 'bg-(--app-accent-700) text-white shadow-[0_10px_22px_var(--app-accent-shadow)]' : 'text-(--app-accent-800) hover:bg-[rgba(237,244,243,0.8)]'}`}>
+        <SettingsIcon aria-hidden="true" className="h-5 w-5 shrink-0" />
+        <span className="max-w-full [overflow-wrap:anywhere] text-center text-[11px] font-medium leading-tight">{t(SETTINGS_ITEM.labelKey)}</span>
+        <RailTooltip>{t(SETTINGS_ITEM.titleKey)}</RailTooltip>
+      </button>
     </div>
   );
 }

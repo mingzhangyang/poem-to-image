@@ -22,6 +22,7 @@ interface TemplatesPanelProps {
   language: Language;
   templates: TemplateSectionProps;
   currentBackgroundType: string;
+  session: ReturnType<typeof useTemplatePanelSession>;
 }
 
 interface BuiltInTemplateCardProps {
@@ -137,17 +138,22 @@ function BuiltInTemplateCard({ t, language, template, isActive, onApply, variant
   );
 }
 
-export function TemplatesPanel({ t, language, templates, currentBackgroundType }: TemplatesPanelProps) {
-  // The save form is owned above this panel: it unmounts when another panel
-  // is shown, while a save it started keeps running.
-  const { saveForm } = templates;
+/** Session-only filters and edit forms survive navigation and layout changes. */
+export function useTemplatePanelSession() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
-  const renameInputRef = useRef<HTMLInputElement>(null);
-  const [isLibraryOpen, setIsLibraryOpen] = useState(false);
   const [libraryCategory, setLibraryCategory] = useState<TranslationKey | 'all' | 'custom'>('all');
   const [librarySearch, setLibrarySearch] = useState('');
+  return { deletingId, setDeletingId, renamingId, setRenamingId, renameValue, setRenameValue, libraryCategory, setLibraryCategory, librarySearch, setLibrarySearch };
+}
+
+export function TemplatesPanel({ t, language, templates, currentBackgroundType, session }: TemplatesPanelProps) {
+  // The actual save operation and its form remain owned above navigation.
+  const { saveForm } = templates;
+  const { deletingId, setDeletingId, renamingId, setRenamingId, renameValue, setRenameValue, libraryCategory, setLibraryCategory, librarySearch, setLibrarySearch } = session;
+  const renameInputRef = useRef<HTMLInputElement>(null);
+  const [isLibraryOpen, setIsLibraryOpen] = useState(false);
   const libraryDialogRef = useRef<HTMLDivElement>(null);
   const libraryResultsRef = useRef<HTMLDivElement>(null);
 
@@ -231,6 +237,8 @@ export function TemplatesPanel({ t, language, templates, currentBackgroundType }
 
   const handleApplyTemplate = (id: BuiltInTemplate['id']) => {
     templates.onApplyTemplate(id);
+    setLibraryCategory('all');
+    setLibrarySearch('');
     setIsLibraryOpen(false);
   };
 
@@ -440,8 +448,6 @@ export function TemplatesPanel({ t, language, templates, currentBackgroundType }
               <button
                 type="button"
                 onClick={() => {
-                  setLibraryCategory('all');
-                  setLibrarySearch('');
                   setIsLibraryOpen(true);
                 }}
                 className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-(--app-accent-600) px-3 py-1 text-xs font-semibold text-white shadow-sm transition-all hover:bg-(--app-accent-700) hover:shadow-md active:scale-95"
@@ -569,6 +575,8 @@ export function TemplatesPanel({ t, language, templates, currentBackgroundType }
                               aria-pressed={isActive}
                               onClick={() => {
                                 templates.onApplyCustomTemplate(template.id);
+                                setLibraryCategory('all');
+                                setLibrarySearch('');
                                 setIsLibraryOpen(false);
                               }}
                               className={`group relative h-[300px] w-full overflow-hidden rounded-2xl border text-left transition-all ${

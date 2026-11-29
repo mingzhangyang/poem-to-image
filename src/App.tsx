@@ -104,7 +104,7 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
   const activeInteractionCountRef = useRef(0);
   const pendingSceneSettleResolversRef = useRef<Array<() => void>>([]);
 
-  const { desktopView, setDesktopView, showPanel } = useSidebarNavigation();
+  const { desktopView, setDesktopView, showPanel, styleTab, setStyleTab } = useSidebarNavigation();
 
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const [editorOpenRequestId, setEditorOpenRequestId] = useState(0);
@@ -148,10 +148,10 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
   const containerRef = useRef<HTMLDivElement>(null);
   const [selectedOrnamentId, setSelectedOrnamentId] = useState('');
   // Selecting an ornament (on the canvas or in the library) reveals its
-  // controls, switching the desktop rail to Style when needed.
+  // controls, switching the desktop rail to Elements when needed.
   const selectOrnament = useCallback((id: string) => {
     setSelectedOrnamentId(id);
-    if (id) showPanel('decorations');
+    if (id) showPanel('elements');
   }, [showPanel]);
   const ornamentSelection = useMemo(() => [selectedOrnamentId, selectOrnament] as const, [selectedOrnamentId, selectOrnament]);
   const poemFrameRef = useRef<HTMLDivElement>(null);
@@ -174,7 +174,7 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
     fontSize: typography.fontSize,
     textColor: typography.textColor,
     writingMode: typography.writingMode,
-    onCustomTextAdded: () => showPanel('decorations'),
+    onCustomTextAdded: () => showPanel('elements'),
     initialDraft: initialState?.decorations,
   });
   // Commands are the only multi-field edit boundary; one canonical snapshot
@@ -298,7 +298,7 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
       reader.onload = (e) => {
         const imageUrl = e.target?.result as string;
         decorations.addLogo(imageUrl);
-        showPanel('decorations');
+        showPanel('elements');
       };
       reader.readAsDataURL(file);
       event.target.value = '';
@@ -478,6 +478,8 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
     t,
     desktopView,
     onDesktopViewChange: setDesktopView,
+    styleTab,
+    onStyleTabChange: setStyleTab,
     templates: {
       templates: editorTemplates,
       activeTemplateId,

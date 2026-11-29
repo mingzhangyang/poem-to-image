@@ -17,7 +17,7 @@ async function dismissOnboarding(page: Page) {
 }
 
 const rail = (page: Page) => page.getByRole('tablist', { name: 'Control panels' });
-const tab = (page: Page, name: string) => rail(page).getByRole('tab', { name, exact: true });
+const tab = (page: Page, name: string) => name === 'Settings' ? page.getByRole('button', { name, exact: true }) : rail(page).getByRole('tab', { name, exact: true });
 const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 
 test.describe('desktop navigation rail', () => {
@@ -30,18 +30,17 @@ test.describe('desktop navigation rail', () => {
 
     await expect(rail(page)).toHaveAttribute('aria-orientation', 'vertical');
     await expect(rail(page).getByRole('tab').locator('[id^="sidebar-rail-label-"]')).toHaveText(
-      ['Templates', 'Size', 'Content', 'Typography', 'Background', 'Decor', 'Settings'],
+      ['Content', 'Style', 'Typography', 'Canvas', 'Elements'],
     );
     // Content is the first-visit default.
     await expect(tab(page, 'Content')).toHaveAttribute('aria-selected', 'true');
     await expect(region(page, 'Content')).toBeVisible();
 
     const panels = [
-      ['Templates', 'Templates'],
-      ['Size', 'Canvas Size'],
+      ['Style', 'Templates'],
+      ['Canvas', 'Canvas Size'],
       ['Typography', 'Typography'],
-      ['Background', 'Background'],
-      ['Decor', 'Decorations & Elements'],
+      ['Elements', 'Decorations & Elements'],
     ] as const;
     for (const [label, title] of panels) {
       await tab(page, label).click();
@@ -49,11 +48,11 @@ test.describe('desktop navigation rail', () => {
       await expect(tab(page, label)).toHaveAttribute('aria-controls', 'desktop-controls-panel');
       await expect(page.getByRole('tabpanel', { name: label, exact: true })).toBeVisible();
       await expect(region(page, title)).toBeVisible();
-      await expect(page.locator('#desktop-controls-panel > div > section')).toHaveCount(1);
+      await expect(region(page, title)).toHaveCount(1);
     }
 
     await tab(page, 'Settings').click();
-    await expect(page.getByRole('tabpanel').getByText('Language', { exact: true })).toBeVisible();
+    await expect(page.locator('#desktop-controls-panel').getByText('Language', { exact: true })).toBeVisible();
     await expect(region(page, 'Decorations & Elements')).toHaveCount(0);
   });
 
@@ -65,31 +64,31 @@ test.describe('desktop navigation rail', () => {
     await expect(brand).toBeVisible();
     await expect(rail(page).getByRole('heading')).toHaveCount(0);
     const brandBox = await brand.boundingBox();
-    const firstTabBox = await tab(page, 'Templates').boundingBox();
-    expect(brandBox!.x + brandBox!.width).toBeLessThanOrEqual(64);
+    const firstTabBox = await tab(page, 'Style').boundingBox();
+    expect(brandBox!.x + brandBox!.width).toBeLessThanOrEqual(72);
     expect(brandBox!.y + brandBox!.height).toBeLessThanOrEqual(firstTabBox!.y);
     // The subtitle and wordmark header no longer sit above the active panel.
     await expect(page.getByText('Poetic moods', { exact: false })).toBeHidden();
   });
 
-  test('rail tabs show only icons, with the full title as a hover and focus tooltip', async ({ page }) => {
+  test('rail tabs show visible labels, with the full title as a hover and focus tooltip', async ({ page }) => {
     await dismissOnboarding(page);
     await page.goto('/', { waitUntil: 'domcontentloaded' });
 
     const railBox = (await rail(page).boundingBox())!;
-    expect(railBox.width).toBeLessThanOrEqual(64);
-    // Labels stay as accessible names but take no visible space.
+    expect(railBox.width).toBeLessThanOrEqual(72);
+    // Labels take visible space.
     const labelSizes = await rail(page).locator('[id^="sidebar-rail-label-"]').evaluateAll(
       (labels) => labels.map((label) => label.getBoundingClientRect().width),
     );
-    expect(labelSizes).toHaveLength(7);
-    for (const width of labelSizes) expect(width).toBeLessThanOrEqual(1);
+    expect(labelSizes).toHaveLength(5);
+    for (const width of labelSizes) expect(width).toBeGreaterThan(1);
 
-    const sizeTooltip = page.locator('[data-rail-tooltip]').filter({ hasText: 'Canvas Size' });
+    const sizeTooltip = page.locator('[data-rail-tooltip]').filter({ hasText: 'Canvas' });
     await expect(sizeTooltip).toBeHidden();
-    await tab(page, 'Size').hover();
+    await tab(page, 'Canvas').hover();
     await expect(sizeTooltip).toBeVisible();
-    await expect(sizeTooltip).toHaveText('Canvas Size');
+    await expect(sizeTooltip).toHaveText('Canvas');
     // The tooltip sits beside the rail and paints above the panel column.
     const tooltipBox = (await sizeTooltip.boundingBox())!;
     expect(tooltipBox.x).toBeGreaterThan(railBox.x + railBox.width);
@@ -106,11 +105,11 @@ test.describe('desktop navigation rail', () => {
     await page.mouse.move(800, 400);
     await tab(page, 'Content').focus();
     await page.keyboard.press('ArrowDown');
-    await expect(tab(page, 'Typography')).toBeFocused();
-    await expect(page.locator('[data-rail-tooltip]').filter({ hasText: 'Typography' })).toBeVisible();
+    await expect(tab(page, 'Style')).toBeFocused();
+    await expect(page.locator('[data-rail-tooltip]').filter({ hasText: 'Style' })).toBeVisible();
 
     await page.setViewportSize({ width: 1280, height: 480 });
-    await tab(page, 'Size').hover();
+    await tab(page, 'Canvas').hover();
     await expect(sizeTooltip).toBeVisible();
     await expect.poll(() => sizeTooltip.evaluate((node) => {
       const rect = node.getBoundingClientRect();
@@ -128,8 +127,8 @@ test.describe('desktop navigation rail', () => {
     await expect(rail(page)).toBeVisible();
 
     for (const [name, title, edge] of [
-      ['Size', 'Canvas Size', 'top'],
-      ['Decor', 'Decorations & Elements', 'bottom'],
+      ['Canvas', 'Canvas', 'top'],
+      ['Elements', 'Elements', 'bottom'],
     ] as const) {
       await page.mouse.move(800, 100);
       // Scroll manually: locator.hover() would scroll the whole tab into view.
@@ -177,8 +176,8 @@ test.describe('desktop navigation rail', () => {
     await expect(rail(page).getByRole('link')).toHaveCount(0);
     const galleryBox = (await gallery.boundingBox())!;
     const settingsBox = (await tab(page, 'Settings').boundingBox())!;
-    expect(galleryBox.x + galleryBox.width).toBeLessThanOrEqual(64);
-    expect(galleryBox.y).toBeGreaterThan(settingsBox.y);
+    expect(galleryBox.x + galleryBox.width).toBeLessThanOrEqual(72);
+    expect(galleryBox.y).toBeLessThan(settingsBox.y);
     await works.focus();
     await expect(works).toBeFocused();
     await page.keyboard.press('Enter');
@@ -187,7 +186,7 @@ test.describe('desktop navigation rail', () => {
     await expect(works).toBeVisible();
 
     await tab(page, 'Settings').click();
-    await expect(page.getByRole('tabpanel').getByRole('link', { name: 'Public gallery', exact: true })).toHaveCount(0);
+    await expect(page.locator('#desktop-controls-panel').getByRole('link', { name: 'Public gallery', exact: true })).toHaveCount(0);
     await gallery.click();
     await expect(page).toHaveURL(/\/gallery$/);
   });
@@ -267,55 +266,41 @@ test.describe('desktop navigation rail', () => {
 
     const content = tab(page, 'Content');
     await expect(content).toHaveAttribute('tabindex', '0');
-    await expect(tab(page, 'Templates')).toHaveAttribute('tabindex', '-1');
+    await expect(tab(page, 'Style')).toHaveAttribute('tabindex', '-1');
     await content.focus();
 
     await page.keyboard.press('ArrowDown');
-    await expect(tab(page, 'Typography')).toBeFocused();
-    await expect(tab(page, 'Typography')).toHaveAttribute('aria-selected', 'true');
-    await expect(tab(page, 'Typography')).toHaveAttribute('tabindex', '0');
+    await expect(tab(page, 'Style')).toBeFocused();
+    await expect(tab(page, 'Style')).toHaveAttribute('aria-selected', 'true');
     await expect(content).toHaveAttribute('tabindex', '-1');
-    await expect(region(page, 'Typography')).toBeVisible();
-
-    await page.keyboard.press('ArrowUp');
-    await page.keyboard.press('ArrowUp');
-    await expect(tab(page, 'Size')).toBeFocused();
-    await expect(region(page, 'Canvas Size')).toBeVisible();
-
     await page.keyboard.press('End');
-    await expect(tab(page, 'Settings')).toBeFocused();
-    await expect(tab(page, 'Settings')).toHaveAttribute('aria-selected', 'true');
-
+    await expect(tab(page, 'Elements')).toBeFocused();
     await page.keyboard.press('ArrowDown');
-    await expect(tab(page, 'Templates')).toBeFocused();
-    await expect(region(page, 'Templates')).toBeVisible();
-
+    await expect(content).toBeFocused();
     await page.keyboard.press('ArrowUp');
-    await expect(tab(page, 'Settings')).toBeFocused();
-
+    await expect(tab(page, 'Elements')).toBeFocused();
     await page.keyboard.press('Home');
-    await expect(tab(page, 'Templates')).toBeFocused();
-    await expect(tab(page, 'Templates')).toHaveAttribute('aria-selected', 'true');
+    await expect(content).toBeFocused();
   });
 
   test('the last panel survives a reload; Settings does not', async ({ page }) => {
     await dismissOnboarding(page);
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await openPanel(page, 'Background');
-    await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), SIDEBAR_GROUP_KEY)).toBe('background');
+    await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), SIDEBAR_GROUP_KEY)).toBe('style');
 
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(tab(page, 'Background')).toHaveAttribute('aria-selected', 'true');
+    await expect(tab(page, 'Style')).toHaveAttribute('aria-selected', 'true');
     await expect(region(page, 'Background')).toBeVisible();
 
     await openPanel(page, 'Settings');
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(tab(page, 'Background')).toHaveAttribute('aria-selected', 'true');
+    await expect(tab(page, 'Style')).toHaveAttribute('aria-selected', 'true');
   });
 
   test('an unreadable stored panel falls back to Content', async ({ page }) => {
     await dismissOnboarding(page);
-    await page.addInitScript((key) => localStorage.setItem(key, 'style'), SIDEBAR_GROUP_KEY);
+    await page.addInitScript((key) => localStorage.setItem(key, 'unknown-panel'), SIDEBAR_GROUP_KEY);
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(tab(page, 'Content')).toHaveAttribute('aria-selected', 'true');
   });
@@ -339,7 +324,7 @@ test.describe('desktop navigation rail', () => {
     await openPanel(page, 'Templates');
     await page.getByRole('button', { name: /^More \(/ }).click();
     await page.getByRole('dialog', { name: 'Built-in Templates' }).getByRole('button', { name: /Song Floral/ }).click();
-    await expect(tab(page, 'Templates')).toHaveAttribute('aria-selected', 'true');
+    await expect(tab(page, 'Style')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('button[aria-pressed]').filter({ hasText: 'Song Floral' }).first()).toHaveAttribute('aria-pressed', 'true');
 
     // A new text box reveals Decorations, where it is edited.
@@ -347,7 +332,7 @@ test.describe('desktop navigation rail', () => {
     const summary = panelSummary(page, 'Decorations & Elements');
     const before = Number((await summary.textContent())?.match(/(\d+) Custom Texts/)?.[1]);
     await page.getByRole('button', { name: 'Add Text Box' }).click();
-    await expect(tab(page, 'Decor')).toHaveAttribute('aria-selected', 'true');
+    await expect(tab(page, 'Elements')).toHaveAttribute('aria-selected', 'true');
     await expect(summary).toContainText(`${before + 1} Custom Texts`);
 
     // Selecting an ornament on the canvas brings its controls back.
@@ -359,7 +344,7 @@ test.describe('desktop navigation rail', () => {
     await openPanel(page, 'Content');
     await expect(page.getByRole('slider', { name: 'Rotation', exact: true })).toHaveCount(0);
     await ornament.click();
-    await expect(tab(page, 'Decor')).toHaveAttribute('aria-selected', 'true');
+    await expect(tab(page, 'Elements')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('slider', { name: 'Rotation', exact: true })).toBeVisible();
   });
 });
@@ -386,7 +371,7 @@ test.describe('mobile dock and More menu', () => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
 
     const dock = page.locator('#mobile-dock');
-    await expect(dock.locator('button, a')).toHaveText(['Templates', 'Content', 'Decor', 'Export', 'More']);
+    await expect(dock.locator('button, a')).toHaveText(['Content', 'Style', 'Typography', 'Export', 'More']);
     await expect(dock.getByRole('link', { name: 'Public gallery', exact: true })).toHaveCount(0);
     await dock.getByRole('button', { name: 'More', exact: true }).click();
     const menu = page.getByRole('dialog', { name: 'More', exact: true });
@@ -424,16 +409,15 @@ test.describe('mobile dock and More menu', () => {
     await dismissOnboarding(page);
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     const dock = page.locator('#mobile-dock');
-    await expect(dock.getByRole('button')).toHaveText(['Templates', 'Content', 'Decor', 'Export', 'More']);
+    await expect(dock.getByRole('button')).toHaveText(['Content', 'Style', 'Typography', 'Export', 'More']);
     // Settings moved from a floating shortcut into More.
     await expect(page.getByRole('button', { name: 'Settings', exact: true })).toHaveCount(0);
 
     const more = dock.getByRole('button', { name: 'More', exact: true });
     const drawer = page.locator('#mobile-controls-drawer');
     const destinations = [
-      ['Size', 'Canvas Size', page.getByRole('combobox', { name: 'Preset Sizes' })],
-      ['Typography', 'Typography', page.getByRole('combobox', { name: 'Font Family' })],
-      ['Background', 'Background', page.getByRole('button', { name: 'Solid', exact: true })],
+      ['Canvas', 'Canvas', page.getByRole('combobox', { name: 'Preset Sizes' })],
+      ['Elements', 'Elements', page.getByRole('button', { name: 'Add Text Box' })],
       ['Settings', 'Settings', page.getByRole('button', { name: 'English', exact: true })],
     ] as const;
 
@@ -441,7 +425,7 @@ test.describe('mobile dock and More menu', () => {
     const menu = page.getByRole('dialog', { name: 'More', exact: true });
     await expect(menu).toBeVisible();
     await expect(more).toHaveAttribute('aria-expanded', 'true');
-    await expect(menu.getByRole('listitem')).toHaveText([...destinations.map(([label]) => label), 'My Works', 'Public gallery']);
+    await expect(menu.getByRole('listitem')).toHaveText(['Canvas', 'Elements', 'My Works', 'Public gallery', 'Settings']);
     await menu.getByRole('button', { name: 'Close controls' }).click();
     await expect(drawer).toBeHidden();
 
@@ -463,8 +447,8 @@ test.describe('mobile dock and More menu', () => {
     }
 
     await expect(more).toHaveAttribute('aria-expanded', 'false');
-    await dock.getByRole('button', { name: 'Decor', exact: true }).click();
-    await expect(page.getByRole('dialog', { name: 'Decorations & Elements', exact: true })).toBeVisible();
+    await dock.getByRole('button', { name: 'Typography', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Typography', exact: true })).toBeVisible();
     await expect(more).toHaveAttribute('aria-expanded', 'false');
     await expect(more).not.toHaveClass(/bg-\(--app-accent-700\)/);
   });

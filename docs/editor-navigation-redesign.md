@@ -335,3 +335,8 @@ npm run test:e2e
 内容决定作品写什么，风格决定作品的气质，排版决定文字如何表达，画布决定作品的形制，元素决定作品的细节。模板和背景共享风格入口与素材资源，但操作范围明确分离。作品、图库、设置作为应用级导航独立于创作工具。
 
 本方案中的线框与交互属于设计目标；待实施项必须通过上述验收，不应被视为已存在的功能。
+
+
+## P1-B implementation status (2026-11-29)
+
+Implemented in the P1-B branch: five creation destinations, shared Style tabs, mobile typography-first dock and grouped More, navigation preference migration, eight locales. Automated verification is pending CI; real-user validation of the mobile layout remains outstanding. P2 background semantics, P3 element/typography restructuring and P4 are not included.

@@ -107,15 +107,16 @@ test('desktop and mobile paper selectors both receive the editor language', () =
   // Sidebar.tsx defines each panel once; the desktop rail and the mobile
   // drawer both show the groups declared in panelGroups.ts.
   const sidebar = readRepoFile('src/components/Sidebar.tsx');
-  const instances = [...sidebar.matchAll(/<BackgroundPanel\b([\s\S]*?)\/>/g)];
+  const style = readRepoFile('src/components/sidebar/StylePanel.tsx');
+  const instances = [...style.matchAll(/<BackgroundPanel\b([\s\S]*?)\/>/g)];
   assert.equal(instances.length, 1, 'the paper selector should be defined once for desktop and mobile');
   assert.match(instances[0][1], /\blanguage=\{language\}/, 'paper swatch labels need the current language');
 
   const groups = readRepoFile('src/components/sidebar/panelGroups.ts');
-  assert.match(groups, /\n\s*background:\s*\{[^}]*icon:/, 'the paper selector must have its own panel group');
+  assert.match(groups, /\n\s*style:\s*\{[^}]*icon:/, 'the paper selector must have its own panel group');
   const groupOrder = groups.match(/const PANEL_GROUP_ORDER\b[^=]*=\s*\[([^\]]*)\]/);
   assert.ok(groupOrder, 'panel order should be declared');
-  assert.match(groupOrder[1], /'background'/, 'the paper selector must be reachable from the rail and the mobile menus');
+  assert.match(groupOrder[1], /'style'/, 'the paper selector must be reachable from the rail and the mobile menus');
   // Both layouts render panels from the shared definition.
   assert.match(sidebar, /<SidebarRail\b/, 'desktop sidebar must render the navigation rail');
   assert.match(sidebar, /renderGroup\(desktopView\)/, 'desktop panel area must show the active panel');
@@ -158,10 +159,10 @@ test('desktop navigation rail is an accessible vertical tab list', () => {
   assert.match(rail, /role="tab"/);
   assert.match(rail, /aria-selected=/);
   assert.match(rail, /aria-controls=/);
-  assert.match(rail, /tabIndex=\{selected \? 0 : -1\}/);
+  assert.match(rail, /tabIndex=\{selected \|\|/);
   for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End']) assert.match(rail, new RegExp(key));
-  assert.match(sidebar, /role="tabpanel"/);
-  assert.match(sidebar, /aria-labelledby=\{getRailLabelId\(desktopView\)\}/);
+  assert.match(sidebar, /'tabpanel'/);
+  assert.match(sidebar, /aria-labelledby=\{getRailTabId\(desktopView\)\}/);
 });
 
 test('the selected LXGW WenKai family is defined by its local CSS', () => {
@@ -186,11 +187,11 @@ test('desktop rail carries the app mark and the panel column drops the brand hea
   assert.equal(brand.includes('role="tab"'), false);
 });
 
-test('desktop rail tabs are icon-only and application links sit outside the tab list', () => {
+test('desktop rail tabs have visible labels and application links sit outside the tab list', () => {
   const sidebar = readRepoFile('src/components/Sidebar.tsx');
   const rail = readRepoFile('src/components/sidebar/SidebarRail.tsx');
   // The label stays as the tab's accessible name (and names the tab panel) but is not shown.
-  assert.match(rail, /<span id=\{getRailLabelId\(view\)\} className="sr-only">\{t\(labelKey\)\}<\/span>/);
+  assert.match(rail, /<span id=\{getRailLabelId\(view\)\} className="[^"]*text-center[^"]*">\{t\(labelKey\)\}<\/span>/);
   assert.match(rail, /<RailTooltip>\{t\(titleKey\)\}<\/RailTooltip>/);
   const tooltip = rail.slice(rail.indexOf('function RailTooltip'));
   assert.match(tooltip, /aria-hidden="true"/, 'the tooltip repeats the accessible name');
