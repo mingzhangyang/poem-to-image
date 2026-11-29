@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { openPanel } from './helpers/sidebarNavigation';
+import { seedGracefulDraft } from './helpers/templateDraftFixture';
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/billing/packages', async (route) => {
@@ -96,13 +97,10 @@ test('presets update selected seal modes and preserve text/position through undo
 });
 
 for (const edit of ['mode', 'font'] as const) {
-  test(`built-in template keeps user-edited seal ${edit} across a language switch`, async ({ page }, testInfo) => {
+  test(`saved template draft keeps user-edited seal ${edit} across a language switch`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'chromium-mobile', 'Desktop settings flow');
-    // Restore an actual built-in template: its localized decorations must not
-    // replace an explicitly customized seal when the interface language changes.
-    await page.addInitScript(() => {
-      localStorage.setItem('poem-to-image.active-template', 'graceful-whitespace');
-    });
+    // Restore a saved scene with a seal; locale changes must preserve edits.
+    await seedGracefulDraft(page, 'zh-CN');
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await openPanel(page, '装饰');
     await expect(page.getByRole('checkbox', { name: '显示印章' })).toBeChecked();
@@ -127,9 +125,7 @@ for (const edit of ['mode', 'font'] as const) {
 
 test('pre-upgrade built-in draft retains its seal and legacy stroke when language changes', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === 'chromium-mobile', 'Desktop language settings flow');
-  await page.addInitScript(() => {
-    localStorage.setItem('poem-to-image.active-template', 'graceful-whitespace');
-  });
+  await seedGracefulDraft(page, 'zh-CN');
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.getByLabel('印章元素')).toBeVisible();
 

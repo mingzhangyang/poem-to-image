@@ -141,12 +141,13 @@ function BuiltInTemplateCard({ t, template, isActive, onApply, variant = 'compac
 
 /** Session-only filters and edit forms survive navigation and layout changes. */
 export function useTemplatePanelSession() {
+  const [personalOpen, setPersonalOpen] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [libraryCategory, setLibraryCategory] = useState<TranslationKey | 'all'>('all');
   const [librarySearch, setLibrarySearch] = useState('');
-  return { deletingId, setDeletingId, renamingId, setRenamingId, renameValue, setRenameValue, libraryCategory, setLibraryCategory, librarySearch, setLibrarySearch };
+  return { personalOpen, setPersonalOpen, deletingId, setDeletingId, renamingId, setRenamingId, renameValue, setRenameValue, libraryCategory, setLibraryCategory, librarySearch, setLibrarySearch };
 }
 
 export function TemplatesPanel({ t, templates, background, session }: TemplatesPanelProps) {

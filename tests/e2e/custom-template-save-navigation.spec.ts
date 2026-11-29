@@ -64,7 +64,7 @@ function panelRoot(page: Page) {
 }
 
 /** Unmounts the Templates panel and shows it again. */
-async function leaveAndReturnToTemplates(page: Page) {
+async function leaveAndReturnToTemplates(page: Page, tab: 'Templates' | 'Background') {
   if (isDesktopLayout(page)) {
     await openPanel(page, 'Content');
     await expect(page.getByPlaceholder('Template name...')).toHaveCount(0);
@@ -72,68 +72,105 @@ async function leaveAndReturnToTemplates(page: Page) {
     await page.locator('#mobile-controls-drawer').getByRole('button', { name: 'Close controls' }).first().click();
     await expect(page.locator('#mobile-controls-drawer')).toHaveCount(0);
   }
-  await openPanel(page, 'Templates');
+  await openPanel(page, tab);
 }
 
-async function startSave(page: Page, name: string) {
+async function startSave(page: Page, name: string, tab: 'Templates' | 'Background') {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await openPanel(page, 'Templates');
+  await openPanel(page, tab);
   const root = panelRoot(page);
   await root.getByRole('button', { name: 'Save as Template' }).click();
   await root.getByPlaceholder('Template name...').fill(name);
   await root.getByRole('button', { name: 'Save', exact: true }).click();
 }
 
-test('a pending cloud save stays guarded after leaving and returning to Templates', async ({ page }) => {
+for (const tab of ['Templates', 'Background'] as const) {
+  test(`a pending cloud save stays guarded after leaving and returning to ${tab}`, async ({ page }) => {
+    const cloud = await signInWithCloudTemplates(page);
+    await startSave(page, 'Pending Cloud Template', tab);
+    await expect.poll(() => cloud.posts).toBe(1);
+
+    await leaveAndReturnToTemplates(page, tab);
+    const root = panelRoot(page);
+    const nameInput = root.getByPlaceholder('Template name...');
+    const saveButton = root.getByRole('button', { name: 'Save', exact: true });
+    await expect(nameInput).toHaveValue('Pending Cloud Template');
+    await expect(nameInput).toBeDisabled();
+    await expect(saveButton).toBeDisabled();
+    await expect(root.getByRole('button', { name: 'My Templates', exact: true })).toBeDisabled();
+
+    // Navigating once more must not start a second creation either.
+    await leaveAndReturnToTemplates(page, tab);
+    await expect(panelRoot(page).getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+    await page.waitForTimeout(300);
+    expect(cloud.posts).toBe(1);
+
+    await cloud.release();
+    const cards = panelRoot(page).getByTestId('custom-template-card');
+    await expect(cards).toHaveCount(1);
+    await expect(cards.getByText('Pending Cloud Template', { exact: true })).toBeVisible();
+    await expect(panelRoot(page).getByPlaceholder('Template name...')).toHaveCount(0);
+    await expect(panelRoot(page).getByRole('button', { name: 'Save as Template' })).toBeVisible();
+    await expect(panelRoot(page).getByRole('button', { name: 'My Templates', exact: true })).toHaveAttribute('aria-expanded', 'true');
+    await expect(panelRoot(page).getByRole('button', { name: 'My Templates', exact: true })).toBeEnabled();
+    expect(cloud.posts).toBe(1);
+  });
+
+  test(`a failed cloud save keeps its typed name across ${tab} navigation for a deliberate retry`, async ({ page }) => {
+    const cloud = await signInWithCloudTemplates(page);
+    await startSave(page, 'Retry Me', tab);
+    await expect.poll(() => cloud.posts).toBe(1);
+
+    await leaveAndReturnToTemplates(page, tab);
+    await cloud.release(500);
+    const root = panelRoot(page);
+    await expect(root.getByText('The server may already have saved the change', { exact: false })).toBeVisible();
+    const nameInput = root.getByPlaceholder('Template name...');
+    await expect(nameInput).toHaveValue('Retry Me');
+    await expect(nameInput).toBeEnabled();
+
+    await leaveAndReturnToTemplates(page, tab);
+    await expect(panelRoot(page).getByPlaceholder('Template name...')).toHaveValue('Retry Me');
+    await expect(panelRoot(page).getByTestId('custom-template-card')).toHaveCount(0);
+    expect(cloud.posts).toBe(1);
+
+    await panelRoot(page).getByRole('button', { name: 'Save', exact: true }).click();
+    await expect.poll(() => cloud.posts).toBe(2);
+    await cloud.release();
+    const cards = panelRoot(page).getByTestId('custom-template-card');
+    await expect(cards).toHaveCount(1);
+    await expect(cards.getByText('Retry Me', { exact: true })).toBeVisible();
+  });
+}
+
+test('personal template disclosure is keyboard-operable and locked while naming a save', async ({ page }) => {
   const cloud = await signInWithCloudTemplates(page);
-  await startSave(page, 'Pending Cloud Template');
-  await expect.poll(() => cloud.posts).toBe(1);
-
-  await leaveAndReturnToTemplates(page);
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await openPanel(page, 'Templates');
   const root = panelRoot(page);
-  const nameInput = root.getByPlaceholder('Template name...');
-  const saveButton = root.getByRole('button', { name: 'Save', exact: true });
-  await expect(nameInput).toHaveValue('Pending Cloud Template');
-  await expect(nameInput).toBeDisabled();
-  await expect(saveButton).toBeDisabled();
+  const disclosure = root.getByRole('button', { name: 'My Templates', exact: true });
+  const section = root.getByRole('region', { name: 'My Templates', exact: true });
+  await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+  await disclosure.press('Enter');
+  await expect(section).toBeVisible();
+  await disclosure.press('Space');
+  await expect(section).toHaveCount(0);
 
-  // Navigating once more must not start a second creation either.
-  await leaveAndReturnToTemplates(page);
-  await expect(panelRoot(page).getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
-  await page.waitForTimeout(300);
-  expect(cloud.posts).toBe(1);
-
-  await cloud.release();
-  const cards = panelRoot(page).getByTestId('custom-template-card');
-  await expect(cards).toHaveCount(1);
-  await expect(cards.getByText('Pending Cloud Template', { exact: true })).toBeVisible();
-  await expect(panelRoot(page).getByPlaceholder('Template name...')).toHaveCount(0);
-  await expect(panelRoot(page).getByRole('button', { name: 'Save as Template' })).toBeVisible();
-  expect(cloud.posts).toBe(1);
-});
-
-test('a failed cloud save keeps its typed name across navigation for a deliberate retry', async ({ page }) => {
-  const cloud = await signInWithCloudTemplates(page);
-  await startSave(page, 'Retry Me');
-  await expect.poll(() => cloud.posts).toBe(1);
-
-  await leaveAndReturnToTemplates(page);
-  await cloud.release(500);
-  const root = panelRoot(page);
-  await expect(root.getByText('The server may already have saved the change', { exact: false })).toBeVisible();
-  const nameInput = root.getByPlaceholder('Template name...');
-  await expect(nameInput).toHaveValue('Retry Me');
-  await expect(nameInput).toBeEnabled();
-
-  await leaveAndReturnToTemplates(page);
-  await expect(panelRoot(page).getByPlaceholder('Template name...')).toHaveValue('Retry Me');
-  await expect(panelRoot(page).getByTestId('custom-template-card')).toHaveCount(0);
-  expect(cloud.posts).toBe(1);
-
-  await panelRoot(page).getByRole('button', { name: 'Save', exact: true }).click();
-  await expect.poll(() => cloud.posts).toBe(2);
-  await cloud.release();
-  const cards = panelRoot(page).getByTestId('custom-template-card');
-  await expect(cards).toHaveCount(1);
-  await expect(cards.getByText('Retry Me', { exact: true })).toBeVisible();
+  await root.getByRole('button', { name: 'Save as Template' }).click();
+  const name = root.getByPlaceholder('Template name...');
+  await name.fill('Unsaved name');
+  await expect(disclosure).toBeDisabled();
+  await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+  await disclosure.click({ force: true });
+  await disclosure.focus();
+  await expect(disclosure).not.toBeFocused();
+  await expect(name).toHaveValue('Unsaved name');
+  await expect(section).toBeVisible();
+  await section.getByRole('button', { name: 'Close controls' }).click();
+  await expect(name).toHaveCount(0);
+  await expect(disclosure).toBeEnabled();
+  await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+  await disclosure.click();
+  await expect(section).toHaveCount(0);
+  expect(cloud.posts).toBe(0);
 });

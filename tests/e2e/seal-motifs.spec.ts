@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { openPanel } from './helpers/sidebarNavigation';
+import { seedGracefulDraft } from './helpers/templateDraftFixture';
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/billing/packages', async (route) => {
@@ -46,9 +47,7 @@ test('motif mode preserves underlying text across selection, reload and returnin
 
 test('switching zh-CN to zh-TW does not replace a template stamp with a chosen motif', async ({ page }, info) => {
   test.skip(info.project.name === 'chromium-mobile', 'Desktop settings flow');
-  await page.addInitScript(() => {
-    localStorage.setItem('poem-to-image.active-template', 'graceful-whitespace');
-  });
+  await seedGracefulDraft(page, 'zh-CN');
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await openPanel(page, '装饰');
   await expect(page.getByRole('checkbox', { name: '显示印章' })).toBeChecked();

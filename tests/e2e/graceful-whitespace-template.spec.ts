@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openPanel } from './helpers/sidebarNavigation';
+import { seedGracefulDraft } from './helpers/templateDraftFixture';
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/billing/packages', async (route) => {
@@ -17,15 +18,6 @@ async function openTemplates(page: Page) {
   await openPanel(page, 'Templates');
 }
 
-/** A historical full-template selection still restores on first load. */
-async function seedLegacyGraceful(page: Page) {
-  await page.addInitScript(() => {
-    if (sessionStorage.getItem('legacy-graceful-seeded')) return;
-    sessionStorage.setItem('legacy-graceful-seeded', 'true');
-    localStorage.setItem('poem-to-image.active-template', 'graceful-whitespace');
-  });
-}
-
 async function applyGracefulWhitespace(page: Page) {
   await openTemplates(page);
   await page.getByRole('button', { name: /^Browse all backgrounds \(/ }).click();
@@ -41,8 +33,8 @@ async function applyGracefulWhitespace(page: Page) {
   await expect(library).toBeHidden();
 }
 
-test('legacy Latin Graceful Whitespace retains a handwritten signature and survives background selection and reload', async ({ page }) => {
-  await seedLegacyGraceful(page);
+test('a saved Latin Graceful Whitespace draft retains a handwritten signature and survives background selection and reload', async ({ page }) => {
+  await seedGracefulDraft(page, 'en');
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await applyGracefulWhitespace(page);
   const signature = page.getByLabel('Signature element');
@@ -75,7 +67,7 @@ test('legacy Latin Graceful Whitespace retains a handwritten signature and survi
 });
 
 test('a personal template keeps its handwriting; changing background preserves it and applying the copy restores paper', async ({ page }) => {
-  await seedLegacyGraceful(page);
+  await seedGracefulDraft(page, 'en');
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await applyGracefulWhitespace(page);
   const signature = page.getByLabel('Signature element');
@@ -90,9 +82,7 @@ test('a personal template keeps its handwriting; changing background preserves i
     const saved = copies.find((copy: { name: string }) => copy.name === 'Graceful Copy');
     return [saved?.decorations?.showStamp, saved?.decorations?.signatures?.[0]?.text, saved?.decorations?.signatures?.[0]?.font];
   })).toEqual([false, 'the poet', 'Mr Dafoe']);
-  await expect.poll(() => page.evaluate(() =>
-    localStorage.getItem('poem-to-image.active-template'),
-  )).toBe(null);
+  await expect(page.getByTestId('custom-template-card').getByText('Graceful Copy', { exact: true })).toBeVisible();
   await expect(signature).toBeVisible();
 
   await page.getByRole('button', { name: /^Browse all backgrounds \(/ }).click();
