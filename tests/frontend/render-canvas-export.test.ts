@@ -639,3 +639,27 @@ test('renders full-resolution ornaments on either side of the poem at 2x', async
   assert.ok(trace.some(op => op.op === 'scale' && op.args[0] === -1));
   assert.ok(requestedImages.includes(ornament.imageUrl));
 });
+
+test('vertical poem blocks export from right to left, then top to bottom', async () => {
+  const base = makeScene();
+  await renderCanvasExport({
+    ...base,
+    typography: {
+      ...base.typography,
+      poem: { title: '', author: '', body: '甲\n乙\n丙\n丁', sourceNote: '' },
+      writingMode: 'vertical-rl',
+      poemStyle: { ...base.typography.poemStyle, bodyVerticalBlocks: 2, bodyVerticalBlockGap: 40 },
+    },
+  });
+  const trace = mainTrace();
+  assert.equal(fillTextString(trace), '甲乙丙丁');
+  const positions = trace.flatMap((op, i) => op.op === 'fillText'
+    ? [trace.slice(0, i).reverse().find(previous => previous.op === 'translate')!.args.map(Number)]
+    : []);
+  assert.equal(positions.length, 4);
+  assert.ok(positions[0][0] > positions[1][0]);
+  assert.equal(positions[0][0], positions[2][0]);
+  assert.equal(positions[0][1], positions[1][1]);
+  assert.ok(positions[2][1] > positions[0][1] + 40);
+  assert.equal(positions[2][1], positions[3][1]);
+});

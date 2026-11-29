@@ -232,6 +232,8 @@ function isDraftState(value: unknown): value is EditorDraftState {
       'sourceLetterSpacing', 'sourceGap'])
     // Optional for drafts written before per-layer body sizing was added.
     || !optionalField(poemStyle, 'bodyScale', 'number')
+    || !optionalField(poemStyle, 'bodyVerticalBlocks', 'number')
+    || !optionalField(poemStyle, 'bodyVerticalBlockGap', 'number')
     || !['titleFontWeight', 'bodyFontWeight', 'authorFontWeight', 'sourceFontWeight']
       .every((field) => isOptionalLayerWeight(poemStyle[field]))) return false;
   if (!hasFields(value, [], ['canvasWidth', 'canvasHeight'])

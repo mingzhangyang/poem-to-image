@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { AlignCenter, AlignLeft, AlignRight, ChevronDown, ChevronRight, LayoutTemplate, Text, TextCursorInput } from 'lucide-react';
 import { getOtherFontOptions, getRecommendedFontOptions } from '../../fontOptions';
 import { getVerifiedSealFont } from '../../sealFontSources';
+import { normalizeVerticalBlockCount, normalizeVerticalBlockGap } from '../../poemStyle';
 import type { Language } from '../../translations';
 import type { ContentSectionProps, FontWeight, TextAlign, TranslateFn, TypographySectionProps, WritingMode } from '../../types';
 import { ControlSection } from '../ControlSection';
@@ -10,13 +11,17 @@ interface TypographyPanelProps {
   language: Language;
   t: TranslateFn;
   typography: TypographySectionProps;
-  content: Pick<ContentSectionProps, 'poemStyle' | 'onPoemStyleChange'>;
+  content: Pick<ContentSectionProps, 'poem' | 'poemStyle' | 'onPoemStyleChange'>;
 }
 
 export function TypographyPanel({ language, t, typography, content }: TypographyPanelProps) {
   const lineHeightId = useId();
   const bodyPitchId = useId();
   const isVertical = typography.writingMode === 'vertical-rl';
+  const verticalBlocks = normalizeVerticalBlockCount(content.poemStyle.bodyVerticalBlocks);
+  const verticalBlockGap = normalizeVerticalBlockGap(content.poemStyle.bodyVerticalBlockGap);
+  const showSingleLineSplits = isVertical && !content.poem.body.trim().includes('\n');
+  const columnGapLabel = t(isVertical ? 'verticalLineGap' : 'columnGap');
   const recommendedFonts = getRecommendedFontOptions(language);
   const otherFonts = getOtherFontOptions(language);
   const fontName = typography.fontFamily
@@ -29,7 +34,8 @@ export function TypographyPanel({ language, t, typography, content }: Typography
     typography.lineHeight !== 1.8 ||
     typography.letterSpacing !== 4 ||
     typography.columns !== 1 ||
-    typography.columnGap !== 32
+    typography.columnGap !== 32 ||
+    (isVertical && (verticalBlocks !== 1 || verticalBlockGap !== 32))
   );
   const [isLayoutOpen, setIsLayoutOpen] = useState(hasAdvancedLayoutAdjustments);
 
@@ -170,7 +176,7 @@ export function TypographyPanel({ language, t, typography, content }: Typography
             <span className="min-w-0">
               <span className="block text-xs font-semibold uppercase tracking-[0.18em] text-(--app-accent-500)">{t('layout')}</span>
               <span className="mt-1 block text-xs text-(--app-accent-500)">
-                {typography.padding}px · {typography.lineHeight} · {typography.columns} {t('columns')}
+                {typography.padding}px · {typography.lineHeight} · {isVertical ? verticalBlocks : typography.columns} {t(isVertical ? 'verticalBlockCount' : 'columns')}
               </span>
             </span>
             <span className="shrink-0 rounded-full border border-[rgba(34,48,52,0.08)] bg-white p-1 text-(--app-accent-600)">
@@ -242,10 +248,46 @@ export function TypographyPanel({ language, t, typography, content }: Typography
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-(--app-accent-500) mb-1">{t('columns')} ({typography.columns})</label>
+                  <label className="block text-xs text-(--app-accent-500) mb-1">{t(isVertical ? 'verticalBlockCount' : 'columns')} ({isVertical ? verticalBlocks : typography.columns})</label>
                   <input
                     type="range"
-                    aria-label={t('columns')}
+                    aria-label={t(isVertical ? 'verticalBlockCount' : 'columns')}
+                    aria-valuetext={String(isVertical ? verticalBlocks : typography.columns)}
+                    min="1"
+                    max="4"
+                    value={isVertical ? verticalBlocks : typography.columns}
+                    onChange={(event) => {
+                      const value = Number(event.target.value);
+                      if (isVertical) content.onPoemStyleChange({ bodyVerticalBlocks: value });
+                      else typography.onColumnsChange(value);
+                    }}
+                    className="app-range"
+                  />
+                </div>
+              </div>
+
+              {isVertical && verticalBlocks > 1 ? (
+                <div>
+                  <label className="block text-xs text-(--app-accent-500) mb-1">{t('verticalBlockGap')} ({verticalBlockGap}px)</label>
+                  <input
+                    type="range"
+                    aria-label={t('verticalBlockGap')}
+                    aria-valuetext={`${verticalBlockGap}px`}
+                    min="0"
+                    max="200"
+                    value={verticalBlockGap}
+                    onChange={(event) => content.onPoemStyleChange({ bodyVerticalBlockGap: Number(event.target.value) })}
+                    className="app-range"
+                  />
+                </div>
+              ) : null}
+
+              {showSingleLineSplits ? (
+                <div>
+                  <label className="block text-xs text-(--app-accent-500) mb-1">{t('verticalSingleLineColumns')} ({typography.columns})</label>
+                  <input
+                    type="range"
+                    aria-label={t('verticalSingleLineColumns')}
                     aria-valuetext={String(typography.columns)}
                     min="1"
                     max="4"
@@ -254,13 +296,13 @@ export function TypographyPanel({ language, t, typography, content }: Typography
                     className="app-range"
                   />
                 </div>
-              </div>
+              ) : null}
 
               <div>
-                <label className="block text-xs text-(--app-accent-500) mb-1">{t('columnGap')} ({typography.columnGap}px)</label>
+                <label className="block text-xs text-(--app-accent-500) mb-1">{columnGapLabel} ({typography.columnGap}px)</label>
                 <input
                   type="range"
-                  aria-label={t('columnGap')}
+                  aria-label={columnGapLabel}
                   aria-valuetext={`${typography.columnGap}px`}
                   min="0"
                   max="100"

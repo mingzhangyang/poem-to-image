@@ -508,6 +508,7 @@ export function PoemContent({
               {poemLayout.sections.map((section) => (
                 <div
                   key={section.key}
+                  data-poem-section={section.key}
                   className="absolute left-0 top-0"
                   style={{
                     left: `${section.x}px`,
