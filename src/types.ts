@@ -83,6 +83,7 @@ export type EditorTemplateId =
   | 'chrysanthemum-brush'
   | 'western-pass'
   | 'listening-to-rain'
+  | 'xunyang-autumn-moon'
   | 'modern-minimal'
   | 'minimal-rice-paper'
   | 'minimal-parchment'

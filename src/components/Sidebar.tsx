@@ -134,7 +134,7 @@ export function Sidebar({
           />
         );
       case 'typography':
-        return <TypographyPanel language={language} t={t} typography={typography} />;
+        return <TypographyPanel language={language} t={t} typography={typography} content={content} />;
       case 'decorations':
         return <DecorationsPanel t={t} decorations={decorations} />;
     }

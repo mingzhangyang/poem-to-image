@@ -258,7 +258,7 @@ function getRotatedRunDrawOffset(measurer: TextLayoutMeasurer, text: string, let
   const startX = -visualWidth / 2 + actualLeft;
   // After a 90-degree rotation, horizontal ink coordinates become vertical
   // ink bounds. Canvas paints per character only with positive spacing.
-  const ink = letterSpacing > 0
+  const ink = letterSpacing !== 0
     ? measureHorizontalVisualBounds(measurer, text, letterSpacing)
     : { left: -actualLeft, right: actualRight };
 
@@ -468,7 +468,7 @@ function createVerticalTextLayout(input: TextLayoutInput, measurer: TextLayoutMe
         const advance = segment.sideways
           ? Math.max(input.fontSize, measureTextWidth(measurer, segment.text, input.letterSpacing))
           : input.fontSize * input.lineHeight;
-        return total + advance + (index === segments.length - 1 ? 0 : input.letterSpacing);
+        return total + advance + (index === segments.length - 1 ? 0 : Math.max(input.letterSpacing, -advance * 0.5));
       }, 0);
       return { segments, height: Math.max(input.fontSize, height) };
     });
@@ -530,7 +530,7 @@ function createVerticalTextLayout(input: TextLayoutInput, measurer: TextLayoutMe
           inkTopY: metrics.inkTopY,
           inkBottomY: metrics.inkBottomY,
         });
-        cursorY += advance + (segmentIndex === lineLayout.segments.length - 1 ? 0 : input.letterSpacing);
+        cursorY += advance + (segmentIndex === lineLayout.segments.length - 1 ? 0 : Math.max(input.letterSpacing, -advance * 0.5));
       });
     });
     currentGroupRight -= columnGap;

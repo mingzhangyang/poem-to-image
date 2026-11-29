@@ -70,6 +70,16 @@ export const templatePoemStyleOverrides: Partial<Record<EditorTemplateId, Partia
   'bamboo-brush': illustratedPoemStyles,
   'chrysanthemum-brush': illustratedPoemStyles,
   'western-pass': illustratedPoemStyles,
+  'xunyang-autumn-moon': {
+    'en': { bodyLineHeight: 1, bodyLetterSpacing: 0, bodyAlign: 'left', titleLineHeight: 1.1, titleLetterSpacing: 0, authorLineHeight: 1.1, authorLetterSpacing: 0 },
+    'zh-CN': { bodyLineHeight: 1, bodyLetterSpacing: 0, bodyAlign: 'left', titleLineHeight: 1.1, titleLetterSpacing: 0, authorLineHeight: 1.1, authorLetterSpacing: 0 },
+    'zh-TW': { bodyLineHeight: 1, bodyLetterSpacing: 0, bodyAlign: 'left', titleLineHeight: 1.1, titleLetterSpacing: 0, authorLineHeight: 1.1, authorLetterSpacing: 0 },
+    'ja': { bodyLineHeight: 1, bodyLetterSpacing: 0, bodyAlign: 'left', titleLineHeight: 1.1, titleLetterSpacing: 0, authorLineHeight: 1.1, authorLetterSpacing: 0 },
+    'ko': { bodyLineHeight: 1, bodyLetterSpacing: 0, bodyAlign: 'left', titleLineHeight: 1.1, titleLetterSpacing: 0, authorLineHeight: 1.1, authorLetterSpacing: 0 },
+    'es': { bodyLineHeight: 1, bodyLetterSpacing: 0, bodyAlign: 'left', titleLineHeight: 1.1, titleLetterSpacing: 0, authorLineHeight: 1.1, authorLetterSpacing: 0 },
+    'fr': { bodyLineHeight: 1, bodyLetterSpacing: 0, bodyAlign: 'left', titleLineHeight: 1.1, titleLetterSpacing: 0, authorLineHeight: 1.1, authorLetterSpacing: 0 },
+    'de': { bodyLineHeight: 1, bodyLetterSpacing: 0, bodyAlign: 'left', titleLineHeight: 1.1, titleLetterSpacing: 0, authorLineHeight: 1.1, authorLetterSpacing: 0 },
+  },
   'listening-to-rain': {
     'zh-CN': { titleScale: 1.12, titleBodyGap: 26, bodyLineHeight: 1.72, bodyLetterSpacing: 3, authorScale: 0.8, authorBodyGap: 18, sourceScale: 0.68 },
     'zh-TW': { titleScale: 1.12, titleBodyGap: 26, bodyLineHeight: 1.72, bodyLetterSpacing: 3, authorScale: 0.8, authorBodyGap: 18, sourceScale: 0.68 },

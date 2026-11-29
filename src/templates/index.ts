@@ -66,6 +66,7 @@ const CURATED_EDITOR_TEMPLATE_IDS: EditorTemplateId[] = [
   'chrysanthemum-brush',
   'western-pass',
   'listening-to-rain',
+  'xunyang-autumn-moon',
   'postcard-vintage-travel',
   'postcard-poetry-minimal',
   'postcard-botanical',

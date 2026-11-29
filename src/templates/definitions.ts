@@ -3,6 +3,7 @@ import type { EditorTemplateDefinition } from '../types';
 import { illustratedTemplates } from './illustrated';
 import { postcardTemplates } from './postcards';
 import { premiumPostcardTemplates } from './premium-postcards';
+import { xunyangAutumnMoonTemplates } from './xunyang-autumn-moon';
 import { listeningToRainTemplates } from './listening-to-rain';
 import { minimalTemplates } from './minimal';
 
@@ -11,6 +12,7 @@ export const ALL_EDITOR_TEMPLATES: EditorTemplateDefinition[] = [
   ...postcardTemplates,
   ...premiumPostcardTemplates,
   ...listeningToRainTemplates,
+  ...xunyangAutumnMoonTemplates,
   ...minimalTemplates,
   {
     id: 'parchment-scroll',

@@ -80,7 +80,7 @@ export function TemplatePreview({
   const [failedPreviewImage, setFailedPreviewImage] = useState<string | null>(null);
   const candidatePreviewImage = showLiveClassicPreview ? undefined : template.previewImage;
   const previewImage = candidatePreviewImage !== failedPreviewImage ? candidatePreviewImage : undefined;
-  const objectFit = template.background.backgroundSize === 'stretch'
+  const objectFit = template.id === 'xunyang-autumn-moon' ? 'contain' : template.background.backgroundSize === 'stretch'
     ? 'fill'
     : (template.background.backgroundSize ?? 'cover');
   const backgroundStyle: CSSProperties = previewImage
@@ -117,8 +117,8 @@ export function TemplatePreview({
             color: template.typography.textColor,
             fontFamily: template.typography.fontFamily,
             fontSize: template.typography.writingMode === 'vertical-rl' ? '16px' : '17px',
-            lineHeight: 1.75,
-            letterSpacing: template.typography.writingMode === 'vertical-rl' ? '2px' : '1px',
+            lineHeight: template.id === 'xunyang-autumn-moon' ? 1.15 : 1.75,
+            letterSpacing: template.id === 'xunyang-autumn-moon' ? '0px' : template.typography.writingMode === 'vertical-rl' ? '2px' : '1px',
             writingMode: template.typography.writingMode,
             textAlign: 'center',
             textShadow: getPreviewTextShadow(template),

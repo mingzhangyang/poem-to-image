@@ -135,7 +135,7 @@ function LayerControlCard({
             <input
               id={`${controlId}-line-height`}
               type="range"
-              min="1"
+              min="0.85"
               max="3"
               step="0.05"
               value={lineHeight}
@@ -154,7 +154,7 @@ function LayerControlCard({
             <input
               id={`${controlId}-letter-spacing`}
               type="range"
-              min="0"
+              min="-8"
               max="20"
               step="1"
               value={letterSpacing}

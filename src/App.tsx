@@ -211,6 +211,7 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
       poemStyle,
       editorDocument,
       applyEditorTemplate: editorCommands.applyTemplate,
+      selectCanvasPreset: editorCommands.selectCanvasPreset,
       showPanel,
       customTemplates,
     });
