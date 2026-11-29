@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Ellipsis, Images, X } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Ellipsis, X } from 'lucide-react';
+import { EditorRouteLink } from './sidebar/EditorRouteLink';
 import type { SidebarPanel, SidebarProps } from '../types';
 import { BackgroundPanel } from './sidebar/BackgroundPanel';
 import { CanvasSizePanel } from './sidebar/CanvasSizePanel';
 import { ContentPanel } from './sidebar/ContentPanel';
 import { DecorationsPanel } from './sidebar/DecorationsPanel';
-import { EXPORT_ITEM, PANEL_GROUP_ORDER, PANEL_GROUPS, SETTINGS_ITEM, isPanelGroup, type NavigationItem } from './sidebar/panelGroups';
+import { APPLICATION_LINKS, EXPORT_ITEM, PANEL_GROUP_ORDER, PANEL_GROUPS, SETTINGS_ITEM, isPanelGroup, type NavigationItem } from './sidebar/panelGroups';
 import { SettingsPanel } from './sidebar/SettingsPanel';
 import { SidebarFooter } from './sidebar/SidebarFooter';
 import { SidebarHeader } from './sidebar/SidebarHeader';
-import { RailBrand, RailGalleryLink, SidebarRail, getRailLabelId } from './sidebar/SidebarRail';
+import { RailApplicationLinks, RailBrand, SidebarRail, getRailLabelId } from './sidebar/SidebarRail';
 import { TemplatesPanel } from './sidebar/TemplatesPanel';
 import { TypographyPanel } from './sidebar/TypographyPanel';
 import { useDialogA11y } from '../hooks/useDialogA11y';
@@ -62,7 +62,8 @@ export function Sidebar({
   isExporting,
   isSharing,
   canShare,
-}: SidebarProps) {
+  canLeaveEditor,
+}: SidebarProps & { canLeaveEditor: () => boolean }) {
   const [activeMobilePanel, setActiveMobilePanel] = useState<MobilePanel | null>(null);
   const isMobileControlsOpen = activeMobilePanel !== null;
   const mobileDialogRef = useRef<HTMLElement>(null);
@@ -163,15 +164,18 @@ export function Sidebar({
           </li>
         );
       })}
-      <li>
-        <Link
-          to="/gallery"
-          className="flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-sm font-medium text-(--app-accent-800) transition-colors hover:bg-[rgba(237,244,243,0.8)] active:bg-[rgba(237,244,243,0.8)]"
-        >
-          <Images aria-hidden="true" className="h-5 w-5 shrink-0 text-(--app-accent-600)" />
-          <span>{t('publicGallery')}</span>
-        </Link>
-      </li>
+      {APPLICATION_LINKS.map(({ to, icon: Icon, titleKey }) => (
+        <li key={to}>
+          <EditorRouteLink
+            to={to}
+            canLeaveEditor={canLeaveEditor}
+            className="flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-sm font-medium text-(--app-accent-800) transition-colors hover:bg-[rgba(237,244,243,0.8)] active:bg-[rgba(237,244,243,0.8)]"
+          >
+            <Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-(--app-accent-600)" />
+            <span>{t(titleKey)}</span>
+          </EditorRouteLink>
+        </li>
+      ))}
     </ul>
   );
 
@@ -321,7 +325,7 @@ export function Sidebar({
 
       {/* Desktop sidebar: an opaque column holding the navigation rail and the active panel, flat against the page */}
       <aside className="hidden lg:flex lg:order-1 lg:h-screen shrink-0 bg-(--app-surface-strong) border-r border-[rgba(34,48,52,0.08)] z-10 flex-row">
-        <div className="flex w-16 shrink-0 flex-col border-r border-[rgba(34,48,52,0.06)] bg-(--app-surface) [@media(max-height:34rem)]:overflow-y-auto">
+        <div className="flex w-16 shrink-0 flex-col border-r border-[rgba(34,48,52,0.06)] bg-(--app-surface) overflow-y-auto">
           <RailBrand t={t} />
           <SidebarRail
             t={t}
@@ -330,7 +334,7 @@ export function Sidebar({
             panelId={DESKTOP_PANEL_ID}
             badges={{ decorations: placedDecorationCount }}
           />
-          <RailGalleryLink t={t} />
+          <RailApplicationLinks t={t} canLeaveEditor={canLeaveEditor} />
         </div>
         <div className="flex min-w-0 flex-col lg:w-[320px] xl:w-[360px]">
           <div

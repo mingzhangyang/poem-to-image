@@ -115,6 +115,12 @@ test('a stale tab cannot overwrite the more recently saved editor revision', asy
   await staleTab.getByPlaceholder('Title').fill('Different changes from second tab');
   await staleTab.getByRole('button', { name: 'Done' }).click();
   await expect(staleTab.getByRole('alert')).toContainText('Another tab saved a newer artwork');
+  staleTab.once('dialog', async (dialog) => {
+    expect(dialog.message()).toContain('Another tab saved a newer artwork');
+    await dialog.dismiss();
+  });
+  await staleTab.getByRole('link', { name: 'My Works', exact: true }).click();
+  await expect(staleTab).toHaveURL(/\/$/);
   await expect.poll(async () => (await readDraft(staleTab))?.scene.poem.title).toBe('Saved by first tab');
   await staleTab.close();
 });
@@ -320,19 +326,24 @@ test('dirty artwork survives a failed detached save during same-tab navigation',
   await page.getByPlaceholder('Title').fill('Not yet on disk');
   await page.getByRole('button', { name: 'Done' }).click();
 
-  // Simulate a React Router navigation, NOT a full reload. Router unmounts
-  // the editor without a beforeunload event or a durable binary checkpoint.
-  await page.evaluate(() => {
-    history.pushState({}, '', '/about');
-    window.dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
+  // Navigate via the new application link, not a full reload.
+  // A known failed save requires an explicit choice, with cancel staying put.
+  await expect(page.getByRole('alert')).toContainText('latest changes have not been saved');
+  const works = page.getByRole('link', { name: 'My Works', exact: true });
+  page.once('dialog', async (dialog) => {
+    expect(dialog.message()).toContain('Leave the editor anyway?');
+    await dialog.dismiss();
   });
-  await expect(page).toHaveURL(/\/about$/);
-  await expect(page.getByRole('heading', { name: 'InkPoem' })).toBeVisible();
+  await works.click();
+  await expect(page).toHaveURL(/\/$/);
+  page.once('dialog', (dialog) => dialog.accept());
+  await works.click();
+  await expect(page).toHaveURL(/\/library$/);
   await page.waitForTimeout(750); // Let the detached save fail while away.
 
   // The editor must hydrate from the retained scene while IndexedDB is STILL
   // unavailable; otherwise recovery depends on the very storage that failed.
-  await page.locator('a[href="/"]').first().click();
+  await page.goBack();
   await expect(page.getByRole('button', { name: 'Open Editor' })).toBeVisible();
   await expect(page.getByLabel('Body').getByText('Not yet on disk')).toBeVisible();
   const restoredBackground = page.locator('[data-export-layer="background"]').first();
@@ -428,3 +439,15 @@ for (const invalidAssetLocation of ['background', 'logo'] as const) {
     await expect.poll(async () => (await readDraft(page))?.revision).toBe(revision);
   });
 }
+
+
+test('an immediate edit survives a visit to My Works before the draft debounce', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await openPanel(page, 'Content');
+  await page.getByRole('textbox', { name: 'Title', exact: true }).fill('Direct library round trip');
+  await page.getByRole('link', { name: 'My Works', exact: true }).click();
+  await expect(page).toHaveURL(/\/library$/);
+  await page.goBack();
+  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('Direct library round trip');
+  await expect.poll(async () => (await readDraft(page))?.scene.poem.title).toBe('Direct library round trip');
+});

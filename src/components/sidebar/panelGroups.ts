@@ -1,4 +1,4 @@
-import { Download, LayoutTemplate, Maximize, Palette, Settings, Sparkles, Stamp, Type, type LucideIcon } from 'lucide-react';
+import { Download, FolderOpen, Images, LayoutTemplate, Maximize, Palette, Settings, Sparkles, Stamp, Type, type LucideIcon } from 'lucide-react';
 import type { TranslationKey } from '../../translations';
 import type { SidebarPanel } from '../../types';
 
@@ -31,6 +31,15 @@ export const PANEL_GROUP_ORDER: readonly SidebarPanel[] = [
 
 /** Panel shown on a first visit. */
 export const DEFAULT_PANEL_GROUP: SidebarPanel = 'content';
+
+/** App-level destinations leave the editor and must remain links, not panel tabs. */
+export interface ApplicationLink extends NavigationItem {
+  to: '/library' | '/gallery';
+}
+export const APPLICATION_LINKS: readonly ApplicationLink[] = [
+  { to: '/library', icon: FolderOpen, labelKey: 'myWorksShort', titleKey: 'myWorks' },
+  { to: '/gallery', icon: Images, labelKey: 'publicGalleryShort', titleKey: 'publicGallery' },
+];
 
 export const SETTINGS_ITEM: NavigationItem = { icon: Settings, labelKey: 'settings', titleKey: 'settings' };
 export const EXPORT_ITEM: NavigationItem = { icon: Download, labelKey: 'quickExport', titleKey: 'exportAndShare' };
