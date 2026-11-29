@@ -116,6 +116,26 @@
     ]
   },
   {
+    "id": "silvergrass",
+    "name_zh": "荻花",
+    "name_en": "Silvergrass",
+    "category": "花木",
+    "moods": [
+      "秋意",
+      "孤寂",
+      "清雅"
+    ],
+    "default_anchor": "bl",
+    "default_scale": 0.24,
+    "file": "/ornaments/silvergrass.svg",
+    "content": [
+      0.012,
+      0.051,
+      0.889,
+      0.951
+    ]
+  },
+  {
     "id": "wild-rose",
     "name_zh": "野蔷薇",
     "name_en": "Wild Rose",

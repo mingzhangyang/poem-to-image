@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="stem" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#3c4841"/><stop offset="1" stop-color="#a49370"/></linearGradient>
+    <linearGradient id="leaf" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#43564d"/><stop offset="1" stop-color="#9d987c"/></linearGradient>
+    <linearGradient id="plume" x1="0" y1="1" x2="0.35" y2="0"><stop stop-color="#a28d69"/><stop offset="0.6" stop-color="#d5c5a5"/><stop offset="1" stop-color="#ece3cc"/></linearGradient>
+    <g id="panicle" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M0 0 C-3 -32 0 -67 27 -109" stroke="#ac9773" stroke-width="1.5"/>
+      <g stroke="url(#plume)" stroke-width="1.5">
+        <path d="M0 -4 Q-26 -17 -40 -51 Q-27 -31 -8 -22 M0 -10 Q17 -30 37 -57 Q24 -30 2 -19 M-1 -17 Q-33 -37 -43 -70 Q-28 -43 -5 -32 M0 -24 Q21 -43 45 -77 Q32 -45 4 -34 M1 -32 Q-23 -51 -32 -83 Q-17 -60 3 -45 M4 -41 Q28 -61 49 -91 Q34 -60 8 -49 M7 -49 Q-16 -68 -14 -99 Q-6 -77 12 -61 M11 -58 Q34 -76 50 -105 Q38 -79 15 -65 M16 -68 Q2 -88 7 -112 Q13 -94 20 -77 M21 -81 Q40 -96 48 -118 Q40 -101 24 -88 M25 -91 Q19 -108 28 -128 Q28 -113 27 -99"/>
+      </g>
+      <g stroke="#e4d9be" stroke-width="1.05" opacity=".92">
+        <path d="M-12 -23 Q-34 -38 -42 -60 M-19 -32 Q-39 -44 -47 -61 M-15 -41 Q-29 -58 -35 -79 M-6 -42 Q-19 -65 -19 -84 M-5 -53 Q-17 -76 -13 -97 M3 -57 Q-5 -80 0 -100 M9 -68 Q1 -91 6 -112 M18 -79 Q13 -105 20 -119 M25 -91 Q23 -117 30 -132 M8 -24 Q28 -39 37 -60 M13 -34 Q32 -50 43 -76 M18 -47 Q37 -62 49 -91 M24 -60 Q42 -78 50 -103 M30 -73 Q49 -92 54 -111 M34 -88 Q48 -105 49 -120"/>
+      </g>
+      <g stroke="#b8a481" stroke-width=".8" opacity=".8"><path d="M-22 -32 L-38 -56 M-13 -45 L-28 -77 M-4 -53 L-12 -92 M9 -67 L5 -105 M18 -79 L18 -119 M16 -42 L35 -69 M24 -57 L44 -88 M30 -73 L48 -104 M35 -92 L47 -116"/></g>
+    </g>
+  </defs>
+  <g fill="none" stroke="url(#stem)" stroke-linecap="round">
+    <path d="M137 482 C155 392 160 272 145 154" stroke-width="3.8"/>
+    <path d="M147 484 C174 367 207 245 258 126" stroke-width="4.3"/>
+    <path d="M153 482 C209 384 273 308 322 234" stroke-width="3.1"/>
+    <path d="M135 484 C119 397 95 322 63 257" stroke-width="3.3"/>
+    <path d="M162 480 C230 419 300 375 373 315" stroke-width="2.4"/>
+  </g>
+  <g fill="url(#leaf)">
+    <path d="M139 471 C118 367 65 344 29 352 C85 359 104 412 139 471Z"/>
+    <path d="M148 465 C159 341 230 327 284 343 C219 333 184 399 148 465Z"/>
+    <path d="M151 483 C181 404 244 398 300 418 C243 404 194 444 151 483Z"/>
+    <path d="M132 479 C95 421 65 423 23 439 C72 430 107 455 132 479Z"/>
+    <path d="M161 475 C217 441 287 448 334 475 C265 453 220 475 161 475Z"/>
+    <path d="M152 459 C185 340 165 286 116 266 C158 301 157 373 152 459Z"/>
+  </g>
+  <g opacity=".95">
+    <use href="#panicle" transform="translate(145 154) rotate(-21) scale(.94)"/>
+    <use href="#panicle" transform="translate(258 126) rotate(13) scale(.81)"/>
+    <use href="#panicle" transform="translate(322 234) rotate(29) scale(.86)"/>
+    <use href="#panicle" transform="translate(63 257) rotate(-32) scale(.76)"/>
+    <use href="#panicle" transform="translate(373 315) rotate(50) scale(.66)"/>
+  </g>
+</svg>
