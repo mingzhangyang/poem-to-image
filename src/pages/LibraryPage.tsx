@@ -108,11 +108,14 @@ function AnonymousLibrary({ language, signInLabel }: { language: Language; signI
 }
 
 function SignedInLibrary({ language }: { language: Language }) {
+  const { id: detailId } = useParams();
   const [accountIds, setAccountIds] = useState<ReadonlySet<string> | null>(null);
-  const account = useAccountShares({ language, onAccountIds: setAccountIds });
+  const account = useAccountShares({ language, detailId, onAccountIds: setAccountIds });
   const local = useLocalShares({ language });
   const gallery = galleryCopy[language];
-  const { shares, nextCursor, loadingMore, unclaimed, loadFailed, loadDiagnostic, busy, error, notice, claimAll, load, loadMore } = account;
+  const { shares, detailShare, detailLoading, detailError, retryDetail, nextCursor, loadingMore,
+    unclaimed, loadFailed, loadDiagnostic, busy, error, notice, claimAll, load, loadMore } = account;
+  const visibleShares = detailShare ? [...(shares ?? []), detailShare] : shares;
   // Recomputed after each account load, which is when a claim can change it.
   const ownedElsewhere = useMemo(() => (accountIds ? readOwnedElsewhere() : new Set<string>()), [accountIds]);
 
@@ -125,14 +128,14 @@ function SignedInLibrary({ language }: { language: Language }) {
   // then, and if the account cannot be loaded, every local share stays listed.
   // A share being claimed stays listed until the reloaded account list has it,
   // so the open preview never disappears in between.
-  const inAccountList = new Set(shares?.map((share) => share.id));
+  const inAccountList = new Set(visibleShares?.map((share) => share.id));
   const localOnly = local.records.filter((share) => !accountIds?.has(share.id)
     || (busy === 'claim' && !inAccountList.has(share.id)));
   const groups: Group[] = [];
-  if (shares?.length) {
+  if (visibleShares?.length) {
     groups.push({
       title: gallery.accountTitle,
-      items: shares.map((share) => ({ kind: 'account', share })),
+      items: visibleShares.map((share) => ({ kind: 'account', share })),
       footer: nextCursor ? (
         <button type="button" onClick={() => void loadMore()} disabled={loadingMore}
           className="app-button-secondary mt-1 w-full rounded-xl px-4 py-2.5 text-sm font-medium disabled:opacity-50">
@@ -148,7 +151,8 @@ function SignedInLibrary({ language }: { language: Language }) {
   return (
     <LibraryLayout
       language={language}
-      loading={(shares === null && !loadFailed) || !local.loaded}
+      loading={(shares === null && !loadFailed) || !local.loaded || detailLoading}
+      detailUnavailable={loadFailed || !!detailError}
       promos={unclaimed.length > 0 ? (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-(--app-accent-200) bg-(--app-accent-50) p-3 text-sm text-(--app-accent-800)">
           <p className="min-w-0 flex-1 truncate" title={(loadFailed ? gallery.claimRecoveryBanner : gallery.claimBanner).replace('{count}', String(unclaimed.length))}>
@@ -165,6 +169,12 @@ function SignedInLibrary({ language }: { language: Language }) {
           {notice ? <p role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">{notice}</p> : null}
           {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}
           {local.error ? <p role="alert" className="text-sm text-red-700">{local.error}</p> : null}
+          {detailError ? (
+            <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+              <span>{gallery.accountLoadError}<span className="block text-xs">{detailError}</span></span>
+              <button type="button" onClick={retryDetail} className="shrink-0 underline">{gallery.retry}</button>
+            </div>
+          ) : null}
           {loadFailed ? (
             <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
               <span>{gallery.accountLoadError}{loadDiagnostic ? <span className="block text-xs">{loadDiagnostic}</span> : null}</span>
@@ -186,9 +196,10 @@ function SignedInLibrary({ language }: { language: Language }) {
   );
 }
 
-function LibraryLayout({ language, loading, promos, alerts, groups, empty, renderDetail }: {
+function LibraryLayout({ language, loading, detailUnavailable = false, promos, alerts, groups, empty, renderDetail }: {
   language: Language;
   loading: boolean;
+  detailUnavailable?: boolean;
   /** Shown above the list. Hidden on a phone detail view so the artwork can start higher. */
   promos: ReactNode;
   alerts: ReactNode;
@@ -209,11 +220,11 @@ function LibraryLayout({ language, loading, promos, alerts, groups, empty, rende
   const shownId = useRef('');
   useEffect(() => {
     if (selected) shownId.current = selected.share.id;
-    else if (id && !loading && shownId.current === id) {
+    else if (id && !loading && !detailUnavailable && shownId.current === id) {
       shownId.current = '';
       void navigate('/library', { replace: true });
     }
-  }, [id, loading, navigate, selected]);
+  }, [id, loading, detailUnavailable, navigate, selected]);
 
   // A wide screen is already showing that first artwork. Put it in the URL so
   // refresh and Back match the preview. Phones stay on the list.
@@ -230,7 +241,7 @@ function LibraryLayout({ language, loading, promos, alerts, groups, empty, rende
         <p role="status" className="flex items-center gap-2 text-sm text-(--app-accent-700)">
           <Loader2 size={15} className="animate-spin" />{gallery.loading}
         </p>
-      ) : all.length === 0 ? (
+      ) : all.length === 0 && !id ? (
         empty ? (
           <div className="app-panel-surface space-y-3 rounded-2xl p-8 text-center text-sm text-(--app-accent-700)">
             <p>{empty}</p>
@@ -267,7 +278,7 @@ function LibraryLayout({ language, loading, promos, alerts, groups, empty, rende
             ) : null}
             {preview ? (
               <div key={preview.kind + preview.share.id}>{renderDetail(preview)}</div>
-            ) : (
+            ) : detailUnavailable ? null : (
               <p className="app-panel-surface rounded-2xl p-8 text-center text-sm text-(--app-accent-700)">
                 {id ? gallery.managerNotFound : gallery.managerSelect}
               </p>

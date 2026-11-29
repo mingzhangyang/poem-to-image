@@ -44,11 +44,16 @@ async function seedLocalShares(page: Page, shares: ReturnType<typeof localShare>
   }), shares);
 }
 
-async function mockAccount(page: Page) {
+async function mockAccount(page: Page, shares = [
+  accountShare('NEWESTSHARE1', 'Quiet Night Thought', 'listed'), accountShare('OLDERSHARE01', 'Moon Over the Mountain', 'none'),
+]) {
   const state = {
-    shares: [accountShare('NEWESTSHARE1', 'Quiet Night Thought', 'listed'), accountShare('OLDERSHARE01', 'Moon Over the Mountain', 'none')],
+    shares,
     revoked: [] as string[],
     claimed: [] as string[],
+    listRequests: [] as (string | null)[],
+    detailRequests: [] as string[],
+    detailFailure: 0,
   };
   await page.route('**/api/me/shares**', async (route) => {
     const request = route.request();
@@ -69,12 +74,92 @@ async function mockAccount(page: Page) {
       await route.fulfill({ contentType: 'application/json', body: '{"revoked":true}' });
     } else if (path === '/api/me/shares/owned') {
       await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ owned: state.claimed }) });
+    } else if (id) {
+      state.detailRequests.push(id);
+      const share = state.shares.find((item) => item.id === id);
+      await route.fulfill({ contentType: 'application/json', status: state.detailFailure || (share ? 200 : 404),
+        body: JSON.stringify(share && !state.detailFailure ? { share } : { code: 'NOT_FOUND' }) });
     } else {
-      await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ shares: state.shares, nextCursor: null }) });
+      const cursor = new URL(request.url()).searchParams.get('cursor');
+      state.listRequests.push(cursor);
+      const offset = cursor ? Number(cursor) : 0;
+      const shares = state.shares.slice(offset, offset + 50);
+      const nextCursor = offset + 50 < state.shares.length ? String(offset + 50) : null;
+      await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ shares, nextCursor }) });
     }
   });
   return state;
 }
+
+const pagedShares = () => Array.from({ length: 51 }, (_, i) =>
+  accountShare('PAGED' + String(i + 1).padStart(7, '0'), 'Artwork ' + (i + 1), 'none'));
+const oldestId = 'PAGED0000051';
+const missingId = 'FOREIGNSHR01';
+const missingText = 'This artwork is not in your account, or it was removed.';
+
+test('older account artwork survives pagination, refresh and direct navigation', async ({ page }, testInfo) => {
+  const mobile = testInfo.project.name === 'chromium-mobile';
+  await setUp(page, true);
+  const state = await mockAccount(page, pagedShares());
+  await page.goto('/library', { waitUntil: 'domcontentloaded' });
+  const list = page.getByRole('navigation', { name: 'All artworks' });
+  await expect(list.getByRole('link', { name: /^Artwork 1\b/ })).toBeVisible();
+  await expect(list.getByRole('link', { name: /^Artwork 51\b/ })).toHaveCount(0);
+  await list.getByRole('button', { name: 'Load more' }).click();
+  await list.getByRole('link', { name: /^Artwork 51\b/ }).click();
+  const detail = page.getByRole('article');
+  await expect(detail.getByRole('heading', { name: 'Artwork 51' })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp('/library/' + oldestId + '$'));
+  expect(state.listRequests).toEqual([null, '50']);
+  expect(state.detailRequests).toEqual([]);
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(detail.getByRole('heading', { name: 'Artwork 51' })).toBeVisible();
+  await expect(page.getByText(missingText)).toHaveCount(0);
+  expect(state.listRequests).toEqual([null, '50', null]);
+  expect(state.detailRequests).toEqual([oldestId]);
+  await expect(list).toBeVisible({ visible: !mobile });
+
+  await page.goto('/library/' + oldestId, { waitUntil: 'domcontentloaded' });
+  await expect(detail.getByRole('heading', { name: 'Artwork 51' })).toBeVisible();
+  expect(state.listRequests).toEqual([null, '50', null, null]);
+  expect(state.detailRequests).toEqual([oldestId, oldestId]);
+  if (mobile) {
+    await page.getByRole('link', { name: 'All artworks' }).click();
+    await expect(page).toHaveURL(/\/library$/);
+  }
+  await list.getByRole('button', { name: 'Load more' }).click();
+  await expect(list.getByRole('button', { name: 'Load more' })).toHaveCount(0);
+  await expect(list.getByRole('link', { name: /^Artwork 51\b/ })).toHaveCount(1);
+  expect(state.listRequests).toEqual([null, '50', null, null, '50']);
+});
+
+test('a direct artwork lookup distinguishes a transient failure from not found', async ({ page }) => {
+  await setUp(page, true);
+  const state = await mockAccount(page, [...pagedShares(), accountShare('PAGED0000052', 'Artwork 52', 'none')]);
+  state.detailFailure = 503;
+  await page.goto('/library/' + oldestId, { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('alert').getByText('HTTP_503')).toBeVisible();
+  await expect(page.getByText(missingText)).toHaveCount(0);
+  state.detailFailure = 0;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  const detail = page.getByRole('article');
+  await expect(detail.getByRole('heading', { name: 'Artwork 51' })).toBeVisible();
+  expect(state.listRequests).toEqual([null]);
+  expect(state.detailRequests).toEqual([oldestId, oldestId]);
+
+  await detail.getByRole('button', { name: 'Submit to gallery' }).click();
+  await expect(detail.getByText('Public gallery: In the gallery')).toBeVisible();
+  await detail.getByRole('button', { name: 'Remove this share' }).click();
+  await detail.getByRole('button', { name: 'Remove share', exact: true }).click();
+  await expect(page).not.toHaveURL(new RegExp('/library/' + oldestId + '$'));
+  expect(state.revoked).toEqual([oldestId]);
+
+  await page.goto('/library/' + missingId, { waitUntil: 'domcontentloaded' });
+  await expect(page.getByText(missingText)).toBeVisible();
+  await expect(page.getByRole('article')).toHaveCount(0);
+  expect(state.detailRequests.at(-1)).toBe(missingId);
+});
 
 test('signed-in creators manage account shares in the library with a preview', async ({ page }, testInfo) => {
   const mobile = testInfo.project.name === 'chromium-mobile';
