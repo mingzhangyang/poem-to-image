@@ -29,7 +29,7 @@ test('editor lifecycle registers visibilitychange on the browser document', asyn
 test('reverted border edits do not create duplicate history or suppress the next real edit', async ({ page }) => {
   await page.clock.install();
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await openPanel(page, 'Decor');
+  await openPanel(page, 'Size');
 
   const border = page.getByRole('checkbox', { name: /Border/i });
   const undo = page.getByRole('button', { name: 'Undo' });
