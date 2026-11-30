@@ -693,3 +693,59 @@ test('export waits for independent section font glyphs and uses the chosen famil
     documentFonts.load = originalLoad;
   }
 });
+
+test('export loads only drawn section fonts and regular inherited custom text', async () => {
+  const base = makeScene();
+  const fonts = (globalThis as { document: { fonts: { load: (face: string, text: string) => Promise<unknown[]> } } }).document.fonts;
+  const originalLoad = fonts.load;
+  const requests: string[][] = [];
+  fonts.load = (face, text) => {
+    requests.push([face, text]);
+    if (face.includes('Unused') || face.startsWith('700 ')) return Promise.reject(new Error('unused font unavailable'));
+    return Promise.resolve([]);
+  };
+  const scene = makeScene({
+    typography: {
+      ...base.typography,
+      fontFamily: '"Card Font", serif',
+      fontWeight: 700,
+      poem: { title: '  ', body: 'GOLDEN', author: '', sourceNote: '' },
+      poemStyle: {
+        ...base.typography.poemStyle,
+        titleFontFamily: '"Unused Title", serif',
+        authorFontFamily: '"Unused Author", serif',
+        bodyFontFamily: '"Section Font", serif',
+        bodyFontWeight: 500,
+      },
+    },
+    decorations: {
+      ...base.decorations,
+      customTexts: [
+        { id: 'note', text: 'NOTE', fontSize: 18, color: '#000', writingMode: 'horizontal-tb', rotation: 0, positionX: 50, positionY: 50 },
+      ],
+    },
+  });
+  try {
+    await renderCanvasExport(scene);
+    assert.deepEqual(requests, [
+      ['500 20px "Section Font"', 'GOLDEN'],
+      ['20px "Card Font"', 'NOTE'],
+    ]);
+    assert.ok(fillTextString(mainTrace()).includes('GOLDEN'));
+    assert.ok(fillTextString(mainTrace()).includes('NOTE'));
+
+    requests.length = 0;
+    await renderCanvasExport({
+      ...scene,
+      typography: { ...scene.typography, fontFamily: '"Unused Global", serif' },
+      decorations: { ...scene.decorations, customTexts: [] },
+    });
+    assert.deepEqual(requests, [['500 20px "Section Font"', 'GOLDEN']]);
+
+    requests.length = 0;
+    await renderCanvasExport(scene, { skipPoem: true });
+    assert.deepEqual(requests, [['20px "Card Font"', 'NOTE']]);
+  } finally {
+    fonts.load = originalLoad;
+  }
+});

@@ -1,5 +1,5 @@
-import { createStructuredPoemLayout, getPlainPoemText } from '../poemContent';
-import { getFontWeight, getPoemFontWeights } from '../poemStyle';
+import { createStructuredPoemLayout, getStructuredPoemSectionSpecs } from '../poemContent';
+import { getFontWeight } from '../poemStyle';
 import { ensureFontReady } from '../fontLoader';
 import { assertVerifiedSealGlyphs } from '../sealFontCoverage';
 import { getVerifiedSealFont } from '../sealFontSources';
@@ -356,26 +356,22 @@ export async function renderCanvasExport(inputScene: CanvasExportScene, options:
       .filter(sig => getVerifiedSealFont(sig.font))
       .map(sig => ensureFontReady('"' + sig.font + '", serif', sig.text)));
   }
-  // Wait for the CSS and the unicode-range font subsets used by this *exact*
-  // poem, including custom text and stamp. A stylesheet-in-flight is not
-  // covered by document.fonts.ready on its own.
-  const primaryText = [
-    getPlainPoemText(scene.typography.poem),
-    ...scene.decorations.customTexts.map((item) => item.text),
-  ].join('\n');
-  await Promise.all(getPoemFontWeights(scene.typography.poemStyle, getFontWeight(scene.typography.fontWeight))
-    .map((weight) => ensureFontReady(scene.typography.fontFamily, primaryText, weight)));
-  const sectionFonts = [
-    [scene.typography.poemStyle.titleFontFamily, scene.typography.poem.title],
-    [scene.typography.poemStyle.bodyFontFamily, scene.typography.poem.body],
-    [scene.typography.poemStyle.authorFontFamily, scene.typography.poem.author],
-  ].flatMap(([family, text]) => family
-    ? getPoemFontWeights(scene.typography.poemStyle, getFontWeight(scene.typography.fontWeight))
-      .map((weight) => ensureFontReady(family, text || '', weight)) : []);
-  if (sectionFonts.length) await Promise.all(sectionFonts);
-  await Promise.all(scene.decorations.customTexts
-    .filter(item => item.fontFamily && item.fontFamily !== scene.typography.fontFamily)
-    .map(item => ensureFontReady(item.fontFamily, item.text)));
+  // Load only text that will be drawn, with the same effective family and
+  // weight as the layout. Empty sections and skipped poems must not make
+  // export depend on unused remote fonts.
+  const sectionSpecs = options.skipPoem ? [] : getStructuredPoemSectionSpecs({
+    ...scene.typography,
+    placeholder: ' ',
+    fontWeight: getFontWeight(scene.typography.fontWeight),
+  });
+  await Promise.all([
+    ...sectionSpecs.filter(section => section.text.trim())
+      .map(section => ensureFontReady(section.fontFamily, section.text, section.fontWeight)),
+    // Custom text always draws at regular weight, even when inheriting the
+    // card font from a poem whose global weight is bold.
+    ...scene.decorations.customTexts.filter(item => item.text.trim())
+      .map(item => ensureFontReady(item.fontFamily || scene.typography.fontFamily, item.text, 400)),
+  ]);
   if (scene.decorations.showStamp && !isSealMotifId(scene.decorations.stamp.motifId)) {
     // Graphic seals require no font network access. Text seals preload only
     // the glyphs actually drawn, including the '印' empty-text fallback.

@@ -100,3 +100,65 @@ test('Bakudai renders the classical prose vertically on gold-flecked paper', asy
   await expect(page.locator('[data-poem-section="body"]')).toContainText('攣');
   await page.screenshot({ path: testInfo.outputPath('prose-gold-paper.png') });
 });
+
+test('preview remeasures an overridden family after its selected weight loads', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('poem-to-image.onboarding-dismissed', 'true');
+    localStorage.setItem('poem-to-image.language', 'en');
+    const originalLoad = document.fonts.load.bind(document.fonts);
+    const originalMeasure = CanvasRenderingContext2D.prototype.measureText;
+    const released = new Set<number>();
+    const pending = new Map<number, Array<() => void>>();
+    document.fonts.load = (descriptor, text) => {
+      const match = /^(500|700) 20px "Noto Serif TC"$/.exec(descriptor);
+      if (!match || text !== 'WeightProbe') return originalLoad(descriptor, text);
+      const weight = Number(match[1]);
+      document.documentElement.dataset.requestedTestWeight = String(weight);
+      if (released.has(weight)) return Promise.resolve([]);
+      return new Promise<FontFace[]>(resolve => {
+        const callbacks = pending.get(weight) ?? [];
+        callbacks.push(() => resolve([]));
+        pending.set(weight, callbacks);
+      });
+    };
+    window.addEventListener('inkpoem:release-test-font', event => {
+      const weight = (event as CustomEvent<number>).detail;
+      released.add(weight);
+      pending.get(weight)?.forEach(resolve => resolve());
+      pending.delete(weight);
+    });
+    CanvasRenderingContext2D.prototype.measureText = function (this: CanvasRenderingContext2D, text: string) {
+      const match = /\b(500|700|bold)\b/.exec(this.font);
+      if (match && this.font.includes('Noto Serif TC')) {
+        const weight = match[1] === 'bold' ? 700 : Number(match[1]);
+        if (released.has(weight)) document.documentElement.dataset.measuredTestWeight = String(weight);
+      }
+      return originalMeasure.call(this, text);
+    };
+  });
+  // Isolate readiness from the external font CDN; the gate above controls
+  // precisely when the selected weight's glyph request completes.
+  await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
+  await page.route('**/api/billing/packages', route => route.fulfill({ contentType: 'application/json', body: '{"packages":[]}' }));
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  if (!isDesktopLayout(page)) await openPanel(page, 'Content');
+  await page.getByRole('button', { name: 'Open Editor' }).click();
+  const editor = page.getByRole('dialog', { name: 'Poem Editor' });
+  await editor.getByPlaceholder('Title').fill('WeightProbe');
+  await editor.getByPlaceholder('Enter your poem here...').fill('Body');
+  await editor.getByRole('button', { name: 'Done' }).click();
+  if (!isDesktopLayout(page)) await page.locator('#mobile-controls-drawer').getByRole('button', { name: 'Close controls', exact: true }).click();
+  await openPanel(page, 'Typography');
+  await page.getByRole('group', { name: 'Typography', exact: true }).getByRole('button', { name: 'Title', exact: true }).click();
+  const weightControl = page.getByLabel('Title: Font Weight', { exact: true });
+  await weightControl.selectOption('500');
+  await page.getByLabel('Font Family · Title').selectOption('"Noto Serif TC", serif');
+  const root = page.locator('html');
+  for (const weight of [500, 700]) {
+    if (weight === 700) await weightControl.selectOption('700');
+    await expect(root).toHaveAttribute('data-requested-test-weight', String(weight));
+    await expect(root).not.toHaveAttribute('data-measured-test-weight', String(weight));
+    await page.evaluate(value => window.dispatchEvent(new CustomEvent('inkpoem:release-test-font', { detail: value })), weight);
+    await expect(root).toHaveAttribute('data-measured-test-weight', String(weight));
+  }
+});

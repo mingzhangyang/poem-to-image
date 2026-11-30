@@ -284,6 +284,24 @@ export function isSamePoemContent(left: PoemContentData, right: PoemContentData)
     && left.sourceNote === right.sourceNote;
 }
 
+/** Resolve the same sections, text, family and weight for layout and font loading. */
+export function getStructuredPoemSectionSpecs({
+  poem,
+  poemStyle,
+  placeholder,
+  writingMode,
+  fontFamily,
+  fontSize,
+  fontWeight = 400,
+}: Pick<CreateStructuredPoemLayoutParams, 'poem' | 'poemStyle' | 'placeholder' | 'writingMode' | 'fontFamily' | 'fontSize' | 'fontWeight'>) {
+  return createSectionSpecs(poem, poemStyle, placeholder, writingMode, fontSize, fontWeight).map((section) => ({
+    ...section,
+    fontFamily: section.key === 'title' ? poemStyle.titleFontFamily || fontFamily
+      : section.key === 'body' ? poemStyle.bodyFontFamily || fontFamily
+      : section.key === 'author' ? poemStyle.authorFontFamily || fontFamily : fontFamily,
+  }));
+}
+
 export function createStructuredPoemLayout({
   poem,
   poemStyle,
@@ -297,10 +315,9 @@ export function createStructuredPoemLayout({
   wrapWidth,
   measurerFactory,
 }: CreateStructuredPoemLayoutParams): StructuredPoemLayout {
-  const sections = createSectionSpecs(poem, poemStyle, placeholder, writingMode, fontSize, fontWeight).map((section) => {
-    const sectionFont = section.key === 'title' ? poemStyle.titleFontFamily || fontFamily
-      : section.key === 'body' ? poemStyle.bodyFontFamily || fontFamily
-      : section.key === 'author' ? poemStyle.authorFontFamily || fontFamily : fontFamily;
+  const sections = getStructuredPoemSectionSpecs({
+    poem, poemStyle, placeholder, writingMode, fontFamily, fontSize, fontWeight,
+  }).map((section) => {
     const layout = createTextLayout(
       {
         text: section.text,
@@ -320,13 +337,12 @@ export function createStructuredPoemLayout({
             : undefined,
       },
       measurerFactory
-        ? measurerFactory(sectionFont, section.fontSize, section.fontWeight)
-        : createCanvasTextMeasurer(sectionFont, section.fontSize, undefined, section.fontWeight),
+        ? measurerFactory(section.fontFamily, section.fontSize, section.fontWeight)
+        : createCanvasTextMeasurer(section.fontFamily, section.fontSize, undefined, section.fontWeight),
     );
 
     return {
       ...section,
-      fontFamily: sectionFont,
       layout,
       x: 0,
       y: 0,

@@ -18,9 +18,8 @@ import {
 } from '../../borderUtils';
 import { useElementSize } from '../../hooks/useElementSize';
 import { useFontLayoutRevision } from '../../hooks/useFontLayoutRevision';
-import { createStructuredPoemLayout, getPlainPoemText } from '../../poemContent';
+import { createStructuredPoemLayout, getStructuredPoemSectionSpecs } from '../../poemContent';
 import { getOrnamentName } from '../../ornaments/taxonomy';
-import { getPoemFontWeights } from '../../poemStyle';
 import {
   didTextBoxDimensionsChange, getKeyboardDragBounds, getPreviewDragBounds, getPreviewPositioningRect,
   isArrowDirection, measurePreviewElement, movePreviewPosition,
@@ -146,10 +145,17 @@ export function PoemContent({
     return undefined;
   }, [writingMode, liveBoxWidth, frameSize.width]);
   const poemPlaceholder = t('poemPlaceholder');
-  const fontRevision = useFontLayoutRevision(fontFamily, getPlainPoemText(poem), getPoemFontWeights(poemStyle, fontWeight));
-  const titleFontRevision = useFontLayoutRevision(poemStyle.titleFontFamily || '', poem.title);
-  const bodyFontRevision = useFontLayoutRevision(poemStyle.bodyFontFamily || '', poem.body);
-  const authorFontRevision = useFontLayoutRevision(poemStyle.authorFontFamily || '', poem.author);
+  const sectionSpecs = getStructuredPoemSectionSpecs({
+    poem, poemStyle, placeholder: poemPlaceholder, writingMode, fontFamily, fontSize, fontWeight,
+  });
+  const title = sectionSpecs.find(section => section.key === 'title');
+  const body = sectionSpecs.find(section => section.key === 'body');
+  const author = sectionSpecs.find(section => section.key === 'author');
+  const source = sectionSpecs.find(section => section.key === 'sourceNote');
+  const titleFontRevision = useFontLayoutRevision(title?.fontFamily ?? '', title?.text ?? '', [title?.fontWeight ?? 400]);
+  const bodyFontRevision = useFontLayoutRevision(body?.fontFamily ?? '', body?.text ?? '', [body?.fontWeight ?? 400]);
+  const authorFontRevision = useFontLayoutRevision(author?.fontFamily ?? '', author?.text ?? '', [author?.fontWeight ?? 400]);
+  const sourceFontRevision = useFontLayoutRevision(source?.fontFamily ?? '', source?.text ?? '', [source?.fontWeight ?? 400]);
   const poemLayout = useMemo(
     () => createStructuredPoemLayout({
       poem,
@@ -174,7 +180,7 @@ export function PoemContent({
       columnCount,
       columnGap,
       poemWrapWidth,
-      fontRevision, titleFontRevision, bodyFontRevision, authorFontRevision,
+      titleFontRevision, bodyFontRevision, authorFontRevision, sourceFontRevision,
     ],
   );
 
