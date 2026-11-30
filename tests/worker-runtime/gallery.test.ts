@@ -36,13 +36,14 @@ function credentials(): Share {
   return { id, deleteToken };
 }
 
-async function publish(title: string, expiry: '7d' | '30d' | 'never' = 'never'): Promise<Share> {
+async function publish(title: string, expiry: '7d' | '30d' | 'never' = 'never', thumbnail = false): Promise<Share> {
   const share = credentials();
   const body = new FormData();
   body.append('id', share.id);
   body.append('deleteToken', share.deleteToken);
   body.append('artwork', new File([png()], 'artwork.png', { type: 'image/png' }));
   body.append('card', new File([jpeg()], 'card.jpg', { type: 'image/jpeg' }));
+  if (thumbnail) body.append('thumbnail', new File([jpeg()], 'thumb.jpg', { type: 'image/jpeg' }));
   body.append('title', title);
   body.append('author', 'Poet');
   body.append('expiry', expiry);
@@ -130,6 +131,17 @@ describe('public gallery', () => {
     ]);
   });
 
+  it('advertises only confirmed gallery thumbnails and preserves legacy cards', async () => {
+    const legacy = await submitted('Legacy thumbnail');
+    const modern = await publish('Modern thumbnail', 'never', true);
+    expect(await claim([modern])).toEqual([modern.id]);
+    expect((await gallery(modern, 'PUT')).status).toBe(200);
+    const response = await SELF.fetch(ORIGIN + '/api/gallery');
+    const { items } = await response.json() as { items: { id: string; thumbnailUrl: string | null; cardUrl: string }[] };
+    expect(items.find(item => item.id === legacy.id)).toMatchObject({ thumbnailUrl: null, cardUrl: '/s/' + legacy.id + '/card.jpg' });
+    expect(items.find(item => item.id === modern.id)).toMatchObject({ thumbnailUrl: '/s/' + modern.id + '/thumb.jpg' });
+  });
+
   it('lists a permanent share immediately after its account owner opts in', async () => {
     const share = await publish('Quiet night');
     // An anonymous share cannot be submitted: it has no account yet.
@@ -146,7 +158,7 @@ describe('public gallery', () => {
     expect(await response.json()).toEqual({
       items: [expect.objectContaining({
         id: share.id, title: 'Quiet night', author: 'Poet',
-        url: '/s/' + share.id, imageUrl: '/s/' + share.id + '/image.png', cardUrl: '/s/' + share.id + '/card.jpg',
+        url: '/s/' + share.id, imageUrl: '/s/' + share.id + '/image.png', cardUrl: '/s/' + share.id + '/card.jpg', thumbnailUrl: null,
       })],
       nextCursor: null,
     });

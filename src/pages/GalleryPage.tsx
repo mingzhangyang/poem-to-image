@@ -22,6 +22,7 @@ export default function GalleryPage() {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
+  const [eagerCount] = useState(() => window.matchMedia('(min-width: 1024px)').matches ? 3 : window.matchMedia('(min-width: 640px)').matches ? 2 : 1);
 
   const load = useCallback((from: string | null) => {
     controllerRef.current?.abort();
@@ -60,13 +61,14 @@ export default function GalleryPage() {
 
         {items.length > 0 ? (
           <ul className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {items.map((item) => (
+            {items.map((item, index) => (
               <li key={item.id}>
                 <a href={item.url} className="group block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-800">
                   <div className="aspect-[1200/630] overflow-hidden rounded-lg bg-white shadow-[0_8px_30px_rgba(17,42,40,0.10)]">
-                    <img src={item.cardUrl} alt={item.title || copy.untitled} loading="lazy" decoding="async"
+                    <img src={item.thumbnailUrl ?? item.cardUrl} alt={item.title || copy.untitled}
+                      loading={index < eagerCount ? 'eager' : 'lazy'} fetchPriority={index === 0 ? 'high' : 'auto'} decoding="async"
                       width={1200} height={630}
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" />
+                      className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.02]" />
                   </div>
                   <p className="mt-3 truncate font-medium text-slate-900">{item.title || copy.untitled}</p>
                   {item.author ? <p className="truncate text-sm text-slate-600">{item.author}</p> : null}

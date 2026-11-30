@@ -29,6 +29,7 @@ interface GalleryRow {
   title: string;
   author: string;
   image_type: string;
+  thumbnail_ready: number;
   gallery_listed_at: string;
 }
 
@@ -57,12 +58,12 @@ export async function listGallery(request: Request, env: WorkerEnv): Promise<Res
     AND expiry_policy = 'never' AND expires_at IS NULL AND gallery_listed_at IS NOT NULL`;
   const statement = cursor
     ? env.DB.prepare(
-      `SELECT id, title, author, image_type, gallery_listed_at FROM shared_artworks
+      `SELECT id, title, author, image_type, thumbnail_ready, gallery_listed_at FROM shared_artworks
        WHERE ${conditions} AND (gallery_listed_at < ? OR (gallery_listed_at = ? AND id < ?))
        ORDER BY gallery_listed_at DESC, id DESC LIMIT ?`,
     ).bind(cursor[0], cursor[0], cursor[1], limit + 1)
     : env.DB.prepare(
-      `SELECT id, title, author, image_type, gallery_listed_at FROM shared_artworks
+      `SELECT id, title, author, image_type, thumbnail_ready, gallery_listed_at FROM shared_artworks
        WHERE ${conditions}
        ORDER BY gallery_listed_at DESC, id DESC LIMIT ?`,
     ).bind(limit + 1);
@@ -77,6 +78,7 @@ export async function listGallery(request: Request, env: WorkerEnv): Promise<Res
       url: '/s/' + row.id,
       imageUrl: imagePath(row.id, row.image_type),
       cardUrl: '/s/' + row.id + '/card.jpg',
+      thumbnailUrl: row.thumbnail_ready === 1 ? '/s/' + row.id + '/thumb.jpg' : null,
     })),
     nextCursor: results.length > limit
       ? encodeCursor(page[page.length - 1]!.gallery_listed_at, page[page.length - 1]!.id) : null,
