@@ -396,8 +396,9 @@ async function routeRequest(request: Request, env: WorkerEnv, ctx?: ExecutionCon
       if (request.method === 'DELETE') return deleteShare(request, env, shareApi[1]);
       return methodNotAllowed(['GET', 'DELETE']);
     }
-    const shareImage = /^\/s\/([A-Za-z0-9_-]+)\/(image\.(?:png|jpg)|card\.jpg)$/.exec(pathname);
-    if (shareImage) return getShareImage(request, env, shareImage[1], shareImage[2] === 'card.jpg' ? 'card' : 'image');
+    const shareImage = /^\/s\/([A-Za-z0-9_-]+)\/(image\.(?:png|jpg)|card\.jpg|thumb\.jpg)$/.exec(pathname);
+    if (shareImage) return getShareImage(request, env, shareImage[1],
+      shareImage[2] === 'card.jpg' ? 'card' : shareImage[2] === 'thumb.jpg' ? 'thumb' : 'image');
     const sharePage = /^\/s\/([A-Za-z0-9_-]+)$/.exec(pathname);
     if (sharePage) return getShareHtml(request, env, sharePage[1]);
     if (pathname.startsWith('/s/')) return getShareHtml(request, env, '');
@@ -428,7 +429,11 @@ async function routeRequest(request: Request, env: WorkerEnv, ctx?: ExecutionCon
       if (!hasRequiredAuthConfig(env) || !env.DB) return accountConfigUnavailable();
       const user = await getAuthenticatedRequestUser(request, env);
       if (!user) return unauthorized();
-      await ensureUser(env.DB, user.userId, user.email);
+      // Reads are scoped by the verified user ID and do not need a billing
+      // account. Keep provisioning for mutations, not on every page load.
+      if (request.method !== 'GET' && !(pathname === '/api/me/shares/owned' && request.method === 'POST')) {
+        await ensureUser(env.DB, user.userId, user.email);
+      }
       return routeAccountShares(request, env, user.userId, pathname, ctx);
     }
 

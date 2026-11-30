@@ -223,7 +223,7 @@ export function useImageExporter(
     return exportCanvasToBlob(canvas, overrideFormat ?? exportFormat);
   }, [exportFormat, renderOutputCanvas]);
 
-  const createShareAssets = useCallback(async (): Promise<{ artwork: Blob; card: Blob }> => {
+  const createShareAssets = useCallback(async (): Promise<{ artwork: Blob; card: Blob; thumbnail: Blob | null }> => {
     const canvas = await renderOutputCanvas({ scale: 1 });
     let artwork = await exportCanvasToBlob(canvas, 'png');
     if (!artwork || artwork.size > 6 * 1024 * 1024) {
@@ -272,7 +272,33 @@ export function useImageExporter(
     }
     const card = await exportCanvasToBlob(cardCanvas, 'jpg');
     if (!card || card.size > 1_500_000) throw new Error('CARD_RENDER_FAILED');
-    return { artwork, card };
+    // A small derivative for collection grids; never render the poem twice or
+    // upload the full-size snapshot just to show a list item. JPEG reuses the
+    // existing bounded server-side decoder validation and works across Safari.
+    let thumbnail: Blob | null = null;
+    try {
+      const thumbCanvas = document.createElement('canvas');
+      const ratio = Math.min(1, 640 / Math.max(canvas.width, canvas.height));
+      thumbCanvas.width = Math.max(1, Math.round(canvas.width * ratio));
+      thumbCanvas.height = Math.max(1, Math.round(canvas.height * ratio));
+      const thumbContext = thumbCanvas.getContext('2d');
+      if (thumbContext) {
+        thumbContext.fillStyle = '#fff';
+        thumbContext.fillRect(0, 0, thumbCanvas.width, thumbCanvas.height);
+        thumbContext.drawImage(canvas, 0, 0, thumbCanvas.width, thumbCanvas.height);
+        for (const quality of [0.82, 0.65, 0.48]) {
+          const candidate = await new Promise<Blob | null>((resolve) => thumbCanvas.toBlob(resolve, 'image/jpeg', quality));
+          if (candidate?.type === 'image/jpeg' && candidate.size <= 160_000) {
+            thumbnail = candidate;
+            break;
+          }
+        }
+      }
+      thumbCanvas.width = thumbCanvas.height = 1;
+    } catch {
+      // Publishing and recovery must still work if thumbnail encoding fails.
+    }
+    return { artwork, card, thumbnail };
   }, [renderOutputCanvas, scene.typography.poem.title, scene.typography.poem.author]);
 
   const exportImage = useCallback(async (): Promise<boolean> => {

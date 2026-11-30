@@ -331,7 +331,7 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
   } = useImageExporter(exportFormat, exportScale, exportScene, waitForSceneSettled);
 
   const publishArtwork = async (expiry: '7d' | '30d' | 'never' = 'never'): Promise<PublishedShare> => {
-    const { artwork, card } = await createShareAssets();
+    const { artwork, card, thumbnail } = await createShareAssets();
     const title = poem.title.trim().slice(0, 120);
     const author = poem.author.trim().slice(0, 100);
     const fingerprint = await fingerprintArtwork(artwork, card, title, author);
@@ -412,6 +412,9 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
     form.append('deleteToken', credentials.deleteToken);
     form.append('artwork', artwork, artwork.type === 'image/png' ? 'artwork.png' : 'artwork.jpg');
     form.append('card', card, 'card.jpg');
+    // Derived preview is intentionally outside the immutable publication
+    // fingerprint, so existing pending credentials remain replayable.
+    if (thumbnail) form.append('thumbnail', thumbnail, 'thumb.jpg');
     form.append('title', title);
     form.append('author', author);
     form.append('expiry', expiry);

@@ -19,13 +19,15 @@ export interface UseAccountSharesOptions {
   onAccountIds?: (ids: ReadonlySet<string>) => void;
   /** Disables actions while the caller is busy. */
   disabled?: boolean;
+  /** Optional in-flight reader shared with the browser library. */
+  readLocalShares?: () => Promise<LocalShare[]>;
 }
 
 /**
  * State and actions for the signed-in account's shares. Mount it under a
  * component keyed by user ID so loads and mutations never cross accounts.
  */
-export function useAccountShares({ language, detailId, onAccountIds, disabled = false }: UseAccountSharesOptions) {
+export function useAccountShares({ language, detailId, onAccountIds, disabled = false, readLocalShares = listLocalShares }: UseAccountSharesOptions) {
   const { getToken } = useAppAuth();
   const copy = shareCopy[language];
   const gallery = galleryCopy[language];
@@ -38,6 +40,7 @@ export function useAccountShares({ language, detailId, onAccountIds, disabled = 
   const [unclaimed, setUnclaimed] = useState<LocalShare[]>([]);
   const [localById, setLocalById] = useState<Map<string, LocalShare>>(new Map());
   const [loadFailed, setLoadFailed] = useState(false);
+  const [ownershipLoading, setOwnershipLoading] = useState(true);
   const [loadDiagnostic, setLoadDiagnostic] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -58,39 +61,46 @@ export function useAccountShares({ language, detailId, onAccountIds, disabled = 
     const ticket = ++loadTicket.current;
     setLoadFailed(false);
     setLoadDiagnostic('');
-    // Do not describe unverified local ownership as anonymous while loading.
+    setOwnershipLoading(true);
+    // The confirmed account list is independent of the browser's private keys.
+    // Start both immediately and reveal the account page as soon as it arrives.
     setUnclaimed([]);
     let local: LocalShare[] = [];
-    try {
-      local = await listLocalShares().catch(() => [] as LocalShare[]);
-      if (ticket !== loadTicket.current) return;
-      setLocalById(new Map(local.map((share) => [share.id, share])));
-      const page = await fetchAccountShares(getToken);
+    const pageTask = fetchAccountShares(getToken).then((page) => {
       if (ticket !== loadTicket.current) return;
       for (const share of page.shares) knownOwned.current.add(share.id);
-      // The first page does not show every share, including revoked shares.
-      const owned = local.length ? await fetchOwnedShareIds(getToken, local.map((share) => share.id)) : new Set<string>();
-      if (ticket !== loadTicket.current) return;
-      for (const id of owned) knownOwned.current.add(id);
       setShares(page.shares);
       setNextCursor(page.nextCursor);
       setDetailLookup(null);
       setDetailAttempt((attempt) => attempt + 1);
-    } catch (caught) {
-      if (ticket === loadTicket.current) {
-        setLoadFailed(true);
-        setLoadDiagnostic(caught instanceof AccountShareError ? caught.message : 'NETWORK_OR_RESPONSE_ERROR');
-      }
-    } finally {
-      if (ticket === loadTicket.current) {
-        const elsewhere = readOwnedElsewhere();
-        const owned = knownOwned.current;
-        setUnclaimed(local.filter((share) => share.state === 'published'
-          && !owned.has(share.id) && !elsewhere.has(share.id)));
-        onAccountIdsRef.current?.(new Set(owned));
-      }
+    });
+    const ownedTask = readLocalShares().catch(() => [] as LocalShare[]).then(async (records) => {
+      local = records;
+      if (ticket !== loadTicket.current) return new Set<string>();
+      setLocalById(new Map(local.map((share) => [share.id, share])));
+      // The first page does not show every share, including revoked shares.
+      return local.length ? fetchOwnedShareIds(getToken, local.map((share) => share.id)) : new Set<string>();
+    });
+    const [pageResult, ownedResult] = await Promise.allSettled([pageTask, ownedTask]);
+    if (ticket !== loadTicket.current) return;
+    // Keep local recovery available if the account page itself failed. Only
+    // hide keys after a successful lookup for the current account.
+    if (pageResult.status === 'fulfilled' && ownedResult.status === 'fulfilled') {
+      for (const id of ownedResult.value) knownOwned.current.add(id);
     }
-  }, [getToken]);
+    const failure = pageResult.status === 'rejected' ? pageResult
+      : ownedResult.status === 'rejected' ? ownedResult : null;
+    if (failure) {
+      setLoadFailed(true);
+      setLoadDiagnostic(failure.reason instanceof AccountShareError ? failure.reason.message : 'NETWORK_OR_RESPONSE_ERROR');
+    }
+    const elsewhere = readOwnedElsewhere();
+    const owned = knownOwned.current;
+    setUnclaimed(local.filter((share) => share.state === 'published'
+      && !owned.has(share.id) && !elsewhere.has(share.id)));
+    onAccountIdsRef.current?.(new Set(owned));
+    setOwnershipLoading(false);
+  }, [getToken, readLocalShares]);
 
   useEffect(() => {
     active.current = true;
@@ -106,7 +116,7 @@ export function useAccountShares({ language, detailId, onAccountIds, disabled = 
 
   // Keep the separately fetched item outside the paginated list, so loading
   // subsequent pages preserves their order and cursor, without duplicates.
-  const needsDetail = !!detailId && !!nextCursor && shares !== null && !loadFailed
+  const needsDetail = !!detailId && !!nextCursor && shares !== null && !loadFailed && !ownershipLoading
     && removedId !== detailId && !shares.some((share) => share.id === detailId);
   useEffect(() => {
     setDetailLookup(null);
@@ -135,7 +145,7 @@ export function useAccountShares({ language, detailId, onAccountIds, disabled = 
   };
 
   const loadMore = async () => {
-    if (!nextCursor || loadingMore || pageMutations.current) return;
+    if (!nextCursor || ownershipLoading || loadingMore || pageMutations.current) return;
     const ticket = loadTicket.current;
     const mutations = new Map<string, AccountShare['galleryStatus'] | null>();
     pageMutations.current = mutations;
@@ -165,7 +175,7 @@ export function useAccountShares({ language, detailId, onAccountIds, disabled = 
   };
 
   const run = async (id: string, action: () => Promise<void>, failure: string) => {
-    if (busy || disabled) return;
+    if (busy || disabled || ownershipLoading) return;
     setBusy(id);
     setError('');
     setNotice('');
@@ -238,7 +248,9 @@ export function useAccountShares({ language, detailId, onAccountIds, disabled = 
 
   return {
     shares, detailShare: detail?.share ?? null, detailLoading, detailError, retryDetail,
-    nextCursor, loadingMore, unclaimed, loadFailed, loadDiagnostic, busy, error, notice, copiedId,
+    nextCursor, loadingMore, ownershipLoading, unclaimed, loadFailed, loadDiagnostic,
+    // Do not allow destructive actions before local removal keys are read.
+    busy: busy || (ownershipLoading ? 'loading' : ''), error, notice, copiedId,
     confirmingId, setConfirmingId, load, loadMore, claimAll, revoke, toggleGallery, copyLink,
   };
 }
