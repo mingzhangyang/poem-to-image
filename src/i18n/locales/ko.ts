@@ -300,7 +300,7 @@ const ko: TranslationMessages = {
     gradBLTR: "왼쪽 아래에서 오른쪽 위",
     uploadImage: "이미지 업로드",
     aiProvider: "AI 제공자",
-    aiPromptPlaceholder: "선택 사항: 원하는 배경을 설명하거나 비워두면 AI가 시를 기반으로 결정합니다.",
+    aiPromptPlaceholder: "선택: 스타일이나 장면. AI는 시와 텍스트 배치도 활용합니다.",
     generating: "생성 중...",
     generateAIBg: "AI 배경 생성",
     aiModelHint: "속도, 비용, 마감 수준을 기반으로 모델을 선택하세요.",

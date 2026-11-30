@@ -300,7 +300,7 @@ const de: TranslationMessages = {
     gradBLTR: "Unten Links nach Oben Rechts",
     uploadImage: "Bild hochladen",
     aiProvider: "KI-Anbieter",
-    aiPromptPlaceholder: "Optional: Beschreibe den gewünschten Hintergrund oder lass es leer, damit die KI basierend auf dem Gedicht entscheidet.",
+    aiPromptPlaceholder: "Optional: Stil oder Motiv. Die KI nutzt auch Gedicht und Textlayout.",
     generating: "Generiere...",
     generateAIBg: "KI-Hintergrund generieren",
     aiModelHint: "Wähle ein Modell nach Geschwindigkeit, Kosten und Qualitätsniveau.",

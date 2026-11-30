@@ -17,7 +17,8 @@ import { publishShare, getShareApi, deleteShare, getShareImage, getShareHtml, ge
 import { listGallery, reportShare } from './gallery';
 import { routeAccountShares } from './accountShares';
 
-const MAX_AI_PROMPT_LENGTH = 500;
+import { buildAiBackgroundPrompt } from '../src/aiBackgroundPrompt';
+
 const MAX_REQUEST_ID_LENGTH = 80;
 
 async function withRetry<T>(fn: () => Promise<T>, maxAttempts = 2): Promise<T> {
@@ -119,8 +120,6 @@ async function enforceRateLimit(
 }
 
 interface GenerateImageRequest {
-  prompt?: string;
-  aspectRatio?: string;
   provider?: string;
   requestId?: string;
 }
@@ -150,16 +149,16 @@ async function handleGenerateAiBackground(request: Request, env: WorkerEnv): Pro
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return badRequest('Invalid request body.');
   const payload = parsed as GenerateImageRequest;
 
-  if (!payload.prompt?.trim()) return badRequest('Prompt is required.');
-  if (payload.prompt.trim().length > MAX_AI_PROMPT_LENGTH) {
-    return badRequest(`Prompt must be ${MAX_AI_PROMPT_LENGTH} characters or fewer.`);
+  let generation: ReturnType<typeof buildAiBackgroundPrompt>;
+  try {
+    generation = buildAiBackgroundPrompt(parsed);
+  } catch (error) {
+    return badRequest(error instanceof Error ? error.message : 'Invalid generation prompt.');
   }
-
-  const prompt = payload.prompt.trim();
+  const { prompt, aspectRatio } = generation;
   const clientRequestId = normalizeRequestId(payload.requestId);
   if (!clientRequestId) return badRequest('Valid requestId is required.');
 
-  const aspectRatio = payload.aspectRatio || '1:1';
   const provider = normalizeProvider(payload.provider);
   const costCredits = CREDIT_COST[provider];
 

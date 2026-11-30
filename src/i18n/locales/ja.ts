@@ -300,7 +300,7 @@ const ja: TranslationMessages = {
     gradBLTR: "左下から右上",
     uploadImage: "画像をアップロード",
     aiProvider: "AI プロバイダー",
-    aiPromptPlaceholder: "オプション：希望する背景を説明するか、空白にしてAIに詩に基づいて決定させます。",
+    aiPromptPlaceholder: "任意：スタイルや風景。AI は詩と文字の配置も参照します。",
     generating: "生成中...",
     generateAIBg: "AI背景を生成",
     aiModelHint: "速度・コスト・仕上がりに基づいてモデルを選択してください。",

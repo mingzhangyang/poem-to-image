@@ -300,7 +300,7 @@ const es: TranslationMessages = {
     gradBLTR: "Abajo izquierda a arriba derecha",
     uploadImage: "Subir Imagen",
     aiProvider: "Proveedor de IA",
-    aiPromptPlaceholder: "Opcional: Describe el fondo que deseas, o déjalo vacío para que la IA decida según el poema.",
+    aiPromptPlaceholder: "Opcional: estilo o escena. La IA también usa el poema y la disposición del texto.",
     generating: "Generando...",
     generateAIBg: "Generar Fondo con IA",
     aiModelHint: "Elige un modelo según velocidad, coste y nivel de acabado.",

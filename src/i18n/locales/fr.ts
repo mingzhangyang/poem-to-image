@@ -300,7 +300,7 @@ const fr: TranslationMessages = {
     gradBLTR: "Bas gauche à haut droite",
     uploadImage: "Télécharger une image",
     aiProvider: "Fournisseur IA",
-    aiPromptPlaceholder: "Optionnel : Décrivez l'arrière-plan souhaité, ou laissez vide pour que l'IA décide en fonction du poème.",
+    aiPromptPlaceholder: "Facultatif : style ou scène. L’IA utilise aussi le poème et la disposition du texte.",
     generating: "Génération...",
     generateAIBg: "Générer un fond IA",
     aiModelHint: "Choisissez un modèle selon la vitesse, le coût et le niveau de finition.",

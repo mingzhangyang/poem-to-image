@@ -91,16 +91,6 @@ export function useEditorSession(
     [changeLanguage],
   );
 
-  const background = useBackgroundConfig({
-    text: getPlainPoemText(poem),
-    canvasWidth,
-    canvasHeight,
-    t,
-    getToken,
-    accountId: isSignedIn ? userId : null,
-    onBalanceChange: refetchBalance,
-    initialDraft: initialState?.background,
-  });
   const typography = useTypographyConfig(language, initialState?.typography);
   const decorations = useDecorationsConfig({
     language,
@@ -110,6 +100,23 @@ export function useEditorSession(
     writingMode: typography.writingMode,
     onCustomTextAdded: () => showPanel('elements'),
     initialDraft: initialState?.decorations,
+  });
+  const background = useBackgroundConfig({
+    text: getPlainPoemText(poem),
+    canvasWidth,
+    canvasHeight,
+    layout: {
+      writingMode: typography.writingMode,
+      positionX: decorations.poemPosition.positionX,
+      positionY: decorations.poemPosition.positionY,
+      boxWidth: decorations.poemPosition.boxWidth,
+      textColor: typography.textColor,
+    },
+    t,
+    getToken,
+    accountId: isSignedIn ? userId : null,
+    onBalanceChange: refetchBalance,
+    initialDraft: initialState?.background,
   });
   // Commands are the only multi-field edit boundary; one canonical snapshot
   // then feeds history, persistence, reusable templates and export.

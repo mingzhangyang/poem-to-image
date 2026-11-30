@@ -7,6 +7,7 @@ import { inferBackgroundImageSource, migrateLegacyTemplateBackground } from '../
 import { getPaperStyle, paperPreviewStyle, type PaperId } from '../paperStyles';
 import { nextAsyncAccountOwner } from '../asyncIntentGate';
 import { useAiBackground } from './useAiBackground';
+import type { AiBackgroundLayout } from '../aiBackgroundPrompt';
 
 const MAX_EXPORT_SCALE = 3;
 const MAX_BACKGROUND_EDGE = 4096;
@@ -32,6 +33,7 @@ interface UseBackgroundConfigParams {
   text: string;
   canvasWidth: number;
   canvasHeight: number;
+  layout: AiBackgroundLayout;
   t: TranslateFn;
   getToken?: () => Promise<string | null>;
   accountId: string | null;
@@ -39,7 +41,7 @@ interface UseBackgroundConfigParams {
   initialDraft?: TemplateBackgroundConfig;
 }
 
-export function useBackgroundConfig({ text, canvasWidth, canvasHeight, t, getToken, accountId, onBalanceChange, initialDraft }: UseBackgroundConfigParams) {
+export function useBackgroundConfig({ text, canvasWidth, canvasHeight, layout, t, getToken, accountId, onBalanceChange, initialDraft }: UseBackgroundConfigParams) {
   const [backgroundType, setBackgroundType] = useState<BackgroundType>(initialDraft?.backgroundType ?? 'solid');
   const [paperId, setPaperId] = useState<PaperId>(() => getPaperStyle(initialDraft?.paperId).id);
   const [backgroundColor, setBackgroundColor] = useState(initialDraft?.backgroundColor ?? '#f8fafc');
@@ -228,6 +230,7 @@ export function useBackgroundConfig({ text, canvasWidth, canvasHeight, t, getTok
     aiPrompt,
     canvasWidth,
     canvasHeight,
+    layout,
     accountId,
     t,
     getToken,

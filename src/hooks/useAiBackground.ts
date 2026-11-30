@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef } from 'react';
 import { createAsyncIntentGate } from '../asyncIntentGate';
 import { logError } from '../logger';
 import type { AiProvider, BackgroundType, TranslateFn } from '../types';
+import { resolveAiAspectRatio, truncateAiPoem, type AiBackgroundLayout } from '../aiBackgroundPrompt';
 
-export const MAX_AI_PROMPT_LENGTH = 500;
+export { MAX_AI_PROMPT_LENGTH } from '../aiBackgroundPrompt';
 
 interface UseAiBackgroundParams {
   text: string;
@@ -11,6 +12,7 @@ interface UseAiBackgroundParams {
   aiPrompt: string;
   canvasWidth: number;
   canvasHeight: number;
+  layout: AiBackgroundLayout;
   accountId: string | null;
   t: TranslateFn;
   getToken?: () => Promise<string | null>;
@@ -21,19 +23,6 @@ interface UseAiBackgroundParams {
   ) => Promise<boolean>;
   setBackgroundType: (value: BackgroundType) => void;
   onBalanceChange?: (newBalance: number) => void;
-}
-
-function resolveAspectRatio(canvasWidth: number, canvasHeight: number) {
-  const ratio = canvasWidth / canvasHeight;
-  if (ratio > 1.5) return '16:9';
-  if (ratio > 1.1) return '4:3';
-  if (ratio < 0.6) return '9:16';
-  if (ratio < 0.9) return '3:4';
-  return '1:1';
-}
-
-function clampPrompt(value: string) {
-  return value.trim().slice(0, MAX_AI_PROMPT_LENGTH);
 }
 
 function createRequestId() {
@@ -58,6 +47,7 @@ export function useAiBackground({
   aiPrompt,
   canvasWidth,
   canvasHeight,
+  layout,
   accountId,
   t,
   getToken,
@@ -106,7 +96,7 @@ export function useAiBackground({
       setAiError(t('errSignInRequired'));
       return;
     }
-    if (!text && !aiPrompt) {
+    if (!text.trim() && !aiPrompt.trim()) {
       setAiError(t('errNoPrompt'));
       return;
     }
@@ -120,11 +110,6 @@ export function useAiBackground({
     setAiError('');
 
     try {
-      const prompt = clampPrompt(
-        aiPrompt ||
-          `A beautiful, atmospheric, and minimalist background image suitable for a poem. The poem is: "${text}". The image should have plenty of empty space for text, and match the mood of the poem. No text in the image.`,
-      );
-
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       const token = await getToken?.();
       if (!isCurrent()) return;
@@ -137,8 +122,10 @@ export function useAiBackground({
         body: JSON.stringify({
           requestId: createRequestId(),
           provider: aiProvider,
-          prompt,
-          aspectRatio: resolveAspectRatio(canvasWidth, canvasHeight),
+          prompt: aiPrompt.trim(),
+          poem: truncateAiPoem(text),
+          layout,
+          aspectRatio: resolveAiAspectRatio(canvasWidth, canvasHeight),
         }),
       });
       const payload = (await response.json()) as AiBackgroundResponse;
@@ -182,6 +169,7 @@ export function useAiBackground({
     aiPrompt,
     canvasHeight,
     canvasWidth,
+    layout,
     getToken,
     onBalanceChange,
     setAiError,

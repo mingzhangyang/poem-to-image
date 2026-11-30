@@ -309,7 +309,7 @@ const en = {
     gradBLTR: "Bottom Left to Top Right",
     uploadImage: "Upload Image",
     aiProvider: "AI Provider",
-    aiPromptPlaceholder: "Optional: Describe the background you want, or leave empty to let AI decide based on the poem.",
+    aiPromptPlaceholder: "Optional: style or scene. AI also uses the poem and text layout.",
     generating: "Generating...",
     generateAIBg: "Generate AI Background",
     aiModelHint: "Pick a model based on speed, cost, and finish level.",

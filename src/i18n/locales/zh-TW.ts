@@ -300,7 +300,7 @@ const zhTW: TranslationMessages = {
     gradBLTR: "左下到右上",
     uploadImage: "上傳圖片",
     aiProvider: "AI 服務",
-    aiPromptPlaceholder: "可選：描述您想要的背景，或留空讓AI根據詩詞決定。",
+    aiPromptPlaceholder: "可選：描述風格或景物；AI 也會結合詩詞和文字布局。",
     generating: "生成中...",
     generateAIBg: "生成 AI 背景",
     aiModelHint: "根據速度、費用和精細程度選擇模型。",
