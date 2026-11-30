@@ -36,6 +36,7 @@ import { usePageMetadata } from './hooks/usePageMetadata';
 import { useStructuralMemo } from './hooks/useStructuralMemo';
 import type { ExportFormat, ExportScale } from './types';
 import type { PublishedShare } from './sharing/PublishDialog';
+import { PublishDialogLoading } from './sharing/PublishDialogLoading';
 import { shareCopy } from './sharing/copy';
 import {
   PendingShareConflict, fingerprintArtwork, removePublishCredentialsSafely,
@@ -705,7 +706,10 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
       <CanvasPreview {...canvasPreviewProps} canUndo={canUndo} canRedo={canRedo} onUndo={handleUndo} onRedo={handleRedo} />
 
       {publishDialogVisited ? (
-        <Suspense fallback={<div role="status" className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-white p-3 shadow">{language.startsWith('zh') ? '加载中…' : 'Loading…'}</div>}>
+        <Suspense fallback={publishDialogOpen ? (
+          <PublishDialogLoading language={language} initialLibrary={shareLibraryOpen}
+            onClose={() => setPublishDialogOpen(false)} />
+        ) : null}>
           <PublishDialog
             language={language}
             isOpen={publishDialogOpen}
