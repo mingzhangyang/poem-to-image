@@ -12,6 +12,13 @@ export { ALL_EDITOR_TEMPLATES } from './definitions';
 // Gallery entries only. Legacy templates remain in ALL_EDITOR_TEMPLATES so
 // drafts and saved active-template markers can still be restored.
 const CURATED_EDITOR_TEMPLATE_IDS: EditorTemplateId[] = [
+  'vermilion-paper',
+  'gold-fleck-paper',
+  'ivory-silk',
+  'ivory-fiber',
+  'green-lined-paper',
+  'golden-silk',
+
   'graceful-whitespace',
   'modern-minimal',
   'song-floral',

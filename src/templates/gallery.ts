@@ -17,6 +17,7 @@ export const TEMPLATE_GALLERY_CATEGORIES: readonly TemplateGalleryCategory[] = [
     'graceful-whitespace', 'modern-minimal', 'minimal-rice-paper', 'minimal-parchment',
     'minimal-mist-cotton', 'minimal-grid-paper', 'minimal-dot-paper', 'minimal-writing-paper',
     'minimal-dawn-gradient',
+    'vermilion-paper', 'gold-fleck-paper', 'ivory-silk', 'ivory-fiber', 'green-lined-paper', 'golden-silk',
   ] },
   { key: 'templateCategoryChineseScenes', ids: [
     'blue-green-landscape', 'lone-fisherman', 'tower-reaching-stars', 'chrysanthemum-south-mountain',

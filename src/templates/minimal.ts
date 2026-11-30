@@ -6,16 +6,19 @@ import type { EditorTemplateDefinition } from '../types';
 type MinimalTemplate = Pick<EditorTemplateDefinition, 'id' | 'nameKey' | 'descriptionKey' | 'accentFrom' | 'accentTo'> & {
   paperId?: PaperId;
   gradient?: readonly [string, string];
+  image?: { background: string; preview: string };
   textColor: string;
 };
 
-function minimalTemplate({ paperId, gradient, textColor, ...identity }: MinimalTemplate): EditorTemplateDefinition {
+function minimalTemplate({ paperId, gradient, image, textColor, ...identity }: MinimalTemplate): EditorTemplateDefinition {
   const base = paperId ? getPaperStyle(paperId).base : (gradient?.[0] ?? '#ffffff');
   return {
     ...identity,
     seriesKey: 'templateSeriesClassic',
+    ...(image ? { usesBackgroundImage: true, previewImage: image.preview } : {}),
     background: {
-      backgroundType: paperId ? 'paper' : 'gradient',
+      backgroundType: image ? 'image' : paperId ? 'paper' : 'gradient',
+      ...(image ? { backgroundImage: image.background, backgroundSize: 'stretch' as const } : {}),
       paperId,
       backgroundColor: base,
       gradientColor1: gradient?.[0] ?? base,
@@ -60,15 +63,15 @@ function minimalTemplate({ paperId, gradient, textColor, ...identity }: MinimalT
 export const minimalTemplates: EditorTemplateDefinition[] = [
   minimalTemplate({
     id: 'minimal-rice-paper', nameKey: 'templateMinimalRicePaper', descriptionKey: 'templateMinimalRicePaperDesc',
-    paperId: 'rice', textColor: '#3d4038', accentFrom: '#f4ebd9', accentTo: '#a18864',
+    paperId: 'rice', image: { background: '/template-backgrounds/minimal-rice-paper.webp', preview: '/template-previews/minimal-rice-paper.2c439a21.webp' }, textColor: '#3d4038', accentFrom: '#f4ebd9', accentTo: '#a18864',
   }),
   minimalTemplate({
     id: 'minimal-parchment', nameKey: 'templateMinimalParchment', descriptionKey: 'templateMinimalParchmentDesc',
-    paperId: 'parchment', textColor: '#513b2b', accentFrom: '#efe3ce', accentTo: '#a57952',
+    paperId: 'parchment', image: { background: '/template-backgrounds/minimal-parchment.webp', preview: '/template-previews/minimal-parchment.726eaaf3.webp' }, textColor: '#513b2b', accentFrom: '#efe3ce', accentTo: '#a57952',
   }),
   minimalTemplate({
     id: 'minimal-mist-cotton', nameKey: 'templateMinimalMistCotton', descriptionKey: 'templateMinimalMistCottonDesc',
-    paperId: 'mist-cotton', textColor: '#304852', accentFrom: '#e7f0f2', accentTo: '#698e9d',
+    paperId: 'mist-cotton', image: { background: '/template-backgrounds/minimal-mist-cotton.webp', preview: '/template-previews/minimal-mist-cotton.4d8d49f1.webp' }, textColor: '#304852', accentFrom: '#e7f0f2', accentTo: '#698e9d',
   }),
   minimalTemplate({
     id: 'minimal-grid-paper', nameKey: 'templateMinimalGridPaper', descriptionKey: 'templateMinimalGridPaperDesc',

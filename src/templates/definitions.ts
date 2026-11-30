@@ -14,6 +14,27 @@ export const ALL_EDITOR_TEMPLATES: EditorTemplateDefinition[] = [
   ...listeningToRainTemplates,
   ...xunyangAutumnMoonTemplates,
   ...minimalTemplates,
+  ...([
+    ['vermilion-paper', 'templateVermilionPaper', 'templateVermilionPaperDesc', '87729a45'],
+    ['gold-fleck-paper', 'templateGoldFleckPaper', 'templateGoldFleckPaperDesc', '698a780e'],
+    ['ivory-silk', 'templateIvorySilk', 'templateIvorySilkDesc', '74c6a21d'],
+    ['ivory-fiber', 'templateIvoryFiber', 'templateIvoryFiberDesc', '5ce66040'],
+    ['green-lined-paper', 'templateGreenLinedPaper', 'templateGreenLinedPaperDesc', '771cfd28'],
+    ['golden-silk', 'templateGoldenSilk', 'templateGoldenSilkDesc', 'e5030f09'],
+  ] as const).map(([id, nameKey, descriptionKey, hash]): EditorTemplateDefinition => ({
+    ...minimalTemplates[0]!,
+    id, nameKey, descriptionKey,
+    usesBackgroundImage: true,
+    previewImage: `/template-previews/${id}.${hash}.webp`,
+    background: {
+      ...minimalTemplates[0]!.background,
+      backgroundType: 'image',
+      backgroundImage: `/template-backgrounds/${id}.webp`,
+      backgroundSize: 'stretch',
+      bgBrightness: 100,
+      bgBlur: 0,
+    },
+  })),
   {
     id: 'parchment-scroll',
     nameKey: 'templateParchmentScroll',
