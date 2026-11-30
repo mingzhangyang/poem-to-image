@@ -1,0 +1,169 @@
+import { normalizeVerticalBlockCount, normalizeVerticalBlockGap } from '../poemStyle';
+import { getVerticalGlyphPresentation, isVerticalPausePunctuation, splitVerticalColumns } from '../verticalPunctuation';
+import type { TextLayoutInput, TextLayoutMeasurer, TextLayoutResult, VerticalTextLayoutItem } from './contracts';
+import { distributeEvenly, splitLines } from './lineGroups';
+import { measureTextWidth } from './measure';
+import { getRotatedRunDrawOffset, getUprightGlyphDrawOffset, splitVerticalLineSegments } from './verticalGlyphs';
+
+function normalizeVerticalLines(text: string, columns: number) {
+  const sourceLines = splitLines(text || ' ');
+  if (Math.max(1, columns) === 1 || sourceLines.length > 1) {
+    return sourceLines;
+  }
+  return splitVerticalColumns(sourceLines[0] || ' ', columns);
+}
+
+/** Balance contiguous columns without giving stanza whitespace its own block. */
+function distributeVerticalBlocks(lines: string[], requestedBlocks: number): string[][] {
+  const visibleLineIndices = lines.flatMap((line, index) => line.trim() ? [index] : []);
+  const blockCount = Math.max(1, Math.min(requestedBlocks, visibleLineIndices.length));
+  let offset = 0;
+  let firstVisible = 0;
+  return Array.from({ length: blockCount }, (_, index) => {
+    const remaining = blockCount - index;
+    if (remaining === 1) return lines.slice(offset);
+
+    // Aim for equal physical column counts, but include one visible column
+    // in this block and leave at least one for each remaining block.
+    const minEnd = visibleLineIndices[firstVisible] + 1;
+    const maxEnd = visibleLineIndices[visibleLineIndices.length - remaining + 1];
+    const idealEnd = offset + Math.ceil((lines.length - offset) / remaining);
+    const end = Math.max(minEnd, Math.min(maxEnd, idealEnd));
+    const group = lines.slice(offset, end);
+    offset = end;
+    while (firstVisible < visibleLineIndices.length && visibleLineIndices[firstVisible] < end) {
+      firstVisible += 1;
+    }
+    return group;
+  });
+}
+
+export function createVerticalTextLayout(input: TextLayoutInput, measurer: TextLayoutMeasurer): TextLayoutResult {
+  const actualColumns = Math.max(1, input.columns ?? 1);
+  const columnGap = input.columnGap ?? 0;
+  const wrapWidth = input.wrapWidth !== undefined ? Math.max(1, input.wrapWidth) : undefined;
+  const maxVisibleLines = wrapWidth !== undefined
+    ? Math.max(1, Math.floor((wrapWidth + columnGap) / (input.fontSize + columnGap)))
+    : actualColumns;
+  const blockCount = normalizeVerticalBlockCount(input.verticalBlocks);
+  const blockGap = normalizeVerticalBlockGap(input.verticalBlockGap);
+  // For unbroken text, use the existing punctuation-safe splitter. With a
+  // width constraint, the number of available vertical lines is per block.
+  const splitCount = blockCount === 1
+    ? maxVisibleLines
+    : wrapWidth !== undefined
+      ? maxVisibleLines * blockCount
+      : Math.max(maxVisibleLines, blockCount);
+  const normalizedLines = normalizeVerticalLines(input.text || ' ', splitCount);
+  const columnGroups = blockCount > 1
+    ? distributeVerticalBlocks(normalizedLines, blockCount)
+    : distributeEvenly(normalizedLines, actualColumns).filter((group) => group.length > 0);
+  const stacked = blockCount > 1 && columnGroups.length > 1;
+  const items: VerticalTextLayoutItem[] = [];
+
+  const groupMeasurements = columnGroups.map((group) => {
+    const lineLayouts = group.map((line) => {
+      const segments = splitVerticalLineSegments(line);
+      const height = segments.reduce((total, segment, index) => {
+        const advance = segment.sideways
+          ? Math.max(input.fontSize, measureTextWidth(measurer, segment.text, input.letterSpacing))
+          : input.fontSize * input.lineHeight;
+        return total + advance + (index === segments.length - 1 ? 0 : Math.max(input.letterSpacing, -advance * 0.5));
+      }, 0);
+      return { segments, height: Math.max(input.fontSize, height) };
+    });
+    return {
+      lineLayouts,
+      width: Math.max(1, group.length) * input.fontSize + Math.max(0, group.length - 1) * columnGap,
+      height: Math.max(input.fontSize, ...lineLayouts.map((layout) => layout.height)),
+    };
+  });
+
+  const width = stacked
+    ? Math.max(input.fontSize, ...groupMeasurements.map((measurement) => measurement.width))
+    : groupMeasurements.reduce((sum, measurement) => sum + measurement.width, 0)
+      + Math.max(0, groupMeasurements.length - 1) * columnGap;
+  let height = Math.max(input.fontSize, ...groupMeasurements.map((measurement) => measurement.height));
+
+  // Legacy one-block geometry is unchanged. Multiple blocks share a right
+  // edge; read each block right-to-left, then continue in the block below.
+  let currentGroupRight = width;
+  let currentBlockTop = 0;
+  columnGroups.forEach((group, groupIndex) => {
+    const measurement = groupMeasurements[groupIndex];
+    if (!stacked) currentGroupRight -= measurement.width;
+    const lineOriginX = (stacked ? width : currentGroupRight + measurement.width) - input.fontSize / 2;
+    const groupItemStart = items.length;
+
+    group.forEach((_, lineIndex) => {
+      const lineLayout = measurement.lineLayouts[lineIndex];
+      const columnX = lineOriginX - lineIndex * (input.fontSize + columnGap);
+      let cursorY = 0;
+
+      lineLayout.segments.forEach((segment, segmentIndex) => {
+        const advance = segment.sideways
+          ? Math.max(input.fontSize, measureTextWidth(measurer, segment.text, input.letterSpacing))
+          : input.fontSize * input.lineHeight;
+        const centerY = cursorY + advance / 2;
+        const candidate = segment.sideways
+          ? { renderText: segment.text, rotation: 90 as const }
+          : getVerticalGlyphPresentation(segment.text);
+        const supportsVariant = candidate.renderText === segment.text
+          || measurer.supportsGlyph?.(candidate.renderText) !== false;
+        const presentation = supportsVariant
+          ? candidate
+          : getVerticalGlyphPresentation(segment.text, false);
+        const metrics = presentation.rotation === 90
+          ? getRotatedRunDrawOffset(measurer, presentation.renderText, input.letterSpacing)
+          : getUprightGlyphDrawOffset(
+            measurer, presentation.renderText, input.fontSize,
+            isVerticalPausePunctuation(segment.text),
+          );
+
+        items.push({
+          kind: 'vertical-segment',
+          text: segment.text,
+          renderText: presentation.renderText,
+          rotation: presentation.rotation,
+          sideways: segment.sideways,
+          x: columnX,
+          y: centerY,
+          width: metrics.width,
+          height: metrics.height,
+          startX: metrics.startX,
+          baselineY: metrics.baselineY,
+          inkTopY: metrics.inkTopY,
+          inkBottomY: metrics.inkBottomY,
+        });
+        cursorY += advance + (segmentIndex === lineLayout.segments.length - 1 ? 0 : Math.max(input.letterSpacing, -advance * 0.5));
+      });
+    });
+    if (stacked) {
+      // Tight character pitches can paint beyond the nominal line box.
+      // Include the visible ink bounds so even a zero gap cannot overlap
+      // adjacent blocks, without changing legacy single-block placement.
+      let inkTop = 0;
+      let inkBottom = measurement.height;
+      for (let index = groupItemStart; index < items.length; index += 1) {
+        const item = items[index];
+        inkTop = Math.min(inkTop, item.y + item.inkTopY);
+        inkBottom = Math.max(inkBottom, item.y + item.inkBottomY);
+      }
+      for (let index = groupItemStart; index < items.length; index += 1) {
+        items[index].y += currentBlockTop - inkTop;
+      }
+      currentBlockTop += inkBottom - inkTop;
+      if (groupIndex < columnGroups.length - 1) currentBlockTop += blockGap;
+      height = currentBlockTop;
+    } else {
+      currentGroupRight -= columnGap;
+    }
+  });
+
+  return {
+    writingMode: 'vertical-rl',
+    width: Math.max(1, width),
+    height: Math.max(1, height),
+    items,
+  };
+}
