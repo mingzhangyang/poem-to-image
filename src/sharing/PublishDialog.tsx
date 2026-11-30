@@ -14,21 +14,9 @@ import {
 import { useLocalShares } from './useLocalShares';
 import type { Language } from '../translations';
 
-export interface PublishedShare {
-  id: string;
-  url: string;
-  deleteToken: string;
-  /** Set when the public share is live but saving its revocation token failed
-   * and a best-effort automatic rollback did not confirm removal. */
-  recoveryRequired?: boolean;
-  /** A request may have committed even though the response was lost.
-   * Keep the pre-persisted ID and deletion capability and retry idempotently. */
-  statusUnknown?: boolean;
-  /** Diagnostic status only; never includes a deletion key or server message. */
-  failureDetail?: string;
-  /** A different canvas cannot safely replay the previous snapshot. */
-  pendingChanged?: boolean;
-}
+import type { PublishedShare } from './publishArtwork';
+
+export type { PublishedShare } from './publishArtwork';
 
 interface Props {
   language: Language;
