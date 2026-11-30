@@ -389,13 +389,56 @@ function referencedAssetIds(scene: EditorDraftState): Set<string> {
   return ids;
 }
 
+// Warm only the connection, not a draft snapshot: navigation recovery and
+// revision selection must still happen at the actual editor mount.
+let warmConnection: Promise<IDBDatabase | null> | null = null;
+let warmTimer: ReturnType<typeof setTimeout> | undefined;
+
+export function warmEditorDraftStorage(): void {
+  if (warmConnection) return;
+  const connection = openDatabase().catch(() => null);
+  warmConnection = connection;
+  warmTimer = setTimeout(() => {
+    if (warmConnection !== connection) return;
+    warmConnection = null;
+    void connection.then(db => db?.close());
+  }, 10_000);
+}
+
 async function readStoredDraft(): Promise<{ record: StoredDraft | null; blobs: Map<string, Blob> }> {
-  const db = await openDatabase();
+  const connection = warmConnection;
+  if (connection) {
+    warmConnection = null;
+    clearTimeout(warmTimer);
+    const db = await connection;
+    if (db) {
+      try {
+        // Only synchronous transaction creation errors can reach this catch.
+        // Returning (not awaiting) preserves validation/read rejections.
+        return readDraftFromDatabase(db);
+      } catch (error) {
+        if (!(error instanceof DOMException) || error.name !== 'InvalidStateError') throw error;
+        // Version changes or forced closure can invalidate a warmed handle.
+        // Retry once with a fresh connection, never retry a failed read.
+      }
+    }
+  }
+  // A speculative open failure must not poison a real load or retry.
+  return readDraftFromDatabase(await openDatabase());
+}
+
+function readDraftFromDatabase(db: IDBDatabase): Promise<{ record: StoredDraft | null; blobs: Map<string, Blob> }> {
+  let tx: IDBTransaction;
+  try {
+    tx = db.transaction([DOCUMENT_STORE, ASSET_STORE], 'readonly');
+  } catch (error) {
+    db.close();
+    throw error;
+  }
   return new Promise((resolve, reject) => {
     const blobs = new Map<string, Blob>();
     let record: StoredDraft | null = null;
     let failure: Error | null = null;
-    const tx = db.transaction([DOCUMENT_STORE, ASSET_STORE], 'readonly');
     const request = tx.objectStore(DOCUMENT_STORE).get(DOCUMENT_KEY);
     request.onsuccess = () => {
       if (request.result === undefined) return;
