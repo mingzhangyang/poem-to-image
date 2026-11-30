@@ -45,10 +45,10 @@ export function PrivacyPage() {
 
         {copy.sections.map(section => (
           <Section key={section.title} title={section.title}>
-            {section.paragraphs.map(item => <p key={item.text}><PolicyText item={item} /></p>)}
+            {section.paragraphs.map(item => <p key={item.label ?? item.text}><PolicyText item={item} /></p>)}
             {section.bullets ? (
               <ul className={'list-disc list-inside space-y-1' + (section.paragraphs.length ? ' mt-2' : '')}>
-                {section.bullets.map(item => <li key={item.text}><PolicyText item={item} /></li>)}
+                {section.bullets.map(item => <li key={item.label ?? item.text}><PolicyText item={item} /></li>)}
               </ul>
             ) : null}
           </Section>
