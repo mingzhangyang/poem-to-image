@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { ChevronDown, ChevronRight, Loader2, LogIn, Palette, Sparkles, Upload } from 'lucide-react';
 import type { Language, TranslationKey } from '../../translations';
 import { PAPER_STYLES, paperPreviewStyle } from '../../paperStyles';
@@ -7,7 +7,7 @@ import { CREDIT_COST } from '../../types';
 import type { AiProvider, BackgroundType, BackgroundSectionProps, TranslateFn } from '../../types';
 import { ControlSection } from '../ControlSection';
 import { BackgroundAdjustments } from './BackgroundAdjustments';
-import { MAX_AI_PROMPT_LENGTH } from '../../hooks/useAiBackground';
+import { MAX_AI_POEM_LENGTH, MAX_AI_PROMPT_LENGTH } from '../../aiBackgroundPrompt';
 import { useAppAuth } from '../../context/auth';
 import { AuthSignInButton } from '../auth/ClerkUi';
 
@@ -55,6 +55,7 @@ interface BackgroundPanelProps {
 
 export function BackgroundPanel({ t, language, background, balance }: BackgroundPanelProps) {
   const { isSignedIn } = useAppAuth();
+  const promptDisclosureId = useId();
   const [isPromptHelpOpen, setIsPromptHelpOpen] = useState(false);
   const requiredCredits = CREDIT_COST[background.aiProvider];
   const hasPromptSource = background.aiPrompt.trim().length > 0 || background.hasPoemText;
@@ -314,7 +315,8 @@ export function BackgroundPanel({ t, language, background, balance }: Background
             </div>
 
             <textarea
-              aria-label={t('aiPromptPlaceholder')}
+              aria-label={t('aiPromptLabel')}
+              aria-describedby={promptDisclosureId}
               className="app-textarea h-20 text-sm resize-none"
               value={background.aiPrompt}
               onChange={(event) => background.onAiPromptChange(event.target.value)}
@@ -368,8 +370,14 @@ export function BackgroundPanel({ t, language, background, balance }: Background
                 </div>
               ) : null}
             </div>
+            <p id={promptDisclosureId} className="text-xs leading-5 text-(--app-accent-700)">
+              {t('aiPromptDisclosure')
+                .replace('{limit}', String(MAX_AI_POEM_LENGTH))
+                .replace('{provider}', PROVIDER_META[background.aiProvider].title)}
+            </p>
             <button
               onClick={background.onGenerateAiBackground}
+              aria-describedby={promptDisclosureId}
               disabled={!canGenerate}
               className="app-button-primary w-full py-2 px-4 text-white rounded-lg text-sm font-medium transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
             >
