@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "./styles/tokens.css";
 @import "./styles/scrollbar.css";
+@import "./styles/controls.css";
 
 /* Editor fonts are injected on demand by src/fontLoader.ts (poem/stamp) and
    src/signatureRendering.ts (signatures), so no fonts are loaded up front. */
@@ -19,6 +20,7 @@ body {
 	margin: 0;
 	background: transparent;
 	color: var(--app-ink);
+	font-family: var(--app-font-ui);
 }
 
 ::selection {
@@ -41,99 +43,6 @@ body {
 	-webkit-backdrop-filter: blur(10px) saturate(1.2);
 }
 
-.app-input,
-.app-select,
-.app-textarea {
-	width: 100%;
-	border-radius: 0.75rem;
-	border: 1px solid rgba(34, 48, 52, 0.1);
-	background: rgba(255, 253, 249, 0.96);
-	color: var(--app-ink);
-	transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
-	outline: none;
-	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
-}
-
-.app-input,
-.app-select {
-	padding: 0.65rem 0.8rem;
-}
-
-.app-textarea {
-	padding: 0.8rem 0.9rem;
-}
-
-.app-input:focus,
-.app-select:focus,
-.app-textarea:focus {
-	border-color: var(--app-accent-400);
-	background: #fff;
-	box-shadow: 0 0 0 3px var(--app-focus-ring);
-}
-
-.app-range {
-	width: 100%;
-	accent-color: var(--app-accent-600);
-}
-
-.app-range.app-range-warm {
-	accent-color: #9b5f43;
-}
-
-.app-checkbox {
-	accent-color: var(--app-accent-600);
-}
-
-.app-segment {
-	background: rgba(34, 48, 52, 0.05);
-	border: 1px solid rgba(34, 48, 52, 0.06);
-}
-
-.app-segment-button-active {
-	background: rgba(255, 253, 249, 0.98);
-	color: var(--app-accent-700);
-	box-shadow: 0 8px 18px rgba(31, 52, 54, 0.08);
-}
-
-.app-button-primary {
-	background: var(--app-brand);
-	color: white;
-	box-shadow: 0 6px 16px var(--app-accent-shadow);
-	transition: background-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
-}
-
-.app-button-primary:hover {
-	background: var(--app-brand-hover);
-	box-shadow: 0 8px 20px var(--app-accent-shadow);
-}
-
-.app-button-primary:disabled {
-	opacity: 0.7;
-	cursor: not-allowed;
-	box-shadow: none;
-}
-
-/* Keyboard focus ring for bare icon buttons and primary/secondary buttons.
-   Uses outline (not box-shadow) so it stacks with existing drop shadows. */
-.app-icon-button:focus-visible,
-.app-button-primary:focus-visible,
-.app-button-secondary:focus-visible {
-	outline: 2px solid var(--app-accent-500);
-	outline-offset: 2px;
-}
-
-.app-button-secondary {
-	background: rgba(255, 253, 249, 0.96);
-	color: var(--app-accent-700);
-	border: 1px solid var(--app-accent-200);
-	transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
-}
-
-.app-button-secondary:hover {
-	background: var(--app-accent-50);
-	border-color: var(--app-accent-300);
-}
-
 .onboarding-dialog:modal {
 	overscroll-behavior: contain;
 }
@@ -143,49 +52,6 @@ body {
 	backdrop-filter: blur(2px);
 	overflow: hidden;
 	overscroll-behavior: contain;
-}
-
-.app-action-button {
-	display: inline-flex;
-	min-width: 0;
-	min-height: 2.75rem;
-	align-items: center;
-	justify-content: center;
-	gap: 0.45rem;
-	border-radius: 9999px;
-	border: 1px solid var(--app-accent-200);
-	background: rgba(255, 253, 249, 0.96);
-	padding: 0.7rem 0.95rem;
-	font-size: 0.75rem;
-	font-weight: 600;
-	line-height: 1.3;
-	text-align: center;
-	color: var(--app-accent-700);
-	box-shadow: 0 8px 18px rgba(31, 52, 54, 0.06);
-	transition: transform 160ms ease, border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease, color 160ms ease;
-	text-decoration: none;
-	outline: none;
-}
-
-.app-action-button:hover {
-	border-color: var(--app-accent-300);
-	background: var(--app-accent-50);
-	box-shadow: 0 12px 24px rgba(31, 52, 54, 0.1);
-	transform: translateY(-1px);
-}
-
-.app-action-button:focus-visible {
-	border-color: var(--app-accent-300);
-	box-shadow: 0 0 0 3px var(--app-focus-ring);
-}
-
-.app-accent-link {
-	color: var(--app-accent-600);
-	transition: color 160ms ease;
-}
-
-.app-accent-link:hover {
-	color: var(--app-accent-800);
 }
 
 .app-status-positive {
@@ -199,24 +65,9 @@ body {
 }
 
 @media (pointer: coarse) {
-	.app-button-primary,
-	.app-button-secondary,
-	.app-action-button,
-	.app-panel-surface,
-	.app-input,
-	.app-select,
-	.app-textarea {
+	.app-panel-surface {
 		touch-action: manipulation;
 		-webkit-tap-highlight-color: transparent;
-	}
-}
-
-@media (hover: none) {
-	.app-button-primary:hover,
-	.app-button-secondary:hover,
-	.app-action-button:hover {
-		transform: none;
-		box-shadow: none;
 	}
 }
 

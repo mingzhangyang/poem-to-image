@@ -14,20 +14,19 @@
 }
 .library-heading { font-size: clamp(1.5rem, 3vw, 1.875rem); font-weight: 650; line-height: 1.25; }
 .library-muted { color: var(--library-muted); }
-.library-primary { background: var(--app-brand); color: white; }
-.library-primary:hover { background: var(--app-brand-hover); }
-.library-secondary { background: white; color: var(--app-accent-800); border: 1px solid var(--app-accent-200); }
-.library-secondary:not(:disabled):hover { background: var(--app-accent-50); }
-.library-page :is(a, button, summary):focus-visible { outline: 2px solid var(--app-accent-700); outline-offset: 3px; }
 
-.library-view-toggle { display: inline-flex; gap: 2px; padding: 3px; background: #eaece7; border-radius: 9px; }
+.library-view-toggle { display: inline-flex; gap: 2px; padding: 3px; background: var(--app-accent-50); border-radius: var(--app-radius-control); }
 .library-view-toggle button {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 38px; padding: 6px 12px; border-radius: 6px;
+  min-height: 38px; padding: 6px 12px; border-radius: var(--app-radius-segment);
   color: var(--library-muted); font-size: .8125rem; cursor: pointer;
 }
 .library-view-toggle button[aria-pressed="true"] {
-  background: white; color: var(--app-accent-900); font-weight: 600; box-shadow: 0 1px 3px #0000000e;
+  background: var(--app-brand); color: white; font-weight: 600;
+}
+
+@media (forced-colors: active) {
+  .library-view-toggle button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }
 
 .library-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }

@@ -30,7 +30,7 @@ export function PreviewToolbar({
           type="button"
           onClick={onUndo}
           disabled={!canUndo}
-          className="app-icon-button flex items-center justify-center w-9 h-9 rounded-full text-(--app-accent-700) hover:bg-(--app-accent-50) hover:text-(--app-accent-900) transition-colors disabled:opacity-30 disabled:cursor-not-allowed lg:w-10 lg:h-10"
+          className="app-icon-button flex items-center justify-center w-9 h-9 rounded-full text-(--app-accent-700) disabled:opacity-30 disabled:cursor-not-allowed lg:w-10 lg:h-10"
           aria-label={t('undo')}
           title={`${t('undo')} (Ctrl+Z)`}
         >
@@ -40,7 +40,7 @@ export function PreviewToolbar({
           type="button"
           onClick={onRedo}
           disabled={!canRedo}
-          className="app-icon-button flex items-center justify-center w-9 h-9 rounded-full text-(--app-accent-700) hover:bg-(--app-accent-50) hover:text-(--app-accent-900) transition-colors disabled:opacity-30 disabled:cursor-not-allowed lg:w-10 lg:h-10"
+          className="app-icon-button flex items-center justify-center w-9 h-9 rounded-full text-(--app-accent-700) disabled:opacity-30 disabled:cursor-not-allowed lg:w-10 lg:h-10"
           aria-label={t('redo')}
           title={`${t('redo')} (Ctrl+Y)`}
         >
@@ -52,7 +52,7 @@ export function PreviewToolbar({
         <button
           type="button"
           onClick={() => onPreviewZoomChange(clamp(previewZoom - ZOOM_STEP, ZOOM_MIN, ZOOM_MAX))}
-          className="app-icon-button flex items-center justify-center w-9 h-9 rounded-full text-(--app-accent-700) hover:bg-(--app-accent-50) hover:text-(--app-accent-900) transition-colors lg:w-10 lg:h-10"
+          className="app-icon-button flex items-center justify-center w-9 h-9 rounded-full text-(--app-accent-700) lg:w-10 lg:h-10"
           aria-label={t('zoomOut')}
         >
           <Minus size={14} />
@@ -67,7 +67,7 @@ export function PreviewToolbar({
           step="1"
           value={Math.round(previewZoom * 100)}
           onChange={(event) => onPreviewZoomChange(Number(event.target.value) / 100)}
-          className="hidden lg:block h-1.5 w-20 cursor-pointer accent-(--app-accent-700)"
+          className="app-range-compact hidden lg:block w-20"
           aria-label={t('previewZoom')}
           title={t('previewZoom')}
         />
@@ -75,7 +75,7 @@ export function PreviewToolbar({
         <button
           type="button"
           onClick={() => onPreviewZoomChange(clamp(previewZoom + ZOOM_STEP, ZOOM_MIN, ZOOM_MAX))}
-          className="app-icon-button flex items-center justify-center w-9 h-9 rounded-full text-(--app-accent-700) hover:bg-(--app-accent-50) hover:text-(--app-accent-900) transition-colors lg:w-10 lg:h-10"
+          className="app-icon-button flex items-center justify-center w-9 h-9 rounded-full text-(--app-accent-700) lg:w-10 lg:h-10"
           aria-label={t('zoomIn')}
         >
           <Plus size={14} />
@@ -86,7 +86,7 @@ export function PreviewToolbar({
         <button
           type="button"
           onClick={onFitViewport}
-          className="app-icon-button flex items-center justify-center w-9 h-9 rounded-full text-(--app-accent-700) hover:bg-(--app-accent-50) hover:text-(--app-accent-900) transition-colors lg:w-10 lg:h-10"
+          className="app-icon-button flex items-center justify-center w-9 h-9 rounded-full text-(--app-accent-700) lg:w-10 lg:h-10"
           aria-label={t('fitToViewport')}
           title={t('fitToViewport')}
         >

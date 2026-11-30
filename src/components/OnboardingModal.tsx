@@ -53,7 +53,7 @@ export function OnboardingModal({ isOpen, onClose, onStartEditing, t }: Onboardi
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-3 top-3 inline-flex h-11 w-11 items-center justify-center rounded-full text-(--app-accent-600) transition-colors hover:bg-(--app-accent-50) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--app-accent-700)"
+          className="app-icon-button absolute right-3 top-3 inline-flex h-11 w-11 items-center justify-center text-(--app-accent-600)"
           aria-label={t('closeControls')}
         >
           <X aria-hidden="true" className="h-5 w-5" />
@@ -89,7 +89,7 @@ export function OnboardingModal({ isOpen, onClose, onStartEditing, t }: Onboardi
           type="button"
           ref={startButtonRef}
           onClick={onStartEditing}
-          className="mt-4 min-h-11 w-full rounded-xl bg-(--app-accent-700) px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-(--app-accent-800) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--app-accent-700) [@media(max-height:32rem)]:mt-2"
+          className="app-button-primary mt-4 min-h-11 w-full px-4 py-3 text-sm [@media(max-height:32rem)]:mt-2"
         >
           {t('onboardingStart')}
         </button>

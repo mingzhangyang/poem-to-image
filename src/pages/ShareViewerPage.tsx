@@ -100,7 +100,7 @@ export default function ShareViewerPage() {
     <div className="min-h-dvh bg-(--app-page) text-(--app-ink)">
       <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-5 sm:px-8">
         <a href="/" className="text-xl font-semibold tracking-tight text-(--app-accent-900)">InkPoem</a>
-        <a href="/" className="rounded-xl bg-(--app-brand) px-4 py-2 text-sm font-medium text-white hover:bg-(--app-brand-hover)">{copy.create}</a>
+        <a href="/" className="app-button-primary px-4 py-2 text-sm font-medium">{copy.create}</a>
       </header>
       <main className="mx-auto flex w-full max-w-5xl flex-col items-center px-4 pb-16 pt-4 sm:px-8">
         {loading ? (
@@ -110,7 +110,7 @@ export default function ShareViewerPage() {
             <h1 className="text-2xl font-semibold">{copy.loadError}</h1>
             <p className="max-w-md text-(--app-muted)">{copy.loadErrorHint}</p>
             <button type="button" onClick={() => setRetryCount((count) => count + 1)}
-              className="mt-4 min-h-11 rounded-xl bg-(--app-brand) px-5 py-2 text-sm font-medium text-white hover:bg-(--app-brand-hover)">
+              className="mt-4 min-h-11 app-button-primary px-5 py-2 text-sm font-medium">
               {copy.loadRetry}
             </button>
           </div>
@@ -128,20 +128,20 @@ export default function ShareViewerPage() {
               className="max-h-[78vh] max-w-full rounded-sm bg-white object-contain shadow-[0_16px_60px_rgba(17,42,40,0.16)]" />
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <a href={artwork.imageUrl} download={artwork.title + (artwork.imageUrl.endsWith('.png') ? '.png' : '.jpg')}
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-(--app-line) bg-white px-4 py-2 text-sm font-medium hover:bg-(--app-accent-50)">
+                className="inline-flex min-h-11 items-center gap-2 app-button-secondary px-4 py-2 text-sm font-medium">
                 <Download size={17} />{copy.download}
               </a>
               <button type="button" onClick={() => void handleShare()}
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-(--app-brand) px-4 py-2 text-sm font-medium text-white hover:bg-(--app-brand-hover)">
+                className="inline-flex min-h-11 items-center gap-2 app-button-primary px-4 py-2 text-sm font-medium">
                 <Share2 size={17} />{copy.share}
               </button>
               <button type="button" onClick={() => void handleCopy()}
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-(--app-line) bg-white px-4 py-2 text-sm font-medium hover:bg-(--app-accent-50)">
+                className="inline-flex min-h-11 items-center gap-2 app-button-secondary px-4 py-2 text-sm font-medium">
                 {copied ? <Check size={17} /> : <Copy size={17} />}{copied ? copy.copied : copy.copy}
               </button>
             </div>
             <input ref={linkRef} readOnly value={artwork.url} aria-label={copy.copy}
-              onFocus={(event) => event.target.select()} className="mt-4 w-full max-w-md rounded-lg border border-(--app-line) bg-white/70 px-3 py-2 text-center text-xs text-(--app-muted)" />
+              onFocus={(event) => event.target.select()} className="app-input mt-4 max-w-md text-center text-xs" />
             <div className="mt-10 w-full max-w-md text-center">
               {!deleteToken ? (
                 <details className="rounded-xl border border-(--app-line) bg-white/70 px-4 py-3 text-left">

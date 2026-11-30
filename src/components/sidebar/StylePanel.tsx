@@ -33,13 +33,13 @@ export function StylePanel({ t, language, templates, background, balance, tab, o
     <div className="min-w-0">
       <div className="sticky top-0 z-20 space-y-2 bg-(--app-surface-strong) px-2 py-2 lg:px-6 lg:pt-4">
         <h2 className="hidden text-sm font-semibold text-(--app-ink) lg:block">{t('navStyle')}</h2>
-        <div role="tablist" aria-label={t('navStyle')} className="grid grid-cols-2 gap-1 rounded-xl bg-(--app-accent-50) p-1">
+        <div role="tablist" aria-label={t('navStyle')} className="app-segment grid grid-cols-2 gap-1 p-1">
           {TABS.map((item) => (
             <button key={item} ref={(node) => { refs.current[item] = node; }} type="button" role="tab"
               id={id + '-' + item} aria-selected={tab === item} aria-controls={id + '-panel-' + item}
               tabIndex={tab === item ? 0 : -1} onClick={() => onTabChange(item)}
               onKeyDown={(event) => onKeyDown(event, item)}
-              className={`min-h-11 min-w-0 [overflow-wrap:anywhere] rounded-lg px-2 py-1 text-sm font-medium focus-visible:outline-2 focus-visible:outline-(--app-accent-500) ${tab === item ? 'bg-(--app-accent-700) text-white' : 'text-(--app-accent-800)'}`}>
+              className="app-segment-button min-h-11 min-w-0 [overflow-wrap:anywhere] px-2 py-1 text-sm font-medium">
               {t(item === 'templates' ? 'builtInBackgrounds' : 'customBackgrounds')}
             </button>
           ))}
@@ -53,7 +53,7 @@ export function StylePanel({ t, language, templates, background, balance, tab, o
         </div>
       ))}
       <div className="px-3 py-2 lg:px-6">
-        <button type="button" aria-expanded={personalOpen || templates.saveForm.isOpen} disabled={templates.saveForm.isOpen} onClick={() => setPersonalOpen(open => !open)} className="min-h-11 w-full rounded-lg border border-(--app-accent-200) px-3 text-sm text-(--app-accent-700) disabled:cursor-not-allowed disabled:opacity-60">{t('myTemplates')}</button>
+        <button type="button" aria-expanded={personalOpen || templates.saveForm.isOpen} disabled={templates.saveForm.isOpen} onClick={() => setPersonalOpen(open => !open)} className="app-button-secondary min-h-11 w-full px-3 text-sm">{t('myTemplates')}</button>
         <button type="button" onClick={() => { setPersonalOpen(true); templates.saveForm.onOpen(); }} className="min-h-11 w-full text-sm text-(--app-accent-700)">{t('saveAsTemplate')}</button>
       </div>
       {(personalOpen || templates.saveForm.isOpen) && <PersonalTemplatesPanel t={t} language={language} templates={templates} background={background} session={templateSession} />}

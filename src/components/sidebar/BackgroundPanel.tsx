@@ -101,11 +101,7 @@ export function BackgroundPanel({ t, language, background, balance }: Background
               type="button"
               onClick={() => background.onBackgroundTypeChange(type)}
               aria-pressed={background.backgroundType === type}
-              className={`px-3 py-2 text-xs font-medium rounded-lg border transition-all ${
-                background.backgroundType === type
-                  ? 'bg-(--app-accent-50) border-(--app-accent-200) text-(--app-accent-700)'
-                  : 'bg-[rgba(255,253,249,0.92)] border-[rgba(34,48,52,0.08)] text-(--app-accent-700) hover:bg-(--app-accent-50)'
-              }`}
+              className="app-choice min-h-10 px-3 py-2 text-xs"
             >
               {t(backgroundTypeLabels[type])}
             </button>
@@ -358,11 +354,7 @@ export function BackgroundPanel({ t, language, background, balance }: Background
                           type="button"
                           onClick={() => background.onAiPromptChange(suggestion)}
                           aria-pressed={isSelected}
-                          className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-                            isSelected
-                              ? 'border-(--app-accent-500) bg-(--app-accent-700) text-white'
-                              : 'border-(--app-accent-200) bg-white text-(--app-accent-700) hover:border-(--app-accent-300) hover:bg-(--app-accent-50)'
-                          }`}
+                          className="app-chip px-3 py-1.5 text-xs"
                         >
                           {suggestion}
                         </button>

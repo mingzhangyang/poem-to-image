@@ -1,4 +1,4 @@
-# InkPoem visual language — V1
+# InkPoem visual language — V1 / V2
 
 InkPoem uses a restrained modern ink aesthetic. The application chrome should
 frame the artwork, not compete with it. This is a UI-only foundation; saved
@@ -44,6 +44,32 @@ hover separately. The existing sidebar gutter is retained. Touch/coarse pointer
 and forced-colors environments retain native scrollbars. Never hide scrollbars,
 change overflow, or capture wheel/touch events just to achieve this appearance.
 
+## Control language (V2)
+
+`src/styles/controls.css` is the source of truth for shared control paint,
+geometry and interaction states; `tokens.css` holds the values.
+
+- Primary actions use a solid ink-teal fill; secondary actions use a paper
+  surface and a readable neutral border. Both use a 10px radius and restrained
+  elevation. Icon-only controls remain circular; filter and preset chips remain
+  pills, so they read as choices rather than primary actions.
+- Use `.app-choice` / `.app-chip` on ordinary pressed-state buttons,
+  `.app-segment` for grouped controls and `aria-selected` or `aria-pressed`
+  to drive the selected style. Artwork swatches, gallery thumbnail cards and
+  seal-specific preview controls retain their own visual identity.
+- Use `.app-input`, `.app-select`, `.app-textarea`, `.app-range`,
+  `.app-checkbox` for forms; keep native appearance and semantics. Native
+  slider track and thumb geometry remains browser-controlled. Warm seal
+  sliders preserve their distinct accent.
+- Focus uses a visible 2px outline, including in forced-colors mode; disabled
+  controls have muted appearance, no hover treatment, and retain their native
+  disabled semantics. State transitions use 160ms and honor reduced motion.
+- The UI font stack and existing display-heading serif stack are tokenized; no
+  new font resources or artwork font changes are introduced.
+- Layout sizing, responsive display, padding and labels remain local to the
+  component. Prefer existing 44px touch targets for major actions. Never
+  replace native inputs or add new hard-coded colors for ordinary controls.
+
 ## Acceptance and follow-up
 
 - Browser smoke verifies both desktop and mobile computed styles, scrolling in
@@ -51,8 +77,9 @@ change overflow, or capture wheel/touch events just to achieve this appearance.
 - Manually review desktop Chromium/Firefox/Safari, iOS Safari and Android Chrome,
   including long dialogs, nested and horizontal scroll areas, keyboard focus,
   high contrast, and scrollbar dragging.
-- V2: consolidate remaining control geometry, typography and interaction-state
-  classes. V3: refine panel/elevation/dialog surfaces without layout regressions.
+- V2: browser smoke verifies shared input/button geometry, focus visibility,
+  native range keyboard changes, and selected/forced-colors states.
+- V3: refine panel/elevation/dialog surfaces without layout regressions.
   V4: shared page chrome and visual regression baselines.
 - Avoid adding new independent UI color palettes or touching artwork rendering to
   implement chrome changes.

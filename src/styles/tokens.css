@@ -15,6 +15,19 @@
 	--app-accent-900: #0a4642;
 	--app-accent-shadow: rgba(12, 114, 107, 0.16);
 	--app-focus-ring: rgba(12, 114, 107, 0.18);
+	--app-focus-color: var(--app-brand);
+	--app-control-border: #84958b;
+	--app-control-bg: var(--app-surface-strong);
+	--app-control-disabled-opacity: 0.6;
+	--app-radius-control: 10px;
+	--app-radius-segment: 8px;
+	--app-radius-pill: 9999px;
+	--app-control-duration: 160ms;
+	--app-control-ease: ease;
+	--app-font-ui: var(--font-sans, system-ui, sans-serif);
+	--app-font-display: 'Cormorant Garamond', 'Noto Serif SC', Georgia, serif;
+	--app-control-shadow: 0 2px 6px var(--app-accent-shadow);
+	--app-seal-control: #9b5f43;
 
 	--app-page: #f7f4ed;
 	--app-surface: #fffaf3;

@@ -22,7 +22,7 @@ export function ControlSection({ title, icon, summary, action, children, tint }:
         <div className="min-w-0">
           <h2 id={headingId} className="flex items-center gap-2 text-sm font-semibold text-(--app-ink)">
             <span className={tint ? '' : 'text-[var(--app-accent-600)]'} style={iconStyle}>{icon}</span>
-            <span style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif SC', Georgia, serif" }}>{title}</span>
+            <span style={{ fontFamily: 'var(--app-font-display)' }}>{title}</span>
           </h2>
           {summary ? (
             <p className="mt-1.5 text-xs leading-5 text-[color:rgba(51,88,87,0.82)]" data-section-summary>
