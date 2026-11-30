@@ -324,6 +324,8 @@ const fr: TranslationMessages = {
     fontGroupAll: "Autres polices",
     fontUseCard: "Utiliser la police de la carte",
     fontHistoricalCoverageHint: "Ces polices historiques peuvent manquer de caractères. Le texte utilise une police de secours ; le sceau est vérifié séparément.",
+    fontTraditionalSuggestion: "Ces caractères peuvent manquer dans la police choisie ou y avoir un sens historique différent. Envisagez les formes traditionnelles disponibles :",
+    fontTraditionalMeaningHint: "Choisissez selon le sens ; le texte original n'est pas modifié automatiquement.",
     fontSize: "Taille de police",
     baseFontSize: "Taille de base du poème",
     baseFontSizeHint: "Modifie ensemble le titre, le corps, l’auteur et la note. Ajustez la taille relative de chaque partie dans Typographie ; les textes personnalisés et signatures ont leur propre taille.",

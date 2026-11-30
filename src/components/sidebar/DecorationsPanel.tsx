@@ -13,9 +13,10 @@ import { SignatureList } from './SignatureList';
 interface DecorationsPanelProps {
   t: TranslateFn;
   decorations: DecorationsSectionProps;
+  cardFontFamily: string;
 }
 
-export function DecorationsPanel({ t, decorations }: DecorationsPanelProps) {
+export function DecorationsPanel({ t, decorations, cardFontFamily }: DecorationsPanelProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const { selection, revision, editRequest } = useContext(ElementSelectionContext);
   useEffect(() => {
@@ -64,7 +65,7 @@ export function DecorationsPanel({ t, decorations }: DecorationsPanelProps) {
             <SealControls t={t} decorations={decorations} />
           </div>
           <PlacedOrnamentControls t={t} decorations={decorations} />
-          <CustomTextList t={t} decorations={decorations} />
+          <CustomTextList t={t} decorations={decorations} cardFontFamily={cardFontFamily} />
           <SignatureList t={t} decorations={decorations} />
           <LogoList t={t} decorations={decorations} />
         </section>

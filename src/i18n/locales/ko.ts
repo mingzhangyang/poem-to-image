@@ -324,6 +324,8 @@ const ko: TranslationMessages = {
     fontGroupAll: "다른 글꼴",
     fontUseCard: "카드 전체 글꼴 사용",
     fontHistoricalCoverageHint: "고문자 글꼴에는 일부 글리프가 없을 수 있습니다. 카드 텍스트는 대체 글꼴로 표시하며 인장은 별도 검증합니다.",
+    fontTraditionalSuggestion: "선택한 글꼴에서 다음 한자가 누락되었거나 역사적 의미가 다를 수 있습니다. 지원되는 번체자를 고려하세요:",
+    fontTraditionalMeaningHint: "뜻에 맞는 글자를 선택하세요. 원문은 자동으로 바뀌지 않습니다.",
     fontSize: "글꼴 크기",
     baseFontSize: "시 전체 기준 글자 크기",
     baseFontSizeHint: "제목, 본문, 저자, 주석의 크기를 함께 바꿉니다. 타이포그래피에서 각 부분의 상대 크기를 조절할 수 있으며, 사용자 텍스트와 서명은 별도입니다.",

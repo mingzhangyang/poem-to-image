@@ -324,6 +324,8 @@ const ja: TranslationMessages = {
     fontGroupAll: "その他のフォント",
     fontUseCard: "カード全体と同じフォント",
     fontHistoricalCoverageHint: "歴史的な書体にはすべての漢字や記号が含まれない場合があります。本文は代替書体を使用し、印章は個別に検証します。",
+    fontTraditionalSuggestion: "この書体では、以下の漢字が収録されていないか、歴史的な字義が異なる場合があります。対応する繁体字を検討してください：",
+    fontTraditionalMeaningHint: "意味に合う字を選んでください。原文は変更されません。",
     fontSize: "フォントサイズ",
     baseFontSize: "全体の基準文字サイズ",
     baseFontSizeHint: "題名・本文・作者・注記のサイズをまとめて変えます。各項目の相対サイズは「タイポグラフィ」で調整できます。カスタムテキストと署名は別設定です。",

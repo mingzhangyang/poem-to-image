@@ -35,3 +35,16 @@ The shipped files' SHA-256 hashes are:
 
 Run `/usr/bin/python3 scripts/check-traditional-calligraphy.py` with fontTools
 and Brotli installed to repeat the cmap and table checks.
+
+## Traditional-character suggestions
+
+The typography and custom-text controls suggest a traditional form only when
+OpenCC lists it and the selected face's cmap contains it but lacks the input
+character (including the known CNS Ning semantic exception). The four local
+historical faces and the pinned LXGW TTF reuse the existing binary cmap
+loader. For Masa and Bakudai, Vite generates a lazy virtual module from the
+exact shipped WOFF2 cmap at build time; it contains only code points present
+in the OpenCC character table. No extra font binary or decompressor is sent
+to the browser. Unverified fonts and failed coverage requests do not produce
+a speculative warning. Suggestions are advisory, preserve the original text,
+and do not affect export or the strict seal verification path.

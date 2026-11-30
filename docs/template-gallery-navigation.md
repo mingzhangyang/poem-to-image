@@ -1,8 +1,8 @@
 # Template gallery navigation
 
-The gallery's broad navigation categories are configured in `src/templates/gallery.ts`. They are separate from the existing `seriesKey`: the original series still appears on the card and remains searchable. Template IDs, definitions and saved drafts do not change when a template is recategorized.
+The gallery's broad navigation categories are configured in `src/templates/gallery.ts`. They are separate from the existing `seriesKey`: the original series remains searchable but is no longer overlaid on the background image. The card retains its accessible name, title and selected-state indicator. Template IDs, definitions and saved drafts do not change when a template is recategorized.
 
-Postcards are one navigation category (three SVG and four premium WebP designs). Their original series badges remain distinct.
+Postcards are one navigation category (three SVG and four premium WebP designs). Their original series metadata remains distinct for search.
 
 When adding a featured template:
 

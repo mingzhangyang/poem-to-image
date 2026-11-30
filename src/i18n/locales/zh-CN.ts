@@ -324,6 +324,8 @@ const zhCN: TranslationMessages = {
     fontGroupAll: "更多字体",
     fontUseCard: "跟随整张卡片字体",
     fontHistoricalCoverageHint: "历史文字字体可能不含全部汉字、标点或拉丁字母。卡片正文缺字采用常规回退字体；印章使用独立严格校验。",
+    fontTraditionalSuggestion: "当前字体可能缺少以下字形，或其中的古文字字形与现代字义不符。建议使用受支持的繁体字：",
+    fontTraditionalMeaningHint: "请按原意选择，原文不会自动修改。",
     fontSize: "字号",
     baseFontSize: "全篇基础字号",
     baseFontSizeHint: "同时影响标题、正文、作者和附注。可在排版面板中分别微调各区块的相对字号；自定义文字和签名使用独立字号。",

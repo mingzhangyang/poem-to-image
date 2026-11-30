@@ -1,14 +1,16 @@
 import { ArrowDownToLine, ArrowUpToLine, ChevronDown, ChevronUp, Text, TextCursorInput, Trash2 } from 'lucide-react';
 import { BAKUDAI_FONT, MASA_FONT, getAllFontOptions } from '../../fontOptions';
 import type { DecorationsSectionProps, TranslateFn } from '../../types';
+import { TraditionalFontHint } from '../TraditionalFontHint';
 
 interface CustomTextListProps {
   t: TranslateFn;
   decorations: DecorationsSectionProps;
+  cardFontFamily: string;
 }
 
 /** Controls for each custom text box on the card. */
-export function CustomTextList({ t, decorations }: CustomTextListProps) {
+export function CustomTextList({ t, decorations, cardFontFamily }: CustomTextListProps) {
   if (decorations.customTexts.length === 0) return null;
 
   return (
@@ -45,6 +47,7 @@ export function CustomTextList({ t, decorations }: CustomTextListProps) {
                 <option key={font.value} value={font.value}>{font.value === MASA_FONT ? t('fontMasa') : font.value === BAKUDAI_FONT ? t('fontBakudai') : font.label}</option>
               ))}
             </select>
+            <TraditionalFontHint font={customText.fontFamily || cardFontFamily} text={customText.text} t={t} />
           </div>
           <div className="flex items-center gap-2">
             <input

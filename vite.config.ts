@@ -1,4 +1,5 @@
 import { generateOrnamentThumbnails } from './scripts/ornament-thumbnails.mjs';
+import { buildTraditionalCalligraphyCoverage } from './scripts/card-font-cmap.mjs';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
@@ -6,6 +7,17 @@ import {defineConfig} from 'vite';
 
 export default defineConfig({
   plugins: [
+    {
+      name: 'traditional-calligraphy-coverage',
+      resolveId(id) {
+        if (id === 'virtual:inkpoem-traditional-coverage') return '\0' + id;
+      },
+      load(id) {
+        if (id !== '\0virtual:inkpoem-traditional-coverage') return;
+        const coverage = buildTraditionalCalligraphyCoverage(path.resolve(__dirname, 'public/fonts/traditional-calligraphy'));
+        return 'export default ' + JSON.stringify(coverage) + ';';
+      },
+    },
     {
       name: 'ornament-thumbnails',
       buildStart: generateOrnamentThumbnails,

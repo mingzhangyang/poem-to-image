@@ -333,6 +333,8 @@ const en = {
     fontGroupAll: "More fonts",
     fontUseCard: "Use card-wide font",
     fontHistoricalCoverageHint: "Historical Chinese scripts may not contain every character, punctuation mark or Latin letter. Missing card-text glyphs use the normal fallback; seals are checked separately.",
+    fontTraditionalSuggestion: "These characters may be missing or have a different historical meaning in the selected font. Consider the supported traditional forms:",
+    fontTraditionalMeaningHint: "Choose according to meaning; your text is not changed automatically.",
     fontSize: "Font Size",
     baseFontSize: "Base Font Size",
     baseFontSizeHint: "Changes title, body, author and notes together. Fine-tune each section’s relative size in Typography; custom text and signatures have separate sizes.",

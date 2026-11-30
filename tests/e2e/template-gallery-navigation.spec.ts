@@ -85,6 +85,9 @@ test('categories and search narrow the gallery and selecting a template still ap
   await expect(library.getByRole('searchbox', { name: 'Search backgrounds' })).toHaveValue('');
   await expect(library.getByRole('group', { name: 'Background categories' }).getByRole('button', { name: `All ${allCount}` })).toHaveAttribute('aria-pressed', 'true');
   await expect(library.getByRole('button', { name: /Bluebird Manuscript/ })).toHaveAttribute('aria-pressed', 'true');
+  const selectedArtwork = library.getByRole('button', { name: /Bluebird Manuscript/ }).getByTestId('template-gallery-artwork');
+  await expect(selectedArtwork.locator('span')).toHaveCount(1);
+  await expect(selectedArtwork.locator('span')).toHaveText('Selected');
 });
 
 test('template cards use multiple columns at mobile and desktop widths', async ({ page }) => {
