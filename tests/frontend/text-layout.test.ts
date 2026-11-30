@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createTextLayout, type TextLayoutMeasurer } from '../../src/textLayout';
+import { createCanvasTextMeasurer, createTextLayout, measureTextWidth, type TextLayoutMeasurer } from '../../src/textLayout';
+import { createHorizontalTextLayout } from '../../src/textLayout/horizontal';
+import { createVerticalTextLayout } from '../../src/textLayout/vertical';
+import { createCanvasTextMeasurer as domainMeasurer, measureTextWidth as domainMeasureWidth } from '../../src/textLayout/measure';
+import { CREDIT_COST } from '../../src/types';
+import { CREDIT_COST as domainCreditCost } from '../../src/types/billing';
 import type { HorizontalTextLayoutItem, VerticalTextLayoutItem } from '../../src/textLayout';
 
 // A deterministic, font-free measurer: every glyph is `charWidth` wide. This keeps
@@ -210,4 +215,27 @@ test('vertical-rl: short text does not allocate phantom empty columns', () => {
   assert.equal(items.length, 1);
   assert.equal(items[0].text, '山');
   assert.equal(layout.width, 22, 'unused columns must not expand the visual width');
+});
+
+test('shared layout and type entry points retain the original runtime exports', () => {
+  assert.equal(createCanvasTextMeasurer, domainMeasurer);
+  assert.equal(measureTextWidth, domainMeasureWidth);
+  assert.equal(CREDIT_COST, domainCreditCost);
+  assert.deepEqual(CREDIT_COST, { gemini: 2, openai: 1 });
+});
+
+test('the shared dispatcher uses the horizontal and vertical domain engines with unchanged geometry', () => {
+  const measurer = fakeMeasurer();
+  const horizontal = {
+    text: 'one two three\n四五六七', writingMode: 'horizontal-tb' as const,
+    fontSize: 20, lineHeight: 1.5, letterSpacing: 2, columns: 2, columnGap: 10, wrapWidth: 140,
+    textAlign: 'center' as const,
+  };
+  const vertical = {
+    text: '春，AB12。\n夏秋\n冬雪', writingMode: 'vertical-rl' as const,
+    fontSize: 20, lineHeight: 1.4, letterSpacing: -2, columns: 2, columnGap: 8,
+    verticalBlocks: 2, verticalBlockGap: 12,
+  };
+  assert.deepEqual(createTextLayout(horizontal, measurer), createHorizontalTextLayout(horizontal, measurer));
+  assert.deepEqual(createTextLayout(vertical, measurer), createVerticalTextLayout(vertical, measurer));
 });

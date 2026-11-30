@@ -13,6 +13,8 @@ This is **not** a new renderer. `textLayout.ts`, `poemContent.ts`, border
 utilities, `signatureRendering.ts` and the existing Canvas exporter already
 share most underlying geometry and should remain the foundation.
 
+The current module boundaries are documented in [Layout, preview interaction and type modules (R7)](layout-and-type-modules.md).
+
 ## What is unified
 
 `src/positioningRect.ts` now owns small pure operations for:
