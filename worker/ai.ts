@@ -38,7 +38,7 @@ export async function generateWithGemini(
   const ai = new GoogleGenAI({ apiKey: geminiApiKey });
 
   const response = await ai.models.generateContent({
-    model: 'gemini-3.1-flash-image-preview',
+    model: 'gemini-3.1-flash-image',
     contents: { parts: [{ text: prompt }] },
     config: {
       imageConfig: { aspectRatio, imageSize: '1K' },
