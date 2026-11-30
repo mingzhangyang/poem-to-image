@@ -16,9 +16,9 @@ export function PublishDialog(props: PublishDialogProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto px-4 py-8">
-      <button type="button" className="absolute inset-0 bg-slate-900/50" onClick={close} aria-label={copy.close} />
+      <button type="button" className="app-scrim absolute inset-0" onClick={close} aria-label={copy.close} />
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="publish-dialog-title" tabIndex={-1}
-        className="relative z-10 my-auto w-full max-w-lg rounded-3xl border border-white/70 bg-[var(--app-surface)] p-6 shadow-2xl sm:p-8">
+        className="app-dialog relative z-10 my-auto w-full max-w-lg p-6 sm:p-8">
         <button type="button" onClick={close} disabled={!canClose} aria-label={copy.close}
           className="absolute right-4 top-4 rounded-full p-2 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">
           <X size={20} />

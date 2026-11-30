@@ -100,7 +100,7 @@ export function ContentPanel({ t, content }: ContentPanelProps) {
             <button
               type="button"
               onClick={() => setIsEditorOpen(true)}
-              className="flex w-full items-center justify-between gap-4 rounded-2xl border border-[rgba(34,48,52,0.08)] px-4 py-3 text-left transition-colors hover:border-(--app-accent-200) hover:bg-[rgba(237,244,243,0.6)]"
+              className="app-card app-card-interactive flex w-full items-center justify-between gap-4 px-4 py-3 text-left transition-colors"
             >
               <span className="min-w-0">
                 <span className="block text-sm font-semibold text-(--app-ink)">{t('openPoemEditor')}</span>
@@ -113,7 +113,7 @@ export function ContentPanel({ t, content }: ContentPanelProps) {
           <button
             type="button"
             onClick={() => setIsEditorOpen(true)}
-            className="flex w-full items-center justify-between gap-4 rounded-[1.4rem] border border-[rgba(34,48,52,0.08)] bg-[linear-gradient(135deg,rgba(237,244,243,0.88),rgba(255,253,249,0.96))] px-4 py-4 text-left transition-colors hover:border-(--app-accent-200)"
+            className="app-card app-card-interactive flex w-full items-center justify-between gap-4 px-4 py-4 text-left transition-colors"
           >
             <span className="min-w-0">
               <span className="block text-sm font-semibold text-(--app-ink)">{t('openPoemEditor')}</span>

@@ -139,7 +139,7 @@ export function Sidebar({
   );
 
   const mobileButtonClassName = (isActive: boolean) => (
-    `flex min-w-0 min-h-12 flex-1 flex-col items-center justify-center gap-1 rounded-2xl px-0.5 py-2 text-[11px] font-medium leading-tight transition-colors ${isActive ? 'bg-(--app-accent-700) text-white shadow-[0_10px_22px_var(--app-accent-shadow)]' : 'text-(--app-accent-800) hover:bg-[rgba(237,244,243,0.8)]'}`
+    `app-nav-item flex min-w-0 min-h-12 flex-1 flex-col items-center justify-center gap-1 px-0.5 py-2 text-[11px] font-medium leading-tight ${isActive ? 'app-nav-item-active' : ''}`
   );
 
   // Each control panel is defined once here; the desktop rail and the mobile
@@ -171,7 +171,7 @@ export function Sidebar({
     return (
       <li key={destination}>
         <button type="button" onClick={() => chooseFromMore(destination)}
-          className="flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-sm font-medium text-(--app-accent-800) transition-colors hover:bg-[rgba(237,244,243,0.8)] active:bg-[rgba(237,244,243,0.8)]">
+          className="app-nav-item flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium">
           <Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-(--app-accent-600)" />
           <span>{t(titleKey)}</span>
         </button>
@@ -191,7 +191,7 @@ export function Sidebar({
           {APPLICATION_LINKS.map(({ to, icon: Icon, titleKey }) => (
             <li key={to}>
               <EditorRouteLink to={to} canLeaveEditor={canLeaveEditor}
-                className="flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-sm font-medium text-(--app-accent-800) transition-colors hover:bg-[rgba(237,244,243,0.8)] active:bg-[rgba(237,244,243,0.8)]">
+                className="app-nav-item flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium">
                 <Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-(--app-accent-600)" />
                 <span>{t(titleKey)}</span>
               </EditorRouteLink>
@@ -265,7 +265,7 @@ export function Sidebar({
         {!isMobileControlsOpen && saveNotice ? (
           <div className="pointer-events-auto mx-auto mb-2 max-w-md max-h-[40dvh] overflow-y-auto">{saveNotice}</div>
         ) : null}
-        <div id="mobile-dock" className="pointer-events-auto mx-auto grid max-w-md grid-cols-5 items-stretch gap-1 rounded-[1.75rem] border border-white/70 bg-[rgba(255,253,249,0.92)] p-2 shadow-[0_18px_50px_var(--app-accent-shadow)] backdrop-blur">
+        <div id="mobile-dock" className="app-dock-surface pointer-events-auto mx-auto grid max-w-md grid-cols-5 items-stretch gap-1 p-2">
           {MOBILE_DOCK.map((destination) => {
             const { icon: Icon, labelKey, titleKey } = getMobileItem(destination);
             const isActive = isDockButtonActive(destination);
@@ -279,7 +279,7 @@ export function Sidebar({
                 aria-expanded={isActive}
                 aria-controls="mobile-controls-drawer"
               >
-                <Icon aria-hidden="true" className={`h-4 w-4 ${isActive ? 'text-white' : 'text-(--app-accent-600)'}`} />
+                <Icon aria-hidden="true" className="h-4 w-4" />
                 <span className="max-w-full break-words text-center">{t(labelKey)}</span>
               </button>
             );
@@ -292,7 +292,7 @@ export function Sidebar({
             aria-expanded={isDockButtonActive('more')}
             aria-controls="mobile-controls-drawer"
           >
-            <Ellipsis aria-hidden="true" className={`h-4 w-4 ${isDockButtonActive('more') ? 'text-white' : 'text-(--app-accent-600)'}`} />
+            <Ellipsis aria-hidden="true" className="h-4 w-4" />
             <span className="max-w-full break-words text-center">{t('quickMore')}</span>
           </button>
         </div>
@@ -304,7 +304,7 @@ export function Sidebar({
           <>
             <motion.button
               type="button"
-              className="lg:hidden fixed inset-0 z-30 bg-[rgba(31,52,54,0.32)] backdrop-blur-[2px]"
+              className="app-scrim lg:hidden fixed inset-0 z-30"
               onClick={closeMobilePanel}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -315,7 +315,7 @@ export function Sidebar({
             <motion.aside
               ref={mobileDialogRef}
               id="mobile-controls-drawer"
-              className="lg:hidden fixed inset-x-0 bottom-0 z-40 max-h-[85dvh] overflow-hidden rounded-t-[2.5rem] bg-(--app-surface) shadow-[0_-12px_60px_rgba(0,0,0,0.15)] flex flex-col"
+              className="app-drawer lg:hidden fixed inset-x-0 bottom-0 z-40 max-h-[85dvh] overflow-hidden flex flex-col"
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
@@ -325,7 +325,7 @@ export function Sidebar({
               aria-labelledby="mobile-controls-title"
               tabIndex={-1}
             >
-              <div className="px-5 pt-2 pb-1 border-b border-[rgba(34,48,52,0.04)] sticky top-0 z-10 bg-(--app-surface)/80 backdrop-blur-md">
+              <div className="app-surface-header px-5 pt-2 pb-1 sticky top-0 z-10">
                 <div className="mobile-drawer-handle" />
                 <div className="flex items-center justify-between gap-4 mb-2">
                   <h3 id="mobile-controls-title" className="text-sm font-bold text-(--app-accent-900)">
@@ -335,7 +335,7 @@ export function Sidebar({
                     <button
                       type="button"
                       onClick={closeMobilePanel}
-                      className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[rgba(237,244,243,0.5)] text-(--app-accent-700) active:scale-90 transition-transform"
+                      className="app-icon-button inline-flex h-10 w-10 items-center justify-center bg-(--app-accent-50) text-(--app-accent-700)"
                       aria-label={t('closeControls')}
                     >
                       <X className="h-5 w-5" />
@@ -355,8 +355,8 @@ export function Sidebar({
       </AnimatePresence>
 
       {/* Desktop sidebar: an opaque column holding the navigation rail and the active panel, flat against the page */}
-      <aside className="hidden lg:flex lg:order-1 lg:h-screen shrink-0 bg-(--app-surface-strong) border-r border-[rgba(34,48,52,0.08)] z-10 flex-row">
-        <div className="flex w-[72px] shrink-0 flex-col border-r border-[rgba(34,48,52,0.06)] bg-(--app-surface) overflow-y-auto">
+      <aside className="app-sidebar-surface hidden lg:flex lg:order-1 lg:h-screen shrink-0 z-10 flex-row">
+        <div className="app-rail-surface flex w-[72px] shrink-0 flex-col overflow-y-auto">
           <RailBrand t={t} />
           <SidebarRail
             t={t}

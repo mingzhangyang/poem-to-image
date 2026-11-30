@@ -1,0 +1,184 @@
+/* UI chrome only. Do not attach these classes to the exported artwork,
+   background materials, document overlays or thumbnail images. */
+
+.app-panel-surface,
+.app-card {
+	background: var(--app-surface-strong);
+	border: 1px solid var(--app-line);
+	border-radius: var(--app-radius-card);
+	box-shadow: var(--app-shadow-card);
+}
+
+.app-card-selected {
+	background: var(--app-accent-50);
+	border-color: var(--app-brand);
+}
+
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+	.app-card-interactive:hover {
+		background: var(--app-accent-50);
+		border-color: var(--app-accent-300);
+	}
+}
+
+@media (forced-colors: active) {
+	.app-card-selected {
+		border-color: Highlight;
+	}
+}
+
+.app-soft-surface {
+	background: var(--app-surface-inset);
+	border: 1px solid var(--app-line);
+	border-radius: var(--app-radius-card);
+}
+
+/* The same section remains a flat column on desktop; keep its sticky
+   heading and existing responsive overflow rules intact. */
+.app-control-section {
+	background: var(--app-surface-strong);
+	border: 1px solid var(--app-line);
+	border-radius: var(--app-radius-card);
+}
+
+@media (min-width: 64rem) {
+	.app-control-section {
+		background: transparent;
+		border: 0;
+		border-radius: 0;
+	}
+}
+
+.app-stage {
+	background: var(--app-stage);
+}
+
+.app-sidebar-surface {
+	background: var(--app-surface-strong);
+	border-right: 1px solid var(--app-line);
+}
+
+.app-rail-surface {
+	background: var(--app-surface);
+	border-right: 1px solid var(--app-line);
+}
+
+.app-surface-header {
+	background: var(--app-surface-strong);
+	border-bottom: 1px solid var(--app-line);
+}
+
+.app-floating-surface {
+	background: var(--app-surface-strong);
+	border: 1px solid var(--app-line);
+	border-radius: var(--app-radius-pill);
+	box-shadow: var(--app-shadow-floating);
+}
+
+.app-dock-surface {
+	background: var(--app-surface-strong);
+	border: 1px solid var(--app-line);
+	border-radius: var(--app-radius-dock);
+	box-shadow: var(--app-shadow-floating);
+}
+
+.app-nav-item {
+	border-radius: var(--app-radius-control);
+	color: var(--app-accent-800);
+	transition: background-color var(--app-control-duration) var(--app-control-ease),
+		color var(--app-control-duration) var(--app-control-ease);
+}
+
+.app-nav-item-active {
+	background: var(--app-brand);
+	color: white;
+}
+
+.app-nav-item:focus-visible {
+	outline: 2px solid var(--app-focus-color);
+	outline-offset: -2px;
+}
+
+.app-nav-item-active:focus-visible {
+	outline-color: var(--app-surface-strong);
+}
+
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+	.app-nav-item:not(.app-nav-item-active):hover {
+		background: var(--app-accent-50);
+	}
+}
+
+.app-tooltip {
+	background: var(--app-tooltip-bg);
+	color: var(--app-tooltip-text);
+	border-radius: var(--app-radius-tooltip);
+	box-shadow: var(--app-shadow-floating);
+}
+
+.app-dialog {
+	background: var(--app-surface-strong);
+	border: 1px solid var(--app-line);
+	border-radius: var(--app-radius-dialog);
+	box-shadow: var(--app-shadow-dialog);
+}
+
+.app-fullscreen-dialog {
+	background: var(--app-surface-strong);
+}
+
+.app-drawer {
+	background: var(--app-surface);
+	border-radius: var(--app-radius-dialog) var(--app-radius-dialog) 0 0;
+	box-shadow: var(--app-shadow-drawer);
+}
+
+.app-scrim,
+.onboarding-dialog::backdrop {
+	background: var(--app-scrim);
+}
+
+.onboarding-dialog:modal {
+	overscroll-behavior: contain;
+}
+
+.onboarding-dialog::backdrop {
+	overflow: hidden;
+	overscroll-behavior: contain;
+}
+
+/* Preserve the native dialog's existing content box at short viewports. */
+.app-dialog.onboarding-dialog {
+	border: 0;
+}
+
+.mobile-drawer-handle {
+	width: 2.5rem;
+	height: 0.3rem;
+	background: var(--app-line);
+	border-radius: var(--app-radius-pill);
+	margin: 0.2rem auto 0.75rem;
+}
+
+@media (pointer: coarse) {
+	.app-panel-surface {
+		touch-action: manipulation;
+		-webkit-tap-highlight-color: transparent;
+	}
+}
+
+@media (forced-colors: active) {
+	.app-nav-item-active {
+		forced-color-adjust: none;
+		background: Highlight;
+		color: HighlightText;
+	}
+
+	.app-nav-item-active:focus-visible {
+		outline-color: HighlightText;
+	}
+
+	.app-tooltip {
+		border: 1px solid CanvasText;
+	}
+}

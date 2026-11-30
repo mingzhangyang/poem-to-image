@@ -39,7 +39,7 @@ export function OnboardingModal({ isOpen, onClose, onStartEditing, t }: Onboardi
   return (
     <dialog
       ref={dialogRef}
-      className="onboarding-dialog fixed m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[29rem] overflow-y-auto rounded-[1.75rem] border-0 bg-[#fffdf9] p-0 text-left shadow-[0_24px_80px_rgba(15,48,46,0.25)]"
+      className="app-dialog onboarding-dialog fixed m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[29rem] overflow-y-auto p-0 text-left"
       aria-labelledby="onboarding-modal-title"
       aria-describedby="onboarding-modal-description"
       onCancel={(event) => { event.preventDefault(); onClose(); }}
@@ -59,7 +59,7 @@ export function OnboardingModal({ isOpen, onClose, onStartEditing, t }: Onboardi
           <X aria-hidden="true" className="h-5 w-5" />
         </button>
 
-        <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-[#d9f3ed] text-[#0d746c] [@media(max-height:32rem)]:hidden">
+        <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-(--app-radius-card) bg-(--app-accent-100) text-(--app-brand) [@media(max-height:32rem)]:hidden">
           <Sparkles aria-hidden="true" className="h-5 w-5" />
         </div>
         <h1 id="onboarding-modal-title" className="pr-9 text-2xl font-bold leading-tight tracking-tight text-(--app-ink) [@media(max-height:32rem)]:text-xl">
@@ -69,7 +69,7 @@ export function OnboardingModal({ isOpen, onClose, onStartEditing, t }: Onboardi
           {t('onboardingSubtitle')}
         </p>
 
-        <div className="mt-5 rounded-2xl border border-[rgba(34,48,52,0.07)] bg-[#f0f8f5] p-3 sm:p-4 [@media(max-height:32rem)]:mt-3 [@media(max-height:32rem)]:p-2">
+        <div className="app-soft-surface mt-5 p-3 sm:p-4 [@media(max-height:32rem)]:mt-3 [@media(max-height:32rem)]:p-2">
           <h2 className="text-xs font-semibold text-(--app-accent-800)">{t('onboardingWorkflowTitle')}</h2>
           <ol className="mt-3 grid grid-cols-3 gap-2 [@media(max-height:32rem)]:mt-2">
             {steps.map(({ icon: Icon, label }, index) => (

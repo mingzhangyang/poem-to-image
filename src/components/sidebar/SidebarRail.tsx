@@ -74,11 +74,7 @@ export function SidebarRail({ t, activeView, onViewChange, panelId, badges }: Si
         tabIndex={selected || (activeView === 'settings' && view === 'content') ? 0 : -1}
         onClick={() => onViewChange(view)}
         onKeyDown={(event) => handleKeyDown(event, view)}
-        className={`${placement} group relative mx-auto flex min-h-12 w-full shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 py-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-(--app-accent-500) ${
-          selected
-            ? 'bg-(--app-accent-700) text-white shadow-[0_10px_22px_var(--app-accent-shadow)]'
-            : 'text-(--app-accent-600) hover:bg-[rgba(237,244,243,0.8)]'
-        }`}
+        className={`${placement} app-nav-item group relative mx-auto flex min-h-12 w-full shrink-0 flex-col items-center justify-center gap-0.5 px-0.5 py-1 ${selected ? 'app-nav-item-active' : ''}`}
       >
         <Icon aria-hidden="true" className="h-5 w-5 shrink-0" />
         {badge > 0 ? (
@@ -170,7 +166,7 @@ function RailTooltip({ children }: { children: string }) {
           ref={tooltipRef}
           aria-hidden="true"
           data-rail-tooltip=""
-          className="pointer-events-none fixed z-30 whitespace-nowrap rounded-lg bg-[rgba(24,36,40,0.92)] px-2.5 py-1.5 text-xs font-medium text-white shadow-lg"
+          className="app-tooltip pointer-events-none fixed z-30 whitespace-nowrap px-2.5 py-1.5 text-xs font-medium"
           style={position}
         >
           {children}
@@ -186,14 +182,14 @@ export function RailApplicationLinks({ t, canLeaveEditor, activeView, onViewChan
   const SettingsIcon = SETTINGS_ITEM.icon;
   const selected = activeView === 'settings';
   return (
-    <div className="flex shrink-0 flex-col items-center gap-1 border-t border-[rgba(34,48,52,0.06)] px-1 pt-2 pb-4">
+    <div className="flex shrink-0 flex-col items-center gap-1 border-t border-(--app-line) px-1 pt-2 pb-4">
       {APPLICATION_LINKS.map(({ to, icon: Icon, labelKey, titleKey }) => (
         <EditorRouteLink
           key={to}
           to={to}
           canLeaveEditor={canLeaveEditor}
           aria-label={t(titleKey)}
-          className="group relative flex min-h-12 w-full flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 py-1 text-(--app-accent-800) transition-colors hover:bg-[rgba(237,244,243,0.8)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-(--app-accent-500)"
+          className="app-nav-item group relative flex min-h-12 w-full flex-col items-center justify-center gap-0.5 px-0.5 py-1"
         >
           <Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-(--app-accent-600)" />
           <span className="max-w-full [overflow-wrap:anywhere] text-center text-[11px] font-medium leading-tight">{t(labelKey)}</span>
@@ -202,7 +198,7 @@ export function RailApplicationLinks({ t, canLeaveEditor, activeView, onViewChan
       ))}
       <button type="button" id={getRailTabId('settings')} aria-controls={panelId} aria-pressed={selected}
         onClick={() => onViewChange('settings')}
-        className={`group relative flex min-h-12 w-full flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 py-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-(--app-accent-500) ${selected ? 'bg-(--app-accent-700) text-white shadow-[0_10px_22px_var(--app-accent-shadow)]' : 'text-(--app-accent-800) hover:bg-[rgba(237,244,243,0.8)]'}`}>
+        className={`app-nav-item group relative flex min-h-12 w-full flex-col items-center justify-center gap-0.5 px-0.5 py-1 ${selected ? 'app-nav-item-active' : ''}`}>
         <SettingsIcon aria-hidden="true" className="h-5 w-5 shrink-0" />
         <span className="max-w-full [overflow-wrap:anywhere] text-center text-[11px] font-medium leading-tight">{t(SETTINGS_ITEM.labelKey)}</span>
         <RailTooltip>{t(SETTINGS_ITEM.titleKey)}</RailTooltip>

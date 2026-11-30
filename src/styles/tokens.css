@@ -36,6 +36,20 @@
 	--app-muted: #626f69;
 	--app-line: #e0e3dc;
 	--app-stage: #efeee9;
+
+	/* Surface hierarchy: quiet paper, flat cards, lightly lifted chrome. */
+	--app-radius-card: 12px;
+	--app-radius-dialog: 20px;
+	--app-radius-dock: 16px;
+	--app-radius-tooltip: 6px;
+	--app-surface-inset: #f6f5ef;
+	--app-shadow-card: 0 1px 3px rgb(36 53 50 / 6%);
+	--app-shadow-floating: 0 3px 12px rgb(36 53 50 / 10%);
+	--app-shadow-dialog: 0 8px 32px rgb(36 53 50 / 14%);
+	--app-shadow-drawer: 0 -4px 24px rgb(36 53 50 / 12%);
+	--app-scrim: rgb(36 53 50 / 38%);
+	--app-tooltip-bg: #243532;
+	--app-tooltip-text: #fffdf8;
 	--app-seal: #b94336;
 
 	/* Existing section tint API: category identity comes from its icon/label,

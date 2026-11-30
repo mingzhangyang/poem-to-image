@@ -20,12 +20,12 @@ export function PreviewToolbar({
     <>
       {hasSelectedElement && (
         <button type="button" onClick={onEditSelected}
-          className="absolute z-20 right-4 top-[calc(4.5rem+env(safe-area-inset-top))] min-h-11 rounded-full border border-(--app-accent-300) bg-white px-4 text-sm text-(--app-accent-800) shadow-md lg:hidden">
+          className="absolute z-20 right-4 top-[calc(4.5rem+env(safe-area-inset-top))] app-button-secondary min-h-11 px-4 text-sm lg:hidden">
           {t('editSelectedElement')}
         </button>
       )}
 
-      <div className="flex absolute left-[calc(1rem+env(safe-area-inset-left))] top-[calc(1rem+env(safe-area-inset-top))] z-20 items-center gap-1 rounded-full border border-[rgba(20,169,155,0.16)] bg-[rgba(255,253,249,0.72)] px-1.5 py-1 text-xs text-(--app-accent-700) shadow-[0_10px_24px_var(--app-accent-shadow)] backdrop-blur-sm opacity-80 transition-opacity duration-200 hover:opacity-100 focus-within:opacity-100 lg:left-6 lg:top-6">
+      <div className="flex absolute left-[calc(1rem+env(safe-area-inset-left))] top-[calc(1rem+env(safe-area-inset-top))] z-20 items-center gap-1 app-floating-surface px-1.5 py-1 text-xs text-(--app-accent-700) lg:left-6 lg:top-6">
         <button
           type="button"
           onClick={onUndo}
@@ -48,7 +48,7 @@ export function PreviewToolbar({
         </button>
       </div>
 
-      <div className="flex absolute right-[calc(1rem+env(safe-area-inset-right))] top-[calc(1rem+env(safe-area-inset-top))] z-20 items-center gap-0.5 rounded-full border border-[rgba(20,169,155,0.16)] bg-[rgba(255,253,249,0.72)] px-1.5 py-1 text-xs text-(--app-accent-700) shadow-[0_10px_24px_var(--app-accent-shadow)] backdrop-blur-sm opacity-80 transition-opacity duration-200 hover:opacity-100 focus-within:opacity-100 lg:right-6 lg:top-6">
+      <div className="flex absolute right-[calc(1rem+env(safe-area-inset-right))] top-[calc(1rem+env(safe-area-inset-top))] z-20 items-center gap-0.5 app-floating-surface px-1.5 py-1 text-xs text-(--app-accent-700) lg:right-6 lg:top-6">
         <button
           type="button"
           onClick={() => onPreviewZoomChange(clamp(previewZoom - ZOOM_STEP, ZOOM_MIN, ZOOM_MAX))}
@@ -81,7 +81,7 @@ export function PreviewToolbar({
           <Plus size={14} />
         </button>
 
-        <div className="w-px h-3 bg-[rgba(20, 169, 155,0.22)] mx-0.5" />
+        <div className="w-px h-3 bg-(--app-line) mx-0.5" />
 
         <button
           type="button"

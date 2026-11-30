@@ -91,10 +91,10 @@ function BuiltInTemplateCard({ t, template, isActive, onApply, variant = 'compac
       key={template.id}
       onClick={() => onApply(template.id)}
       aria-pressed={isActive}
-      className={`flex min-h-28 w-full min-w-0 items-stretch gap-3 rounded-2xl border p-3 text-left transition-all ${
+      className={`app-card flex min-h-28 w-full min-w-0 items-stretch gap-3 p-3 text-left transition-colors ${
         isActive
-          ? 'border-(--app-accent-300) bg-(--app-accent-50) shadow-[0_10px_24px_var(--app-accent-shadow)]'
-          : 'border-[rgba(34,48,52,0.08)] bg-white hover:border-(--app-accent-200) hover:bg-(--app-accent-50)'
+          ? 'app-card-selected'
+          : 'app-card-interactive'
       }`}
     >
       <BackgroundThumbnail
@@ -192,7 +192,7 @@ export function TemplatesPanel({ t, templates, background, session }: TemplatesP
                 onClick={() => {
                   setIsLibraryOpen(true);
                 }}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-(--app-accent-600) px-3 py-1 text-xs font-semibold text-white shadow-sm transition-all hover:bg-(--app-accent-700) hover:shadow-md active:scale-95"
+                className="app-button-primary inline-flex min-h-10 items-center gap-1.5 px-3 py-1 text-xs"
               >
                 <Expand className="h-3.5 w-3.5" />
                 {t('browseBackgrounds')} ({builtIns.length})
@@ -225,7 +225,7 @@ export function TemplatesPanel({ t, templates, background, session }: TemplatesP
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="absolute inset-0 bg-[rgba(20,29,31,0.45)] backdrop-blur-[4px]"
+              className="app-scrim absolute inset-0"
               onClick={() => setIsLibraryOpen(false)}
               aria-label={t('closeControls')}
             />
@@ -235,7 +235,7 @@ export function TemplatesPanel({ t, templates, background, session }: TemplatesP
               initial={{ opacity: 0, scale: 0.96, y: 24 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 24 }}
-              className="relative z-[91] flex h-[100dvh] w-screen flex-col overflow-hidden bg-[linear-gradient(180deg,rgba(255,253,249,0.995),rgba(255,249,241,0.98))] shadow-[0_32px_100px_rgba(26,44,46,0.24)]"
+              className="app-fullscreen-dialog relative z-[91] flex h-[100dvh] w-screen flex-col overflow-hidden"
               role="dialog"
               aria-modal="true"
               aria-labelledby="template-library-title"
@@ -290,13 +290,13 @@ export function TemplatesPanel({ t, templates, background, session }: TemplatesP
                       />
                     ))}
                   </div>
-                  <div aria-hidden="true" className="pointer-events-none absolute right-0 top-0 h-11 w-6 bg-gradient-to-l from-[#fffdf9] to-transparent lg:hidden" />
+                  <div aria-hidden="true" className="pointer-events-none absolute right-0 top-0 h-11 w-6 bg-gradient-to-l from-(--app-surface-strong) to-transparent lg:hidden" />
                 </div>
               </div>
 
               <div ref={libraryResultsRef} className="min-h-0 flex-1 overflow-y-auto px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:px-7 sm:pt-5 lg:px-10">
                 <p role="status" aria-live="polite" className="mb-4 text-xs text-(--app-accent-500)">{t('templateResults')}: {visibleCount}</p>
-                {visibleCount === 0 && <p className="rounded-2xl border border-[rgba(34,48,52,0.08)] bg-white/70 px-4 py-8 text-sm text-(--app-accent-600)">{t('backgroundNoResults')}</p>}
+                {visibleCount === 0 && <p className="app-soft-surface px-4 py-8 text-sm text-(--app-accent-600)">{t('backgroundNoResults')}</p>}
                 <div className="space-y-6">
                   {visibleGroups.map((group) => (
                     <div key={group.key} className="space-y-3">
