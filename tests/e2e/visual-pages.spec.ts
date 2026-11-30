@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const id = 'VISUALPAGE01';
 const title = 'Quiet mountain study';
@@ -29,6 +29,29 @@ test.beforeEach(async ({ page }) => {
     contentType: 'image/svg+xml', body: artwork,
   }));
 });
+
+// Use the layout viewport, not innerWidth alone (mobile overflow can expand it).
+async function expectPageFits(page: Page, compact = false) {
+  if (compact) {
+    await expect.poll(() => page.evaluate(() => document.documentElement.clientWidth)).toBe(320);
+  }
+  await expect.poll(() => page.evaluate(() =>
+    document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await expect(page.getByRole('banner').getByRole('link', { name: 'InkPoem', exact: true })).toBeVisible();
+}
+
+// Check real cards/controls, not just the document: clipped or overflowing
+// surfaces can otherwise pass a document-level scrollWidth assertion.
+async function expectInsideMain(elements: Locator) {
+  await expect.poll(() => elements.evaluateAll(nodes => nodes.length > 0 && nodes.every(node => {
+    const main = node.closest('main');
+    if (!main) return false;
+    const rect = node.getBoundingClientRect();
+    const bounds = main.getBoundingClientRect();
+    return rect.width > 0 && rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1
+      && rect.left >= -1 && rect.right <= document.documentElement.clientWidth + 1;
+  }))).toBe(true);
+}
 
 for (const entry of [
   { name: 'about', path: '/about', heading: 'InkPoem', maxWidth: 672 },
@@ -75,15 +98,12 @@ for (const entry of [
     if (testInfo.project.name === 'chromium-mobile') {
       await page.setViewportSize({ width: 320, height: 700 });
     }
-    await expect.poll(() => page.evaluate(() =>
-      document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await expect(brand).toBeVisible();
+    await expectPageFits(page, testInfo.project.name === 'chromium-mobile');
   });
 }
 
-// The signed-in fixture exercises actual collection cards and the detail
-// route in addition to the signed-out empty-state screenshot above.
-test('populated library shares the card material and detail layout', async ({ page }, testInfo) => {
+// The same dev-only account and share contract power both signed-in routes.
+async function mockSignedInAccount(page: Page) {
   const record = {
     id, title, author: 'InkPoem', publishedAt: '2026-11-27 10:00:00',
     expiresAt: null, permanent: true, galleryStatus: 'listed',
@@ -104,30 +124,116 @@ test('populated library shares the card material and detail layout', async ({ pa
           : { shares: [record], nextCursor: null },
     });
   });
-  await page.goto('/library', { waitUntil: 'domcontentloaded' });
-  const main = page.getByRole('main');
-  const item = main.locator('[data-library-artwork="' + id + '"]');
-  await expect(item).toBeVisible();
-  await expect(item).toHaveCSS('border-top-left-radius', '12px');
-  await expect(item).toHaveCSS('background-color', 'rgb(255, 253, 248)');
-  const thumb = item.locator('img');
-  await expect(thumb).toHaveCSS('object-fit', 'contain');
-  await expect.poll(() => thumb.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-  await expect(main.getByRole('status')).toHaveCount(0);
-  await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: testInfo.outputPath('visual-library-grid.png'), animations: 'disabled' });
+  await page.route('**/api/billing/balance', route => route.fulfill({ json: { balance: 47 } }));
+  await page.route('**/api/billing/history', route => route.fulfill({
+    json: { items: [
+      { id: 'usage', type: 'generate_debit', amount: -3, status: 'completed', provider: 'gemini', created_at: '2026-11-27T12:00:00Z' },
+      { id: 'purchase', type: 'topup', amount: 100, status: 'completed', provider: null, created_at: '2026-11-27T10:00:00Z' },
+    ] },
+  }));
+  // The signed-out route keeps the empty packages mock; this later route
+  // overrides it only within the signed-in test context.
+  await page.route('**/api/billing/packages', route => route.fulfill({
+    json: { packages: [
+      { id: 'starter', name: 'Starter pack', credits: 20, priceCents: 299, currency: 'usd' },
+      { id: 'studio', name: 'Studio pack', credits: 100, priceCents: 999, currency: 'usd' },
+      { id: 'collector', name: 'Collector pack', credits: 300, priceCents: 2499, currency: 'usd' },
+    ] },
+  }));
+}
 
-  await item.click();
-  const detail = main.getByRole('article');
-  const heading = detail.getByRole('heading', { name: title, exact: true });
-  await expect(heading).toBeVisible();
-  await expect(heading).toHaveCSS('font-family', /Cormorant Garamond/);
-  const image = detail.getByRole('img', { name: title, exact: true });
-  await expect(image).toBeVisible();
-  await expect(image).toHaveCSS('object-fit', 'contain');
-  await expect.poll(() => image.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-  await expect(detail.locator('.library-preview-stage')).toHaveCSS('border-top-left-radius', '12px');
-  await page.screenshot({ path: testInfo.outputPath('visual-library-detail.png'), animations: 'disabled' });
-  await main.getByRole('link', { name: 'All artworks', exact: true }).click();
-  await expect(item).toBeFocused();
-});
+// Exercise both configured viewports and a real 320 CSS-pixel viewport in
+// each project. Keep the signed-out/empty route coverage above unchanged.
+for (const compact of [false, true]) {
+  const suffix = compact ? '-320' : '';
+  const viewportName = compact ? ' (320px)' : '';
+
+  test('populated signed-in account uses shared surfaces' + viewportName, async ({ page }, testInfo) => {
+    await mockSignedInAccount(page);
+    if (compact) await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto('/account', { waitUntil: 'domcontentloaded' });
+    const main = page.getByRole('main');
+    await expect(main.getByRole('heading', { name: 'Account', level: 1, exact: true })).toBeVisible();
+    await expect(main).toHaveCSS('max-width', '672px');
+    const panels = main.locator('section.app-panel-surface');
+    await expect(panels).toHaveCount(4);
+    // Assert all four signed-in surfaces rather than accepting the sign-in prompt.
+    for (const panel of await panels.all()) {
+      await expect(panel).toBeVisible();
+      await expect(panel).toHaveCSS('border-top-left-radius', '12px');
+      await expect(panel).toHaveCSS('background-color', 'rgb(255, 253, 248)');
+    }
+    await expect(panels.nth(0).getByRole('heading', { level: 2 })).toBeVisible();
+    const credits = panels.nth(1);
+    await expect(credits.getByText(/^47\b/)).toBeVisible();
+    const packages = credits.locator('.app-soft-surface');
+    await expect(packages).toHaveCount(3);
+    for (const [name, price] of [['Starter pack', '$2.99'], ['Studio pack', '$9.99'], ['Collector pack', '$24.99']]) {
+      const card = packages.filter({ hasText: name });
+      await expect(card.getByText(name, { exact: true })).toBeVisible();
+      await expect(card).toHaveCSS('border-top-left-radius', '12px');
+      await expect(card).toHaveCSS('background-color', 'rgb(246, 245, 239)');
+      await expect(card.getByRole('button', { name: price, exact: true })).toBeEnabled();
+    }
+    const share = panels.nth(2).getByRole('listitem').filter({ hasText: title });
+    await expect(share.getByText(title, { exact: true })).toBeVisible();
+    await expect(share).toHaveCSS('border-top-left-radius', '12px');
+    const preview = share.locator('img');
+    // Account thumbnails are lazy and may be below the fold at 320px.
+    await preview.scrollIntoViewIfNeeded();
+    await expect.poll(() => preview.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    await expect(preview).toHaveCSS('object-fit', 'cover');
+    const history = panels.nth(3);
+    await expect(history.getByText('+100', { exact: true })).toHaveClass(/app-status-positive/);
+    await expect(history.getByText('-3', { exact: true })).toHaveClass(/app-status-warning/);
+    await expect(main.getByRole('status')).toHaveCount(0);
+    await expect(main.getByRole('alert')).toHaveCount(0);
+    await page.evaluate(() => document.fonts.ready);
+    await expectPageFits(page, compact);
+    await expectInsideMain(panels);
+    await expectInsideMain(packages);
+    await expectInsideMain(share);
+    await expectInsideMain(main.locator('button, a, .app-status-positive, .app-status-warning'));
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: testInfo.outputPath('visual-account-signed-in' + suffix + '.png'), animations: 'disabled', fullPage: true });
+  });
+
+  test('populated library shares the card material and detail layout' + viewportName, async ({ page }, testInfo) => {
+    await mockSignedInAccount(page);
+    if (compact) await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto('/library', { waitUntil: 'domcontentloaded' });
+    const main = page.getByRole('main');
+    const item = main.locator('[data-library-artwork="' + id + '"]');
+    await expect(item).toBeVisible();
+    await expect(item).toHaveCSS('border-top-left-radius', '12px');
+    await expect(item).toHaveCSS('background-color', 'rgb(255, 253, 248)');
+    const thumb = item.locator('img');
+    await expect(thumb).toHaveCSS('object-fit', 'contain');
+    await expect.poll(() => thumb.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    await expect(main.getByRole('status')).toHaveCount(0);
+    await page.evaluate(() => document.fonts.ready);
+    await expectPageFits(page, compact);
+    await expectInsideMain(item);
+    await expectInsideMain(thumb);
+    await page.screenshot({ path: testInfo.outputPath('visual-library-grid' + suffix + '.png'), animations: 'disabled', fullPage: true });
+
+    await item.click();
+    const detail = main.getByRole('article');
+    const heading = detail.getByRole('heading', { name: title, exact: true });
+    await expect(heading).toBeVisible();
+    await expect(heading).toHaveCSS('font-family', /Cormorant Garamond/);
+    const image = detail.getByRole('img', { name: title, exact: true });
+    await expect(image).toBeVisible();
+    await expect(image).toHaveCSS('object-fit', 'contain');
+    await expect.poll(() => image.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    await expect(detail.locator('.library-preview-stage')).toHaveCSS('border-top-left-radius', '12px');
+    await page.evaluate(() => document.fonts.ready);
+    await expectPageFits(page, compact);
+    await expectInsideMain(detail);
+    await expectInsideMain(image);
+    await expectInsideMain(detail.locator('.library-detail-panel, .library-preview-stage, button, a, input'));
+    await page.screenshot({ path: testInfo.outputPath('visual-library-detail' + suffix + '.png'), animations: 'disabled', fullPage: true });
+    await main.getByRole('link', { name: 'All artworks', exact: true }).click();
+    await expect(item).toBeFocused();
+  });
+}
