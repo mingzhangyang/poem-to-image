@@ -20,6 +20,8 @@ export async function notifyGalleryPublication(env: WorkerEnv, id: string): Prom
     ).bind(lease, id).first<{ share_id: string }>();
     if (!row) return;
     // Fixed addresses, public URL only; never transmit owner keys or user emails.
+    // `to` must equal `destination_address` of the send_email binding in
+    // wrangler.jsonc, which rejects any other recipient.
     await env.GALLERY_REVIEW_EMAIL.send({
       from: 'gallery@inkpoem.com',
       to: 'contact@orangeky.xyz',

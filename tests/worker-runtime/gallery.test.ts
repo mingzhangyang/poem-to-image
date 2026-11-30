@@ -1,5 +1,5 @@
 import { SELF, env } from 'cloudflare:test';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runOperationalChecks } from '../../worker/maintenance';
 import {
   GALLERY_REPORT_HIDE_THRESHOLD, REPORT_RETENTION_DAYS, reportShare, reporterHash, reporterNetwork,
@@ -117,6 +117,10 @@ function report(id: string, reason: string, ip: string) {
 }
 
 describe('public gallery', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   beforeEach(async () => {
     await env.DB.batch([
       env.DB.prepare('DELETE FROM rate_limits'),
@@ -204,6 +208,50 @@ describe('public gallery', () => {
     await drainGalleryNotifications(mailEnv);
     expect(messages).toHaveLength(2);
     expect(await count()).toBe(1);
+  });
+
+  it('alerts on stuck review emails and drains them even if earlier maintenance fails', async () => {
+    const share = await submitted('Stuck alert');
+    await env.DB.prepare("UPDATE gallery_notifications SET created_at = datetime('now', '-3 hours')").run();
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const events = () => errors.mock.calls.map(([line]) => String(line));
+    const sent: EmailMessageBuilder[] = [];
+    let fails = true;
+    const mail = { send: async (message: EmailMessageBuilder) => {
+      if (fails) throw new Error('destination not verified');
+      sent.push(message);
+      return { messageId: 'test-message' };
+    } };
+    // The share-expiry statement fails; the drain and health report still run.
+    const db = new Proxy(env.DB, {
+      get(target, key) {
+        if (key !== 'prepare') return Reflect.get(target, key, target);
+        return (query: string) => query.startsWith('UPDATE shared_artworks SET revoked_at')
+          ? { run: () => Promise.reject(new Error('d1 unavailable')) }
+          : target.prepare(query);
+      },
+    });
+    const opsEnv = { ...env, DB: db, GALLERY_REVIEW_EMAIL: mail } as unknown as WorkerEnv;
+
+    await runOperationalChecks(opsEnv);
+    expect(events().some((line) => line.includes('ops.share_expiry_failed'))).toBe(true);
+    expect(events().some((line) => line.includes('gallery.notification_failed'))).toBe(true);
+    expect(events().some((line) => line.includes('ops.reconciliation_alert')
+      && line.includes('"staleGalleryNotifications":1'))).toBe(true);
+
+    errors.mockClear();
+    fails = false;
+    await env.DB.prepare("UPDATE gallery_notifications SET lease_until = datetime('now', '-1 minute')").run();
+    await runOperationalChecks(opsEnv);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text).toContain(share.id);
+    expect(events().some((line) => line.includes('ops.reconciliation_alert'))).toBe(false);
+
+    // Without the binding (e.g. staging), unsent mail is expected, not an alert.
+    await env.DB.prepare('UPDATE gallery_notifications SET sent_at = NULL, lease_until = NULL').run();
+    errors.mockClear();
+    await runOperationalChecks({ ...env, GALLERY_REVIEW_EMAIL: undefined } as unknown as WorkerEnv);
+    expect(events().some((line) => line.includes('ops.reconciliation_alert'))).toBe(false);
   });
 
   it('reconciles old Worker writes after migration without bypassing moderation', async () => {

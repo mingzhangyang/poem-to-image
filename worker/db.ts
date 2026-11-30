@@ -374,6 +374,8 @@ export interface OperationalHealth {
   reviewItems: number;
   billingInvariantFailures: number;
   staleGenerationReservations: number;
+  /** Unsent gallery review emails older than two hourly retry runs. */
+  staleGalleryNotifications: number;
 }
 
 async function countQuery(db: D1Database, sql: string): Promise<number> {
@@ -382,7 +384,10 @@ async function countQuery(db: D1Database, sql: string): Promise<number> {
 }
 
 export async function getOperationalHealth(db: D1Database): Promise<OperationalHealth> {
-  const [paidPendingOrders, reviewOrders, reviewEvents, billingInvariantFailures, staleGenerationReservations] = await Promise.all([
+  const [
+    paidPendingOrders, reviewOrders, reviewEvents, billingInvariantFailures, staleGenerationReservations,
+    staleGalleryNotifications,
+  ] = await Promise.all([
     countQuery(
       db,
       `SELECT COUNT(*) AS count FROM orders
@@ -407,6 +412,11 @@ export async function getOperationalHealth(db: D1Database): Promise<OperationalH
        WHERE status = 'pending' AND reserved_at IS NOT NULL
          AND reserved_at < datetime('now', '-30 minutes')`,
     ),
+    countQuery(
+      db,
+      `SELECT COUNT(*) AS count FROM gallery_notifications
+       WHERE sent_at IS NULL AND created_at < datetime('now', '-2 hours')`,
+    ),
   ]);
 
   return {
@@ -414,6 +424,7 @@ export async function getOperationalHealth(db: D1Database): Promise<OperationalH
     reviewItems: reviewOrders + reviewEvents,
     billingInvariantFailures,
     staleGenerationReservations,
+    staleGalleryNotifications,
   };
 }
 
