@@ -1,7 +1,6 @@
 import { useContext, useState } from 'react';
 import { ChevronDown, ChevronUp, Flower2 } from 'lucide-react';
 import { getDuplicatePosition, getOrnamentAnchorPosition } from '../../ornaments/placement';
-import { OrnamentSelection } from '../../ornaments/selection';
 import { ElementSelectionContext } from '../../elementSelection';
 import manifest from '../../ornaments/manifest.json';
 import { getOrnamentName, ORNAMENT_CATEGORIES, ORNAMENT_MOODS, type OrnamentManifestItem } from '../../ornaments/taxonomy';
@@ -24,7 +23,7 @@ interface OrnamentLibraryProps {
 export function OrnamentLibrary({ t, decorations }: OrnamentLibraryProps) {
   const [expanded, setExpanded] = useState(false);
   const [mood, setMood] = useState<string | null>(null);
-  const [, setSelected] = useContext(OrnamentSelection);
+  const { select } = useContext(ElementSelectionContext);
   const layers = decorations.logos.filter(item => item.ornamentId);
   const name = (ornamentId: string) => getOrnamentName(ornamentId, decorations.language);
   const placement = decorations.getPlacementArea;
@@ -35,9 +34,10 @@ export function OrnamentLibrary({ t, decorations }: OrnamentLibraryProps) {
   function add(item: OrnamentManifestItem) {
     const { width, height } = placement();
     const size = Math.min(width, height) * item.default_scale;
-    setSelected(decorations.onAddOrnament(item.file, {
+    const id = decorations.onAddOrnament(item.file, {
       ornamentId: item.id, size, ...position(item.default_anchor, { ornamentId: item.id, size, rotation: 0 }),
-    }));
+    });
+    select({ kind: 'ornament', id });
   }
 
   return (
@@ -100,10 +100,9 @@ export function OrnamentLibrary({ t, decorations }: OrnamentLibraryProps) {
 
 /** Existing ornament selection and properties, independent of gallery visibility. */
 export function PlacedOrnamentControls({ t, decorations }: OrnamentLibraryProps) {
-  const [selected, setSelected] = useContext(OrnamentSelection);
-  const { select: selectElement } = useContext(ElementSelectionContext);
+  const { selection, select } = useContext(ElementSelectionContext);
   const layers = decorations.logos.filter(item => item.ornamentId);
-  const active = layers.find(item => item.id === selected) ?? layers.at(-1);
+  const active = layers.find(item => selection?.kind === 'ornament' && item.id === selection.id) ?? layers.at(-1);
   const name = (ornamentId: string) => getOrnamentName(ornamentId, decorations.language);
   const placement = decorations.getPlacementArea;
   function position(anchor: string, ornament: Pick<LogoConfig, 'ornamentId' | 'size' | 'rotation' | 'flipped'>) {
@@ -121,7 +120,7 @@ export function PlacedOrnamentControls({ t, decorations }: OrnamentLibraryProps)
       </div>
       {active ? (
         <div className="app-soft-surface space-y-2 rounded-lg p-3 text-xs text-(--app-accent-700)">
-          <select className="app-select w-full text-sm" aria-label={t('placedOrnaments')} value={active.id} onChange={event => { setSelected(event.target.value); selectElement({ kind: 'ornament', id: event.target.value }); }}>
+          <select className="app-select w-full text-sm" aria-label={t('placedOrnaments')} value={active.id} onChange={event => select({ kind: 'ornament', id: event.target.value })}>
             {layers.map((layer, index) => (
               <option key={layer.id} value={layer.id}>{index + 1}. {name(layer.ornamentId!)}</option>
             ))}
@@ -149,7 +148,7 @@ export function PlacedOrnamentControls({ t, decorations }: OrnamentLibraryProps)
               {active.aboveText ? t('ornamentBelowText') : t('ornamentAboveText')}
             </button>
             <button type="button" className={chipClassName}
-              onClick={() => setSelected(decorations.onAddOrnament(active.imageUrl, { ...active, ...getDuplicatePosition(placement(), active) }))}>
+              onClick={() => select({ kind: 'ornament', id: decorations.onAddOrnament(active.imageUrl, { ...active, ...getDuplicatePosition(placement(), active) }) })}>
               {t('ornamentDuplicate')}
             </button>
             <button type="button" className={chipClassName} onClick={() => decorations.onLogoRemove(active.id)}>{t('ornamentDelete')}</button>

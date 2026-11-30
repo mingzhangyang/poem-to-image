@@ -166,6 +166,7 @@ export function StampOverlay({ ariaLabel, frameRef, stamp, effectiveScale, isPin
     if (!isArrowDirection(key)) return;
     event.preventDefault();
     event.stopPropagation();
+    selectElement({ kind: 'stamp', id: 'stamp' });
 
     const frameRect = frameRef.current ? getPreviewPositioningRect(frameRef.current) : null;
     const boxRect = stampRef.current?.getBoundingClientRect();

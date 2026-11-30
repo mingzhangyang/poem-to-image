@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { ElementSelectionContext } from '../../elementSelection';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   KeyboardEvent as ReactKeyboardEvent,
   MouseEvent as ReactMouseEvent,
@@ -112,7 +113,7 @@ export function PoemContent({
   const beginPointerInteraction = usePreviewPointerInteraction(onInteractionStart, onInteractionEnd);
   const previousCustomTextIdsRef = useRef<string[]>(customTexts.map((customText) => customText.id));
   const [livePosition, setLivePosition] = useState(poemPosition);
-  const [activeTextSelection, setActiveTextSelection] = useState<{ kind: 'poem' } | { kind: 'customText'; id: string } | null>(null);
+  const { selection, select } = useContext(ElementSelectionContext);
   const isDraggingRef = useRef(false);
   const isResizingRef = useRef(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -209,22 +210,16 @@ export function PoemContent({
   }, [poemPosition]);
 
   useEffect(() => {
-    if (activeTextSelection?.kind === 'customText' && !customTexts.some((customText) => customText.id === activeTextSelection.id)) {
-      setActiveTextSelection(null);
-    }
-  }, [activeTextSelection, customTexts]);
-
-  useEffect(() => {
     const previousIds = previousCustomTextIdsRef.current;
     const nextIds = customTexts.map((customText) => customText.id);
     const addedId = nextIds.find((id) => !previousIds.includes(id));
 
     if (addedId) {
-      setActiveTextSelection({ kind: 'customText', id: addedId });
+      select({ kind: 'text', id: addedId });
     }
 
     previousCustomTextIdsRef.current = nextIds;
-  }, [customTexts]);
+  }, [customTexts, select]);
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     const frameRect = poemFrameRef.current ? getPreviewPositioningRect(poemFrameRef.current) : null;
@@ -233,7 +228,7 @@ export function PoemContent({
 
     event.preventDefault();
     event.stopPropagation();
-    setActiveTextSelection({ kind: 'poem' });
+    select({ kind: 'poem', id: 'poem' });
     const startPosition = livePosition;
     const startX = event.clientX;
     const startY = event.clientY;
@@ -272,7 +267,7 @@ export function PoemContent({
 
     event.preventDefault();
     event.stopPropagation();
-    setActiveTextSelection({ kind: 'poem' });
+    select({ kind: 'poem', id: 'poem' });
     const startX = event.clientX;
     const startPosition = livePosition;
     const startBoxWidth = liveBoxWidth;
@@ -306,7 +301,7 @@ export function PoemContent({
   const handleResizeDoubleClick = (event: ReactMouseEvent) => {
     event.preventDefault();
     event.stopPropagation();
-    setActiveTextSelection({ kind: 'poem' });
+    select({ kind: 'poem', id: 'poem' });
     setLiveBoxWidth(undefined);
     window.requestAnimationFrame(() => {
       const positioningRect = poemFrameRef.current ? getPreviewPositioningRect(poemFrameRef.current) : null;
@@ -329,7 +324,7 @@ export function PoemContent({
     if (!isArrowDirection(key)) return;
     event.preventDefault();
     event.stopPropagation();
-    setActiveTextSelection({ kind: 'poem' });
+    select({ kind: 'poem', id: 'poem' });
 
     const frameRect = poemFrameRef.current ? getPreviewPositioningRect(poemFrameRef.current) : null;
     const boxRect = poemBoxRef.current?.getBoundingClientRect();
@@ -359,11 +354,6 @@ export function PoemContent({
   return (
     <div
       ref={poemFrameRef}
-      onPointerDown={(event) => {
-        if (event.target === event.currentTarget) {
-          setActiveTextSelection(null);
-        }
-      }}
       className="relative z-10 flex h-full w-full flex-col items-center justify-center"
       style={{
         boxSizing: 'border-box',
@@ -413,13 +403,13 @@ export function PoemContent({
         <div
           onPointerDown={handlePointerDown}
           onKeyDown={handlePoemKeyboardMove}
-          onFocus={() => setActiveTextSelection({ kind: 'poem' })}
+          onFocus={() => select({ kind: 'poem', id: 'poem' })}
           tabIndex={0}
           aria-label={t('poemBody')}
           className="pointer-events-auto relative flex cursor-move touch-none select-none flex-col items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(20, 169, 155,0.45)]"
         >
           {/* Hover/drag/resize border indicator — absolutely positioned, no effect on text layout */}
-          {(activeTextSelection?.kind === 'poem' || isDragging || isResizing) && (
+          {(selection?.kind === 'poem' || isDragging || isResizing) && (
             <div
               aria-hidden="true"
               className="pointer-events-none absolute"
@@ -551,12 +541,12 @@ export function PoemContent({
         frameRef={poemFrameRef}
         frameWidth={frameSize.width}
         customTexts={customTexts}
-        activeCustomTextId={activeTextSelection?.kind === 'customText' ? activeTextSelection.id : null}
+        activeCustomTextId={selection?.kind === 'text' ? selection.id : null}
         fontFamily={fontFamily}
         lineHeight={lineHeight}
         letterSpacing={letterSpacing}
         sharedTextShadow={sharedTextShadow}
-        onCustomTextSelect={(id) => setActiveTextSelection(id ? { kind: 'customText', id } : null)}
+        onCustomTextSelect={(id) => select(id ? { kind: 'text', id } : null)}
         onCustomTextChange={onCustomTextChange}
         onInteractionStart={onInteractionStart}
         onInteractionEnd={onInteractionEnd}

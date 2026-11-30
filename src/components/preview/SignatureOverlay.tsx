@@ -132,6 +132,7 @@ export const SignatureOverlay: FC<SignatureOverlayProps> = ({
     if (!isArrowDirection(key)) return;
     event.preventDefault();
     event.stopPropagation();
+    selectElement({ kind: 'signature', id: signature.id });
 
     const frameRect = frameRef.current ? getPreviewPositioningRect(frameRef.current) : null;
     const boxRect = signatureRef.current?.getBoundingClientRect();

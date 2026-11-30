@@ -70,3 +70,87 @@ test('印章 selection reveals its professional controls', async ({ page, isMobi
   await expect(page.locator('#desktop-controls-panel [data-element-kind="stamp"]')).toBeInViewport();
   await expect(page.getByRole('group', { name: '中国印章样式库' })).toBeAttached();
 });
+
+test('cross-type selection, ornament resize and blank canvas stay in sync', async ({ page, isMobile }) => {
+  await page.goto('/');
+  await openPanel(page, 'Decor');
+  await page.getByRole('button', { name: 'Add Text Box' }).click();
+  const drawer = page.locator('#mobile-controls-drawer');
+  if (isMobile) await drawer.getByRole('button', { name: 'Close controls' }).click();
+  const canvas = page.locator('[data-artwork-canvas]');
+  const text = canvas.locator('[aria-label="Custom text element"]').last();
+  await text.focus();
+  await expect(text.locator('[style*="ew-resize"]')).toHaveCount(2);
+
+  await openPanel(page, 'Decor');
+  const library = page.getByRole('region', { name: 'Asset library' });
+  await library.getByRole('button', { name: /^Ornaments/ }).click();
+  await library.getByRole('button', { name: 'Chrysanthemum', exact: true }).click();
+  await expect(text.locator('[style*="ew-resize"]')).toHaveCount(0);
+  if (isMobile) await drawer.getByRole('button', { name: 'Close controls' }).click();
+  const ornament = canvas.locator('[aria-label="Chrysanthemum"][tabindex="0"]');
+  const handle = ornament.getByRole('button', { name: 'Size' });
+  await expect(handle).toHaveClass(/opacity-100/);
+  if (isMobile) await handle.tap();
+  else {
+    const box = await handle.boundingBox();
+    if (!box) throw new Error('Resize handle is not visible');
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 10, box.y + box.height / 2 + 10);
+    await page.mouse.up();
+  }
+  if (isMobile) {
+    await expect(drawer).toBeHidden();
+    await page.getByRole('button', { name: 'Edit selected element' }).click();
+    await expect(drawer.getByRole('combobox', { name: 'Placed ornaments' })).toBeVisible();
+    await drawer.getByRole('button', { name: 'Close controls' }).click();
+  }
+  const findBlank = () => canvas.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    for (let y = Math.max(rect.top + 12, 90); y < Math.min(rect.bottom - 12, innerHeight - 120); y += 12) {
+      for (let x = Math.max(rect.left + 12, 12); x < Math.min(rect.right - 12, innerWidth - 12); x += 12) {
+        const target = document.elementFromPoint(x, y);
+        if (target && element.contains(target) && !target.closest('[tabindex], button, input')) return { x, y };
+      }
+    }
+    return null;
+  });
+  await expect.poll(findBlank).not.toBeNull();
+  const blank = await findBlank();
+  if (!blank) throw new Error('No exposed blank area on the canvas');
+  await page.mouse.click(blank.x, blank.y);
+  await expect(handle).toHaveClass(/pointer-events-none opacity-0/);
+  if (isMobile) await expect(page.getByRole('button', { name: 'Edit selected element' })).toHaveCount(0);
+  await text.focus();
+  const textHandles = text.locator('[style*="ew-resize"]');
+  await expect(textHandles).toHaveCount(2);
+  if (isMobile) {
+    await textHandles.first().tap();
+    await page.getByRole('button', { name: 'Edit selected element' }).click();
+    await expect(drawer.locator('[data-element-kind="text"]').last()).toBeVisible();
+    await drawer.getByRole('button', { name: 'Close controls' }).click();
+  } else {
+    await textHandles.first().dblclick();
+    await expect(textHandles).toHaveCount(2);
+  }
+  await canvas.locator('[aria-label="Body"][tabindex="0"]').focus();
+  await expect(text.locator('[style*="ew-resize"]')).toHaveCount(0);
+  if (isMobile) await expect(page.getByRole('button', { name: 'Edit selected element' })).toHaveCount(0);
+});
+
+test('deleting a selected ornament clears the mobile edit action through undo', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'The explicit edit action is mobile only');
+  await page.goto('/');
+  await openPanel(page, 'Decor');
+  const library = page.getByRole('region', { name: 'Asset library' });
+  await library.getByRole('button', { name: /^Ornaments/ }).click();
+  await library.getByRole('button', { name: 'Chrysanthemum', exact: true }).click();
+  const drawer = page.locator('#mobile-controls-drawer');
+  await drawer.locator('[data-element-kind="ornament"]').getByRole('button', { name: 'Delete', exact: true }).click();
+  await drawer.getByRole('button', { name: 'Close controls' }).click();
+  await expect(page.getByRole('button', { name: 'Edit selected element' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(page.locator('[data-artwork-canvas] [aria-label="Chrysanthemum"][tabindex="0"]')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Edit selected element' })).toHaveCount(0);
+});

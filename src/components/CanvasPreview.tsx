@@ -1,5 +1,4 @@
 import { ElementSelectionContext } from '../elementSelection';
-import { OrnamentSelection } from '../ornaments/selection';
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Download, Maximize2, Minus, Plus, Undo2, Redo2, X } from 'lucide-react';
@@ -91,9 +90,9 @@ export function CanvasPreview({
   onUndo,
   onRedo,
 }: CanvasPreviewProps) {
-  const { selection, edit } = useContext(ElementSelectionContext);
-  const [, selectOrnament] = useContext(OrnamentSelection);
+  const { selection, select, edit } = useContext(ElementSelectionContext);
   const hasSelectedElement = selection && (
+    selection.kind === 'poem' ? false :
     selection.kind === 'stamp' ? showStamp :
     selection.kind === 'text' ? customTexts.some(item => item.id === selection.id) :
     selection.kind === 'signature' ? signatures.some(item => item.id === selection.id) :
@@ -355,10 +354,7 @@ export function CanvasPreview({
     >
       <TransparentGrid visible={backgroundType === 'transparent'} />
       {hasSelectedElement && (
-        <button type="button" onClick={() => {
-          if (selection?.kind === 'ornament') selectOrnament(selection.id);
-          edit();
-        }}
+        <button type="button" onClick={edit}
           className="absolute z-20 right-4 top-[calc(4.5rem+env(safe-area-inset-top))] min-h-11 rounded-full border border-(--app-accent-300) bg-white px-4 text-sm text-(--app-accent-800) shadow-md lg:hidden">
           {t('editSelectedElement')}
         </button>
@@ -564,6 +560,7 @@ export function CanvasPreview({
               <div
                 ref={previewRef}
                 data-artwork-canvas
+                onPointerDown={() => select(null)}
                 className="w-full h-full flex items-center justify-center relative overflow-hidden"
                 style={{
                   width: `${canvasWidth}px`,
