@@ -6,6 +6,7 @@ import {
   noteNavigationDraftSaved,
   pinDraftAssetSnapshot,
   retainDraftForNavigation,
+  trackNavigationDraftFlush,
   loadEditorDraft,
   registerDraftAssetObjectUrl,
   releaseEditorDraftAssets,
@@ -167,6 +168,97 @@ test('a partial detached save must retain dirty images until the final commit', 
   } finally {
     discardSavedNavigationDraft(ticket);
     releaseEditorDraftAssets('partial-save-editor');
+    URL.revokeObjectURL = originalRevoke;
+  }
+});
+
+test('navigation handoff waits for complete adoption of every image lease', async () => {
+  const originalRevoke = URL.revokeObjectURL;
+  const revoked: string[] = [];
+  URL.revokeObjectURL = (url) => { revoked.push(url); };
+  const background = `blob:https://inkpoem.test/${crypto.randomUUID()}`;
+  const logo = `blob:https://inkpoem.test/${crypto.randomUUID()}`;
+  const scene = {
+    background: { backgroundImage: background },
+    decorations: { logos: [{ imageUrl: logo }] },
+  } as unknown as EditorDraftState;
+  let ticket: number | null = null;
+  try {
+    registerDraftAssetObjectUrl(background, new Blob(['background']));
+    registerDraftAssetObjectUrl(logo, new Blob(['logo']));
+    retainEditorDraftAssets('multi-image-leaving', [background, logo]);
+    ticket = retainDraftForNavigation(scene, 7);
+    // Even a complete lease from the old editor cannot adopt a not-yet-offered handoff.
+    retainEditorDraftAssets('multi-image-leaving', [background, logo]);
+    releaseEditorDraftAssets('multi-image-leaving');
+    assert.deepEqual(revoked, []);
+
+    const recovered = await loadEditorDraft();
+    assert.equal(recovered.state, scene);
+    assert.equal(recovered.revision, 7);
+    retainEditorDraftAssets('multi-image-partial', [background]);
+    releaseEditorDraftAssets('multi-image-partial');
+    assert.deepEqual(revoked, [], 'partial adoption must not release either recovered image');
+
+    retainEditorDraftAssets('multi-image-returning', [background, logo]);
+    assert.deepEqual(revoked, []);
+    releaseEditorDraftAssets('multi-image-returning');
+    assert.deepEqual(new Set(revoked), new Set([background, logo]));
+    assert.equal(revoked.length, 2);
+  } finally {
+    if (ticket !== null) discardSavedNavigationDraft(ticket);
+    releaseEditorDraftAssets('multi-image-leaving');
+    releaseEditorDraftAssets('multi-image-partial');
+    releaseEditorDraftAssets('multi-image-returning');
+    discardDraftAssetRegistration(background);
+    discardDraftAssetRegistration(logo);
+    URL.revokeObjectURL = originalRevoke;
+  }
+});
+
+test('loading waits for the captured flush and then recovers the latest navigation handoff', async () => {
+  const originalRevoke = URL.revokeObjectURL;
+  const revoked: string[] = [];
+  URL.revokeObjectURL = (url) => { revoked.push(url); };
+  const firstUrl = `blob:https://inkpoem.test/${crypto.randomUUID()}`;
+  const latestUrl = `blob:https://inkpoem.test/${crypto.randomUUID()}`;
+  let settle!: () => void;
+  const flush = new Promise<void>((resolve) => { settle = resolve; });
+  let firstTicket: number | null = null;
+  let latestTicket: number | null = null;
+  try {
+    registerDraftAssetObjectUrl(firstUrl, new Blob(['first']));
+    registerDraftAssetObjectUrl(latestUrl, new Blob(['latest']));
+    retainEditorDraftAssets('flush-leaving', [firstUrl, latestUrl]);
+    firstTicket = retainDraftForNavigation(sceneWith(firstUrl), 3);
+    trackNavigationDraftFlush(firstTicket, flush);
+    retainEditorDraftAssets('flush-leaving', [latestUrl]);
+
+    let finished = false;
+    const loading = loadEditorDraft().then((draft) => { finished = true; return draft; });
+    await Promise.resolve();
+    assert.equal(finished, false, 'the loader must wait for the detached write');
+    // A newer retained scene can replace the original while the load is waiting.
+    latestTicket = retainDraftForNavigation(sceneWith(latestUrl), 4);
+    releaseEditorDraftAssets('flush-leaving');
+    noteNavigationDraftSaved(firstTicket, 99, true);
+    settle();
+    const recovered = await loading;
+    assert.equal(recovered.state?.background.backgroundImage, latestUrl);
+    assert.equal(recovered.revision, 4);
+    assert.equal(recovered.recoveredPending, true);
+    assert.ok(!revoked.includes(latestUrl), 'stale completion must not discard the newer lease');
+    retainEditorDraftAssets('flush-returning', [latestUrl]);
+    releaseEditorDraftAssets('flush-returning');
+    assert.ok(revoked.includes(latestUrl));
+  } finally {
+    settle();
+    if (firstTicket !== null) discardSavedNavigationDraft(firstTicket);
+    if (latestTicket !== null) discardSavedNavigationDraft(latestTicket);
+    releaseEditorDraftAssets('flush-leaving');
+    releaseEditorDraftAssets('flush-returning');
+    discardDraftAssetRegistration(firstUrl);
+    discardDraftAssetRegistration(latestUrl);
     URL.revokeObjectURL = originalRevoke;
   }
 });
