@@ -1,10 +1,10 @@
-/* Collection-specific styles. The editor's colorful surfaces stay unchanged. */
+/* Collection layout uses the shared InkPoem application palette. */
 .library-page {
-  --library-paper: #f8f8f4;
-  --library-ink: #243532;
-  --library-muted: #626f69;
-  --library-line: #e6e7e1;
-  --library-stage: #efeee9;
+  --library-paper: var(--app-page);
+  --library-ink: var(--app-ink);
+  --library-muted: var(--app-muted);
+  --library-line: var(--app-line);
+  --library-stage: var(--app-stage);
   background: var(--library-paper);
   color: var(--library-ink);
 }
@@ -14,9 +14,9 @@
 }
 .library-heading { font-size: clamp(1.5rem, 3vw, 1.875rem); font-weight: 650; line-height: 1.25; }
 .library-muted { color: var(--library-muted); }
-.library-primary { background: var(--app-accent-700); color: white; }
-.library-primary:hover { background: var(--app-accent-800); }
-.library-secondary { background: white; color: var(--app-accent-800); border: 1px solid #cbd7d0; }
+.library-primary { background: var(--app-brand); color: white; }
+.library-primary:hover { background: var(--app-brand-hover); }
+.library-secondary { background: white; color: var(--app-accent-800); border: 1px solid var(--app-accent-200); }
 .library-secondary:not(:disabled):hover { background: var(--app-accent-50); }
 .library-page :is(a, button, summary):focus-visible { outline: 2px solid var(--app-accent-700); outline-offset: 3px; }
 
@@ -39,7 +39,7 @@
 .library-grid .library-item {
   grid-template-rows: auto 1fr auto; border: 1px solid var(--library-line); border-radius: 11px; overflow: hidden;
 }
-.library-grid .library-item:hover { border-color: #9bbab2; box-shadow: 0 5px 18px #20393010; }
+.library-grid .library-item:hover { border-color: var(--app-accent-300); box-shadow: 0 5px 18px #20393010; }
 .library-thumb-frame {
   display: flex; align-items: center; justify-content: center;
   min-width: 0; overflow: hidden; color: var(--library-muted); background: var(--library-stage);
@@ -70,7 +70,7 @@
   grid-template-columns: 64px minmax(0, 1fr) 16px;
   grid-template-rows: auto auto; gap: 2px 10px; padding: 11px; align-items: center;
 }
-.library-list .library-item:hover { background: #f4f8f6; }
+.library-list .library-item:hover { background: var(--app-accent-50); }
 .library-list .library-thumb-frame { grid-row: 1 / 3; aspect-ratio: 4 / 3; padding: 4px; border-radius: 5px; }
 .library-list .library-item-info { grid-column: 2; align-self: end; }
 .library-list .library-item-meta { grid-column: 2; grid-row: 2; align-self: start; }

@@ -1,0 +1,43 @@
+/* All application scroll containers, including page, modal, horizontal
+   filters, and textareas. No changes to overflow or scrolling behavior.
+   Keep OS-controlled scrollbars for touch and forced-colors users. */
+.app-sidebar-scrollbar {
+	scrollbar-gutter: stable;
+}
+
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+	@supports (scrollbar-width: thin) and (scrollbar-color: auto) {
+		:where(*) {
+			scrollbar-width: thin;
+			scrollbar-color: var(--app-scrollbar-thumb) transparent;
+		}
+	}
+
+	/* Legacy WebKit/Blink fallback. Modern browsers that implement the
+	   standard properties use their native thin scrollbar instead. */
+	@supports not ((scrollbar-width: thin) and (scrollbar-color: auto)) {
+		::-webkit-scrollbar {
+			width: 10px;
+			height: 10px;
+		}
+
+		::-webkit-scrollbar-track,
+		::-webkit-scrollbar-corner {
+			background: transparent;
+		}
+
+		::-webkit-scrollbar-thumb {
+			min-width: 24px;
+			min-height: 24px;
+			border: 2px solid transparent;
+			border-radius: 9999px;
+			background: var(--app-scrollbar-thumb);
+			background-clip: padding-box;
+		}
+
+		::-webkit-scrollbar-thumb:hover,
+		::-webkit-scrollbar-thumb:active {
+			background-color: var(--app-scrollbar-hover);
+		}
+	}
+}

@@ -1,0 +1,46 @@
+/* InkPoem application chrome only. Artwork colors, fonts and rendering
+   are owned by the editor document and template model, not these tokens. */
+:root {
+	--app-brand: #0c726b;
+	--app-brand-hover: #0b5a55;
+	--app-accent-50: #e9faf7;
+	--app-accent-100: #d7eee8;
+	--app-accent-200: #b9ded5;
+	--app-accent-300: #95c9be;
+	--app-accent-400: #5da99c;
+	--app-accent-500: #237c72;
+	--app-accent-600: #15776d;
+	--app-accent-700: var(--app-brand);
+	--app-accent-800: var(--app-brand-hover);
+	--app-accent-900: #0a4642;
+	--app-accent-shadow: rgba(12, 114, 107, 0.16);
+	--app-focus-ring: rgba(12, 114, 107, 0.18);
+
+	--app-page: #f7f4ed;
+	--app-surface: #fffaf3;
+	--app-surface-strong: #fffdf8;
+	--app-ink: #243532;
+	--app-muted: #626f69;
+	--app-line: #e0e3dc;
+	--app-stage: #efeee9;
+	--app-seal: #b94336;
+
+	/* Existing section tint API: category identity comes from its icon/label,
+	   not a different competing brand color. */
+	--app-cat-templates: var(--app-accent-600);
+	--app-cat-background: var(--app-accent-600);
+	--app-cat-typography: var(--app-accent-600);
+	--app-cat-decorations: var(--app-accent-600);
+	--app-cat-billing: var(--app-accent-600);
+
+	/* Compatibility aliases for legacy chrome; do not use in new code. */
+	--app-magenta-400: var(--app-accent-400);
+	--app-magenta-500: var(--app-accent-700);
+	--app-magenta-600: var(--app-accent-800);
+	--app-magenta-pink: var(--app-accent-600);
+
+	/* Soft but sufficiently distinct on the light paper/surface palette.
+	   Standard scrollbar widths remain browser-defined. */
+	--app-scrollbar-thumb: #688d83;
+	--app-scrollbar-hover: var(--app-brand);
+}
