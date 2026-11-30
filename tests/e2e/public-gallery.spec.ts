@@ -151,36 +151,59 @@ test('signed-in creators save shares to their account and can submit them to the
   await expect(library.getByRole('button', { name: 'Load more' })).toBeHidden();
 });
 
-test('the gallery page lists public artworks and loads more', async ({ page }) => {
-  const item = (id: string, title: string, thumbnailUrl: string | null = null) => ({
-    id, title, author: 'Poet', listedAt: '2026-11-27 10:00:00',
-    url: '/s/' + id, imageUrl: '/s/' + id + '/image.png', cardUrl: '/s/' + id + '/card.jpg', thumbnailUrl,
-  });
-  await page.route('**/s/*/card.jpg', (route) => route.fulfill({ status: 404 }));
-  await page.route('**/api/gallery*', async (route) => {
-    const cursor = new URL(route.request().url()).searchParams.get('cursor');
-    const body = cursor === 'next'
-      ? { items: [item('CCCCCCCCCCCC', 'Third')], nextCursor: null }
-      : { items: [item('AAAAAAAAAAAA', 'First', '/s/AAAAAAAAAAAA/thumb.jpg'), item('BBBBBBBBBBBB', '', 'https://example.invalid/thumb.jpg')], nextCursor: 'next' };
-    await route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
-  });
+for (const { width, eagerCount } of [
+  { width: 390, eagerCount: 1 },
+  { width: 768, eagerCount: 2 },
+  { width: 1280, eagerCount: 3 },
+]) {
+  test(`the gallery page prioritizes only the first row and loads more at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const item = (id: string, title: string, thumbnailUrl: string | null = null) => ({
+      id, title, author: 'Poet', listedAt: '2026-11-27 10:00:00',
+      url: '/s/' + id, imageUrl: '/s/' + id + '/image.png', cardUrl: '/s/' + id + '/card.jpg', thumbnailUrl,
+    });
+    await page.route('**/s/*/card.jpg', (route) => route.fulfill({ status: 404 }));
+    await page.route('**/s/*/thumb.jpg', (route) => route.fulfill({ status: 404 }));
+    await page.route('**/api/gallery*', async (route) => {
+      const cursor = new URL(route.request().url()).searchParams.get('cursor');
+      const body = cursor === 'next'
+        ? { items: [item('EEEEEEEEEEEE', 'Fifth', '/s/EEEEEEEEEEEE/thumb.jpg')], nextCursor: null }
+        : { items: [
+          item('AAAAAAAAAAAA', 'First', '/s/AAAAAAAAAAAA/thumb.jpg'),
+          item('BBBBBBBBBBBB', '', 'https://example.invalid/thumb.jpg'),
+          item('CCCCCCCCCCCC', 'Third'),
+          item('DDDDDDDDDDDD', 'Fourth', '/s/DDDDDDDDDDDD/thumb.jpg'),
+        ], nextCursor: 'next' };
+      await route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
+    });
 
-  await page.goto('/gallery');
-  await expect(page.getByRole('heading', { name: 'Public gallery' })).toBeVisible();
-  const links = page.locator('main ul a');
-  await expect(links).toHaveCount(2);
-  await expect(links.first()).toHaveAttribute('href', '/s/AAAAAAAAAAAA');
-  await expect(links.nth(1)).toContainText('Untitled');
-  await expect(links.first().locator('img')).toHaveAttribute('src', '/s/AAAAAAAAAAAA/thumb.jpg');
-  await expect(links.first().locator('img')).toHaveAttribute('loading', 'eager');
-  await expect(links.first().locator('img')).toHaveAttribute('fetchpriority', 'high');
-  await expect(links.nth(1).locator('img')).toHaveAttribute('src', '/s/BBBBBBBBBBBB/card.jpg');
-  await expect(links.nth(1).locator('img')).toHaveAttribute('loading', await page.evaluate(() => matchMedia('(min-width: 640px)').matches) ? 'eager' : 'lazy');
-  await page.getByRole('button', { name: 'Load more' }).click();
-  await expect(links).toHaveCount(3);
-  await expect(page.getByRole('button', { name: 'Load more' })).toBeHidden();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-});
+    await page.goto('/gallery');
+    await expect(page.getByRole('heading', { name: 'Public gallery' })).toBeVisible();
+    const links = page.locator('main ul a');
+    await expect(links).toHaveCount(4);
+    await expect(links.first()).toHaveAttribute('href', '/s/AAAAAAAAAAAA');
+    await expect(links.nth(1)).toContainText('Untitled');
+    await expect(links.first().locator('img')).toHaveAttribute('src', '/s/AAAAAAAAAAAA/thumb.jpg');
+    await expect(links.nth(1).locator('img')).toHaveAttribute('src', '/s/BBBBBBBBBBBB/card.jpg');
+    await expect(links.nth(2).locator('img')).toHaveAttribute('src', '/s/CCCCCCCCCCCC/card.jpg');
+    await expect(links.nth(3).locator('img')).toHaveAttribute('src', '/s/DDDDDDDDDDDD/thumb.jpg');
+    for (let index = 0; index < 4; index++) {
+      const image = links.nth(index).locator('img');
+      await expect(image).toHaveAttribute('loading', index < eagerCount ? 'eager' : 'lazy');
+      await expect(image).toHaveAttribute('fetchpriority', index === 0 ? 'high' : 'auto');
+    }
+
+    await page.getByRole('button', { name: 'Load more' }).click();
+    await expect(links).toHaveCount(5);
+    const appended = links.nth(4);
+    await expect(appended).toHaveAttribute('href', '/s/EEEEEEEEEEEE');
+    await expect(appended.locator('img')).toHaveAttribute('src', '/s/EEEEEEEEEEEE/thumb.jpg');
+    await expect(appended.locator('img')).toHaveAttribute('loading', 'lazy');
+    await expect(appended.locator('img')).toHaveAttribute('fetchpriority', 'auto');
+    await expect(page.getByRole('button', { name: 'Load more' })).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+}
 
 test('after signing in, shares published anonymously in this browser can be added to the account', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === 'chromium-mobile', 'Account page flow is the same on mobile');
