@@ -108,6 +108,25 @@ test('uses truthful export copy and exposes export dialog semantics', async ({ p
   await expect(dialog.getByText('PNG · 2160 x 2700 px', { exact: true })).toBeVisible();
 });
 
+test('desktop export dialog restores focus and body scroll after Escape', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  const trigger = page.getByRole('button', { name: 'Export Image', exact: true });
+  await expect(trigger).toBeVisible();
+  const previousOverflow = await page.evaluate(() => document.body.style.overflow);
+  await trigger.focus();
+  await trigger.click();
+
+  const dialog = page.getByRole('dialog', { name: 'Export Image' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /close controls/i })).toBeFocused();
+  await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe('hidden');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe(previousOverflow);
+});
+
 test('copies a rendered PNG to the clipboard for anonymous users', async ({ page }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -198,6 +217,9 @@ test('uses the slider value as the preview zoom readout', async ({ page }) => {
   await slider.press('End');
   await expect(slider).toHaveValue('200');
   await expect(page.getByText('200%', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /fit to viewport/i }).click();
+  await expect(slider).toHaveValue('100');
+  await expect(page.getByText('100%', { exact: true })).toBeVisible();
 });
 
 test('undo and reload preserve the canvas preset identity', async ({ page }) => {
