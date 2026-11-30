@@ -86,21 +86,15 @@ test('keeps drawer controls and a readable canvas at the tablet breakpoint', asy
   expect(scale).toBeGreaterThanOrEqual(50);
 });
 
-test('separates poem fields and layer styles into mobile editor tabs', async ({ page }) => {
+test('keeps the mobile poem editor focused on text', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Content', exact: true }).click();
   await page.getByRole('button', { name: 'Open Editor' }).click();
-
-  const textTab = page.getByRole('tab', { name: 'Poem Text' });
-  const stylesTab = page.getByRole('tab', { name: 'Layer Styles' });
-  await expect(textTab).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('tabpanel', { name: 'Poem Text' })).toBeVisible();
-
-  await stylesTab.click();
-  await expect(stylesTab).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('tabpanel', { name: 'Layer Styles' })).toBeVisible();
-  await expect(page.getByRole('tabpanel', { name: 'Poem Text' })).toBeHidden();
+  const editor = page.getByRole('dialog', { name: 'Poem Editor' });
+  await expect(editor.getByRole('textbox', { name: 'Body' })).toBeVisible();
+  await expect(editor.getByRole('tab')).toHaveCount(0);
+  await expect(editor.getByRole('slider')).toHaveCount(0);
 });
 
 test('uses truthful export copy and exposes export dialog semantics', async ({ page }) => {
@@ -399,21 +393,13 @@ test('body text gets an independent relative size and base size is clearly globa
   await expect(baseSize).toHaveValue('32');
   await expect(page.getByText(/Changes title, body, author and source together/)).toBeVisible();
 
-  await openPanel(page, 'Content');
-  await page.getByRole('button', { name: 'Open Editor' }).click();
-  const editor = page.getByRole('dialog', { name: 'Poem Editor' });
-  const bodySize = editor.getByRole('slider', { name: 'Body: Relative Font Size' });
-  const titleSize = editor.getByRole('slider', { name: 'Title: Relative Font Size' });
-  await expect(bodySize).toHaveValue('100');
-  await expect(titleSize).toHaveValue('100');
-
+  await page.getByRole('group', { name: 'Typography' }).getByRole('button', { name: 'Body', exact: true }).click();
+  const bodySize = page.getByRole('slider', { name: 'Body: Relative Font Size' });
   await bodySize.focus();
   await bodySize.press('End');
   await expect(bodySize).toHaveValue('160');
-  await expect(titleSize).toHaveValue('100');
-  await editor.getByRole('button', { name: 'Done' }).click();
 
-  await openPanel(page, 'Typography');
+  await page.getByRole('group', { name: 'Typography' }).getByRole('button', { name: 'Global', exact: true }).click();
   await baseSize.focus();
   await baseSize.press('ArrowRight');
   await expect(baseSize).toHaveValue('33');
@@ -423,10 +409,10 @@ test('body text gets an independent relative size and base size is clearly globa
   })).toEqual([33, 1.6, 1]);
 
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await openPanel(page, 'Content');
-  await page.getByRole('button', { name: 'Open Editor' }).click();
-  const restored = page.getByRole('dialog', { name: 'Poem Editor' });
-  await expect(restored.getByRole('slider', { name: 'Body: Relative Font Size' })).toHaveValue('160');
-  await expect(restored.getByRole('slider', { name: 'Title: Relative Font Size' })).toHaveValue('100');
+  await openPanel(page, 'Typography');
+  await page.getByRole('group', { name: 'Typography' }).getByRole('button', { name: 'Body', exact: true }).click();
+  await expect(page.getByRole('slider', { name: 'Body: Relative Font Size' })).toHaveValue('160');
+  await page.getByRole('group', { name: 'Typography' }).getByRole('button', { name: 'Title', exact: true }).click();
+  await expect(page.getByRole('slider', { name: 'Title: Relative Font Size' })).toHaveValue('100');
 });
 

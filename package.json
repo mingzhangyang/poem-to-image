@@ -19,7 +19,7 @@
     "test:unit": "node --import tsx --test tests/frontend/*.test.ts tests/worker/auth-claims.test.ts tests/worker/billing-validation.test.ts scripts/font-sync.test.mjs",
     "test:worker": "vitest run --config vitest.worker.config.ts",
     "test:e2e": "playwright test",
-    "verify": "npm run cf:typegen && npm run typecheck && npm run lint && npm test && npm run build && npm run verify:build",
+    "verify": "npm run cf:typegen && npm run typecheck && npm run lint && npm run build && npm test && npm run verify:build",
     "audit:production": "npm audit --omit=dev --audit-level=high",
     "audit:full": "node --import tsx scripts/audit-full.mjs",
     "deploy:dry-run": "npm run build && wrangler deploy --dry-run",

@@ -5,7 +5,7 @@ InkPoem has two intentionally different font-size controls:
 | Location | Label | Stored value | Affects |
 | --- | --- | --- | --- |
 | Typography panel | Base Font Size (px) | `typography.fontSize` | The shared baseline for the title, body, author and source |
-| Poem Editor: Layer Styles | Relative Font Size (%) | `poemStyle.titleScale / bodyScale / authorScale / sourceScale` | Only the selected poem section |
+| Typography panel: Title / Body / Author / Source | Relative Font Size (%) | `poemStyle.titleScale / bodyScale / authorScale / sourceScale` | Only the selected poem section |
 
 The relative controls do **not** overwrite the global baseline or each other.
 Custom text items and signatures already have their own independent font sizes,
@@ -24,7 +24,7 @@ pixels, with no separate DOM/export sizing rules.
 - All section font sizes retain the existing 12 px minimum.
 
 The pre-existing title / author / source multipliers and line gaps are unchanged.
-The Poem Editor uses a common 70–160% range for all four sections. At 100%,
+The Typography panel uses a common 70–160% range for all four sections. At 100%,
 a layer retains its historical default relationship with the base font size.
 
 ## Persistence and compatibility
@@ -40,7 +40,7 @@ share the same `PoemLayerStyle`.
 
 1. Change the **Base Font Size** and confirm title, body, author and source all
    grow or shrink while their relative controls stay unchanged.
-2. In Poem Editor, change only **Body → Relative Font Size**: title, author and
+2. In Typography, change only **Body → Relative Font Size**: title, author and
    source retain their sizes. Check all 70/100/160% endpoints.
 3. Repeat for horizontal and vertical Chinese, English and long wrapped text;
    inspect letter spacing, line height, section gaps, and circular clipping.
@@ -48,7 +48,7 @@ share the same `PoemLayerStyle`.
    refresh the editor, and restore a pre-change IndexedDB draft.
 5. Compare on-screen layout and PNG/JPEG/WebP exports at 1×/2×/3×. Verify
    independent custom-text and signature sizing.
-6. Repeat on the mobile Styles tab and real iPhone Safari.
+6. Repeat in the mobile Typography panel and real iPhone Safari.
 
 Recommended local commands: `npm ci`, `npm run typecheck`, `npm run lint`,
 `npm run test:unit`, `npm run build`, and `npm run test:e2e`.

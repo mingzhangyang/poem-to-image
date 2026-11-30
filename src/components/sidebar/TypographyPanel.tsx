@@ -402,6 +402,9 @@ export function TypographyPanel({ language, t, typography, content }: Typography
         <div className="space-y-3">
           <p className="text-xs leading-5 text-(--app-accent-500)">{t('relativeFontSizeHint')}</p>
           <PoemLayerControls t={t} content={content} scope={scope} />
+          <button type="button" onClick={content.onResetPoemStyle} className="inline-flex rounded-full border border-[rgba(34,48,52,0.08)] bg-white/80 px-4 py-2 text-sm font-medium text-(--app-accent-700) transition-colors hover:bg-(--app-accent-50)">
+            {t('resetLayerStyles')}
+          </button>
         </div>
       )}
     </ControlSection>

@@ -3,7 +3,7 @@
 ## Implemented: poem font weight
 
 - Typography: global font weight selector **Regular (400)**, **Medium (500)**, **Bold (700)**.
-- Poem Editor > Layer Styles: title, body, author, and source each offer **Use global weight** or an independent 400/500/700 override.
+- Typography > Title / Body / Author / Source: title, body, author, and source each offer **Use global weight** or an independent 400/500/700 override.
 - The same effective weight participates in Canvas text measurement (including wrapping), HTML/SVG live preview, and Canvas export. Used faces are awaited before export and when preview metrics are refreshed.
 - Stored in canonical editor snapshots, undo/redo and draft persistence; reusable custom templates retain the weight values. Old drafts, bundled templates and absent override fields resolve to normal 400 and inherit, respectively.
 - Some single-weight handwriting and historic fonts only have a regular face; browsers may synthesize heavier weights. This control cannot guarantee a real 500/700 face for such families.

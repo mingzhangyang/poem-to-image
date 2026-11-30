@@ -223,7 +223,7 @@ function LayerControlCard({
 
 export type PoemStyleScope = 'title' | 'author' | 'body' | 'source';
 
-export function PoemLayerControls({ t, content, scope }: { t: TranslateFn; content: Pick<ContentSectionProps, 'poemStyle' | 'onPoemStyleChange' | 'onResetPoemStyle'>; scope?: PoemStyleScope }) {
+export function PoemLayerControls({ t, content, scope }: { t: TranslateFn; content: Pick<ContentSectionProps, 'poemStyle' | 'onPoemStyleChange'>; scope: PoemStyleScope }) {
   const titlePlacementOptions = [
     { value: 'before-body' as const, label: t('positionBeforeBody') },
     { value: 'after-body' as const, label: t('positionAfterBody') },
@@ -241,7 +241,7 @@ export function PoemLayerControls({ t, content, scope }: { t: TranslateFn; conte
 
   return (
     <div className="space-y-4">
-      {(!scope || scope === 'title') && (
+      {(scope === 'title') && (
         <LayerControlCard
           title={t('poemTitle')}
           scale={content.poemStyle.titleScale}
@@ -264,7 +264,7 @@ export function PoemLayerControls({ t, content, scope }: { t: TranslateFn; conte
           t={t}
         />
       )}
-      {(!scope || scope === 'body') && (
+      {(scope === 'body') && (
         <LayerControlCard
           title={t('poemBody')}
           scale={content.poemStyle.bodyScale}
@@ -280,7 +280,7 @@ export function PoemLayerControls({ t, content, scope }: { t: TranslateFn; conte
           t={t}
         />
       )}
-      {(!scope || scope === 'author') && (
+      {(scope === 'author') && (
         <LayerControlCard
           title={t('poemAuthor')}
           scale={content.poemStyle.authorScale}
@@ -303,7 +303,7 @@ export function PoemLayerControls({ t, content, scope }: { t: TranslateFn; conte
           t={t}
         />
       )}
-      {(!scope || scope === 'source') && (
+      {(scope === 'source') && (
         <LayerControlCard
           title={t('poemSource')}
           scale={content.poemStyle.sourceScale}
@@ -326,9 +326,6 @@ export function PoemLayerControls({ t, content, scope }: { t: TranslateFn; conte
           t={t}
         />
       )}
-      {!scope && <button type="button" onClick={content.onResetPoemStyle} className="inline-flex rounded-full border border-[rgba(34,48,52,0.08)] bg-white/80 px-4 py-2 text-sm font-medium text-(--app-accent-700) transition-colors hover:bg-(--app-accent-50)">
-        {t('resetLayerStyles')}
-      </button>}
     </div>
   );
 }

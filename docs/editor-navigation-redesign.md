@@ -1,6 +1,6 @@
 # InkPoem 编辑器导航与功能面板重构方案
 
-> 状态：P1-A 已合并；P1-B（#64）已合并；P2-A 实施 PR 待验收
+> 状态：P1–P3 已合并；P4 验收与修复进行中
 >
 > 日期：2026-11-29
 >
@@ -81,7 +81,7 @@
   [全屏诗文编辑]
 ```
 
-保留现有标题、作者、正文、出处、自动填充及全屏编辑能力。排版面板必须提供独立区块样式的直接入口；全屏诗文编辑器可继续保留同一套样式控件作为便捷入口，避免重复实现和状态不同步。不要改变输入法合成、换行或诗文内容语义。
+保留现有标题、作者、正文、出处、自动填充及全屏编辑能力。排版面板提供独立区块样式及重置全部区块样式的入口；全屏诗文编辑器只编辑内容。不要改变输入法合成、换行或诗文内容语义。
 
 ### 4.2 风格 / Style
 
@@ -96,7 +96,7 @@ P2 修订原则：背景是素材，模板是样式集合。普通用户选择�
   我的模板 / 保存当前样式为模板（次级入口）
 ```
 
-- 内置背景（Presets）：复用现有内置模板定义、分类、搜索和缩略图基础设施，展示真实背景而非带示例诗文的预览。按资源身份去重，不复制全尺寸 WebP；非图片背景按实际配置评估并保留可复用能力。保留历史模板 ID 和资源路径兼容。
+- 内置背景（Presets）：复用现有内置模板定义、分类、搜索和缩略图基础设施，展示真实背景而非带示例诗文的预览；图库卡片不再为名称留出独立区域，保留可访问名称和选中状态。按资源身份去重，不复制全尺寸 WebP；非图片背景按实际配置评估并保留可复用能力。保留历史模板 ID 和资源路径兼容。
 - 点击或键盘激活素材立即只应用背景，一次撤销即可恢复。不需要模板详情页、双应用按钮或第二个重复素材图库。浔阳秋月不再自动切换为 16:9；背景中的月、荻花、枫叶、渔舟仍是像素内容。
 - 自定义背景（Custom）：保留纸张、纯色、渐变、透明、上传图片、AI 生成、供应商、余额和反馈。内置、上传、AI 图片共享填充、位置、亮度、模糊等现有调整控件（建议 BackgroundAdjustments）。
 - 切换子标签只改变浏览入口，不改变作品；保留合理的搜索、过滤及表单状态。异步任务由现有 hook 持有，不因卸载丢失所有权。
@@ -122,7 +122,7 @@ P2 修订原则：背景是素材，模板是样式集合。普通用户选择�
 - 全局：基础字体、字号（px）、字重、颜色、对齐、横竖排、内边距、行距、字距、分栏、栏间距、全局文字阴影。
 - 独立区块：使用现有 PoemLayerStyle 支持的相对字号（%）、继承或覆盖字重、行距、字距、对齐、透明度、区块间距及相对位置等；依照各区块现有能力条件显示。不要假设每个区块已有独立字体、颜色、阴影等字段。
 - 保留已有竖排正文字符间距与列间距语义、标题/作者/出处的位置选项、全局字号与相对字号的继承规则。可显示有效字号作为辅助说明，但不得把相对比例偷偷转为全局绝对字号。
-- 从 PoemEditorModal 抽取可复用的区块样式控件，排版面板与全屏编辑器使用同一数据和回调。移动端窄屏下范围切换可横向滚动或换行，不隐藏任何区块。
+- 区块样式控件统一放在排版面板，编辑器不再展示重复的样式入口。移动端窄屏下范围切换可横向滚动或换行，不隐藏任何区块。
 
 ### 4.4 画布 / Canvas
 
@@ -204,7 +204,7 @@ P2 修订原则：背景是素材，模板是样式集合。普通用户选择�
 
 ## 7. 工程实施计划
 
-四个阶段顺序实施；P1 拆为 A/B，P2 拆为 A/B/C，各批独立 PR，顺序合并，避免堆叠依赖。P1-A #63 已合并，P1-B #64 已合并；P2 修订 #65 已合并，P2-A #66 已合并；P2-B 在独立分支实施。
+四个阶段顺序实施；P1 拆为 A/B，P2 拆为 A/B/C，各批独立 PR，顺序合并，避免堆叠依赖。P1–P3 已合并至 main，P4 验收和修复进行中。
 
 | 阶段 | 内容 | 完成标准 |
 | --- | --- | --- |
@@ -229,7 +229,7 @@ P2 修订原则：背景是素材，模板是样式集合。普通用户选择�
 | [useSidebarNavigation.ts](../src/hooks/useSidebarNavigation.ts)、src/types.ts | 新一级面板与独立 style 子标签；迁移历史导航偏好 |
 | [TemplatesPanel.tsx](../src/components/sidebar/TemplatesPanel.tsx)、[BackgroundPanel.tsx](../src/components/sidebar/BackgroundPanel.tsx) | 复用并改造为内置背景、自定义背景及共享调整；个人模板次级入口 |
 | [useTemplateManager.ts](../src/hooks/useTemplateManager.ts)、[editorCommands.ts](../src/editorCommands.ts)、src/templates/ | 实现安全的背景应用、单一素材目录、实际背景选中态及历史兼容 |
-| [ContentPanel.tsx](../src/components/sidebar/ContentPanel.tsx)、[TypographyPanel.tsx](../src/components/sidebar/TypographyPanel.tsx)、[PoemEditorModal.tsx](../src/components/PoemEditorModal.tsx) | 共享独立区块样式组件，不重复保存状态 |
+| [ContentPanel.tsx](../src/components/sidebar/ContentPanel.tsx)、[TypographyPanel.tsx](../src/components/sidebar/TypographyPanel.tsx)、[PoemEditorModal.tsx](../src/components/PoemEditorModal.tsx) | 内容负责编辑诗文，排版提供区块样式及重置入口 |
 | [CanvasSizePanel.tsx](../src/components/sidebar/CanvasSizePanel.tsx)、[BorderControls.tsx](../src/components/sidebar/BorderControls.tsx)、[DecorationsPanel.tsx](../src/components/sidebar/DecorationsPanel.tsx) | 移动边框控件、重组元素，不迁移底层配置 |
 | [App.tsx](../src/App.tsx)、src/hooks/useEditorViewModels.ts、[CanvasPreview.tsx](../src/components/CanvasPreview.tsx) | 更新所有自动导航调用、选择对象联动、面板 props |
 | src/i18n/locales/ | 同步八种语言（en、zh-CN、zh-TW、ja、ko、es、fr、de） |
@@ -306,6 +306,8 @@ npm run test:e2e
 本方案中的线框与交互属于设计目标；待实施项必须通过上述验收，不应被视为已存在的功能。
 
 
+以下实施记录保留各阶段当时的历史状态；当前以文首状态和 P4 记录为准。
+
 ## P1-B implementation status (2026-11-29)
 
 Merged in #64: five creation destinations, shared Style tabs, mobile typography-first dock and grouped More, navigation preference migration, eight locales. Automated verification is pending CI; real-user validation of the mobile layout remains outstanding. P2 background semantics, P3 element/typography restructuring and P4 are not included.
@@ -347,3 +349,8 @@ Elements now presents add actions (including the existing single-seal toggle), t
 ## P3-D implementation
 
 Canvas selection of a seal, custom text, signature, uploaded image or ornament reveals and scrolls to its existing editor on desktop without moving keyboard focus. On mobile, selection leaves the drawer closed and exposes an explicit edit action. Canvas, resize handles and the ornament picker share one transient selection; choosing the poem or blank canvas, or removing a selected object, clears the element editing action. Rendering, object data, history and export are unchanged. The selected object is checked against the current document before offering the mobile action. Automated desktop and mobile browser coverage exercises selection and drawer behavior; physical-device acceptance remains outstanding.
+
+
+## P4 acceptance adjustments
+
+The background gallery shows artwork without a separate caption area; each card retains its localized accessible name, selected state and tooltip. The full poem editor is for text, while all section typography controls and the all-section reset are in Typography. `npm run verify` builds before Worker tests so it works after a clean checkout. Physical-device, user-observation and CI acceptance remain outstanding.

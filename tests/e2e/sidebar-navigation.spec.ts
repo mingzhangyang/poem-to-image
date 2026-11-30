@@ -217,7 +217,7 @@ test.describe('desktop navigation rail', () => {
     await expect.poll(async () => (await heading.boundingBox())!.y).toBeCloseTo(before, 0);
   });
 
-  test('the Content panel edits the poem in place and the full editor holds section styles', async ({ page }) => {
+  test('the Content panel edits the poem in place and the full editor focuses on text', async ({ page }) => {
     await dismissOnboarding(page);
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await tab(page, 'Content').click();
@@ -232,7 +232,7 @@ test.describe('desktop navigation rail', () => {
     await panel.getByRole('button', { name: /Open Editor/ }).click();
     const editor = page.getByRole('dialog');
     await expect(editor.getByPlaceholder('Title')).toHaveValue('Inline Panel Title');
-    await expect(editor.getByRole('slider', { name: 'Body: Relative Font Size' })).toBeVisible();
+    await expect(editor.getByRole('slider')).toHaveCount(0);
     await expect(page.locator('[data-content-inline-fields]')).toHaveAttribute('inert', '');
     await editor.getByPlaceholder('Title').fill('Edited In Editor');
     await page.keyboard.press('Escape');

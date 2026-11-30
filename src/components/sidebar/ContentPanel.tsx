@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useId, useState } from 'react';
-import { Expand, SlidersHorizontal, Type } from 'lucide-react';
+import { Expand, Type } from 'lucide-react';
 import type { ContentSectionProps, TranslateFn } from '../../types';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { ControlSection } from '../ControlSection';
@@ -16,8 +16,8 @@ interface ContentPanelProps {
 }
 
 /**
- * On desktop the poem's text is edited in place and the full editor holds the
- * per-section styles. On phones typing happens in the full-screen editor, so
+ * On desktop the poem's text is edited in place and in the full editor.
+ * On phones typing happens in the full-screen editor, so
  * the drawer only offers the button that opens it.
  */
 export function ContentPanel({ t, content }: ContentPanelProps) {
@@ -104,9 +104,9 @@ export function ContentPanel({ t, content }: ContentPanelProps) {
             >
               <span className="min-w-0">
                 <span className="block text-sm font-semibold text-(--app-ink)">{t('openPoemEditor')}</span>
-                <span className="mt-0.5 block text-xs leading-5 text-(--app-accent-500)">{t('poemSectionStylesHint')}</span>
+                <span className="mt-0.5 block text-xs leading-5 text-(--app-accent-500)">{t('poemEditorHint')}</span>
               </span>
-              <SlidersHorizontal className="h-4 w-4 shrink-0 text-(--app-accent-600)" />
+              <Expand className="h-4 w-4 shrink-0 text-(--app-accent-600)" />
             </button>
           </div>
         ) : (
