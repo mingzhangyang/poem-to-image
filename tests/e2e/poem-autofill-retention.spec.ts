@@ -17,7 +17,7 @@ test('metadata-only autofill retains the match without changing the body', async
   const title = fields.getByRole('textbox', { name: '标题', exact: true });
   const author = fields.getByRole('textbox', { name: '作者', exact: true });
   const body = fields.getByRole('textbox', { name: '正文', exact: true });
-  const source = fields.getByRole('textbox', { name: '出处 / 注释', exact: true });
+  const source = fields.getByRole('textbox', { name: '附注', exact: true });
   const apply = fields.getByRole('button', { name: '一键套用' });
   // Exact poem-library body, including line breaks and the absence of punctuation.
   const canonicalBody = '床前明月光\n疑是地上霜\n举头望明月\n低头思故乡';

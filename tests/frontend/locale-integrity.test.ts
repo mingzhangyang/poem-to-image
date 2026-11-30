@@ -86,3 +86,14 @@ test('values identical to English are explicitly allowlisted', () => {
     assert.deepEqual(unexpected, [], `${localeName} has unreviewed English values`);
   }
 });
+
+test('poem notes use a single concise label in all locales', () => {
+  const expected = {
+    en: 'Notes', de: 'Notiz', es: 'Nota', fr: 'Note', ja: '注記', ko: '주석',
+    'zh-CN': '附注', 'zh-TW': '附註',
+  } as const;
+  for (const [localeName, messages] of Object.entries({ en, ...locales })) {
+    assert.equal(messages.poemSource, expected[localeName as keyof typeof expected]);
+    assert.doesNotMatch(messages.poemSource, /[\s/]/u);
+  }
+});
