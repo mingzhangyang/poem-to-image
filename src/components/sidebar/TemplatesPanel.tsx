@@ -50,8 +50,8 @@ function BackgroundThumbnail({ template, className }: { template: BuiltInTemplat
   const src = template.background.backgroundType === 'image' ? template.previewImage : undefined;
   const style = getTemplatePreviewStyle(template);
   return (
-    <div className={`overflow-hidden ${className}`} style={src && !failed ? { backgroundColor: template.background.backgroundColor } : style}>
-      {src && !failed && <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-full w-full" style={{ objectFit: 'contain' }} />}
+    <div className={`overflow-hidden ${className}`} style={src && !failed ? undefined : style}>
+      {src && !failed && <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className="block h-full w-full object-contain" />}
     </div>
   );
 }
@@ -66,10 +66,10 @@ function BuiltInTemplateCard({ t, template, isActive, onApply, variant = 'compac
         aria-pressed={isActive}
         aria-label={t(template.nameKey)}
         title={t(template.nameKey)}
-        className={`group relative aspect-[3/4] w-full overflow-hidden rounded-2xl border bg-[#fdfbf7] text-left transition-all ${
+        className={`group relative aspect-[3/4] w-full overflow-hidden border-0 bg-transparent text-left transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--app-accent-700) ${
           isActive
-            ? 'border-(--app-accent-300) shadow-[0_16px_36px_var(--app-accent-shadow)]'
-            : 'border-[rgba(34,48,52,0.08)] hover:border-(--app-accent-200)'
+            ? 'outline outline-1 outline-offset-2 outline-(--app-accent-300)'
+            : 'hover:outline hover:outline-1 hover:outline-offset-2 hover:outline-(--app-accent-200)'
         }`}
       >
         <div
@@ -101,7 +101,7 @@ function BuiltInTemplateCard({ t, template, isActive, onApply, variant = 'compac
     >
       <BackgroundThumbnail
         template={template}
-        className="h-auto w-20 shrink-0 rounded-xl border border-[rgba(34,48,52,0.06)]"
+        className="h-auto w-20 shrink-0"
       />
       <div className="flex min-w-0 flex-1 flex-col justify-between gap-2 py-0.5">
         <div className="min-w-0">
