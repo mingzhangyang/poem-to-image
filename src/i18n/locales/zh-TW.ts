@@ -324,7 +324,7 @@ const zhTW: TranslationMessages = {
     fontGroupAll: "更多字體",
     fontUseCard: "沿用整張卡片字體",
     fontHistoricalCoverageHint: "歷史文字字體可能不含所有漢字、標點或拉丁字母。卡片正文缺字使用常規備援字體；印章另行嚴格核驗。",
-    fontTraditionalSuggestion: "目前字體缺少以下字形，建議使用支援的繁體字：",
+    fontTraditionalSuggestion: "目前字體可能缺少以下字形，或其中的古文字字形與現代字義不符。建議使用支援的繁體字：",
     fontTraditionalMeaningHint: "請依原意選擇，原文不會自動修改。",
     fontSize: "字號",
     baseFontSize: "全篇基礎字號",

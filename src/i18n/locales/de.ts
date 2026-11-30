@@ -324,7 +324,7 @@ const de: TranslationMessages = {
     fontGroupAll: "Weitere Schriftarten",
     fontUseCard: "Kartenschrift übernehmen",
     fontHistoricalCoverageHint: "Historische Schriftarten enthalten nicht jedes Zeichen. Kartentext kann Ersatzglyphen nutzen; Siegel werden separat geprüft.",
-    fontTraditionalSuggestion: "Diese Schrift enthält diese Zeichen nicht. Erwägen Sie die unterstützten traditionellen Formen:",
+    fontTraditionalSuggestion: "Diese Zeichen können in der gewählten Schrift fehlen oder eine andere historische Bedeutung haben. Erwägen Sie die unterstützten traditionellen Formen:",
     fontTraditionalMeaningHint: "Wählen Sie nach der Bedeutung; der Originaltext wird nicht automatisch geändert.",
     fontSize: "Schriftgröße",
     baseFontSize: "Grundschriftgröße des Gedichts",

@@ -324,7 +324,7 @@ const es: TranslationMessages = {
     fontGroupAll: "Más fuentes",
     fontUseCard: "Usar la fuente de toda la tarjeta",
     fontHistoricalCoverageHint: "Estas fuentes históricas pueden carecer de algunos caracteres. El texto de la tarjeta puede usar una fuente alternativa; el sello se verifica por separado.",
-    fontTraditionalSuggestion: "Esta fuente no contiene estos caracteres. Considera las formas tradicionales compatibles:",
+    fontTraditionalSuggestion: "Estos caracteres pueden faltar en la fuente elegida o tener un significado histórico diferente. Considera las formas tradicionales compatibles:",
     fontTraditionalMeaningHint: "Elige la forma según el significado; el texto no se modifica automáticamente.",
     fontSize: "Tamaño de fuente",
     baseFontSize: "Tamaño base del poema",
