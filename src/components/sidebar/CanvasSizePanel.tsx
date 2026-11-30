@@ -123,11 +123,8 @@ export function CanvasSizePanel({ t, canvas, decorations }: CanvasSizePanelProps
                   key={preset.id}
                   type="button"
                   onClick={() => canvas.onPresetChange(preset.id)}
-                  className={`rounded-full border px-3 py-1.5 text-xs transition-colors ${
-                    isActive
-                      ? 'border-(--app-accent-500) bg-(--app-accent-50) text-(--app-accent-700)'
-                      : 'border-[rgba(34,48,52,0.12)] bg-white text-(--app-accent-800) hover:border-(--app-accent-300)'
-                  }`}
+                  aria-pressed={isActive}
+                  className="app-chip px-3 py-1.5 text-xs"
                 >
                   {presetName(preset.id)}
                 </button>

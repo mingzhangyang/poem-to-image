@@ -29,11 +29,7 @@ export function BackgroundAdjustments({ t, background }: { t: TranslateFn; backg
                     type="button"
                     onClick={() => background.onBackgroundSizeChange(mode)}
                     aria-pressed={background.backgroundSize === mode}
-                    className={`flex-1 rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors ${
-                      background.backgroundSize === mode
-                        ? 'border-(--app-accent-400) bg-(--app-accent-50) text-(--app-accent-700)'
-                        : 'border-[rgba(34,48,52,0.08)] bg-white text-(--app-accent-700) hover:border-(--app-accent-200) hover:bg-(--app-accent-50)'
-                    }`}
+                    className="app-choice flex-1 px-2 py-1.5 text-xs"
                   >
                     {t(mode === 'cover' ? 'bgFillCover' : mode === 'contain' ? 'bgFillContain' : 'bgFillStretch')}
                   </button>

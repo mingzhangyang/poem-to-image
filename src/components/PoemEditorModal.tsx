@@ -58,7 +58,7 @@ export function PoemEditorModal({ isOpen, onClose, t, content }: PoemEditorModal
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[rgba(34,48,52,0.08)] bg-white/80 text-(--app-accent-700) transition-colors hover:bg-(--app-accent-50)"
+              className="app-icon-button inline-flex h-10 w-10 shrink-0 items-center justify-center border border-[rgba(34,48,52,0.08)] bg-white/80 text-(--app-accent-700)"
               aria-label={t('closeControls')}
             >
               <X className="h-4 w-4" />
@@ -129,7 +129,7 @@ export function PoemEditorModal({ isOpen, onClose, t, content }: PoemEditorModal
             <button
               type="button"
               onClick={onClose}
-              className="rounded-2xl bg-(--app-accent-700) px-6 py-3 text-sm font-semibold text-white shadow-[0_18px_36px_var(--app-accent-shadow)] transition-colors hover:bg-(--app-accent-800)"
+              className="app-button-primary min-h-11 px-6 py-3 text-sm"
             >
               {t('doneEditingPoem')}
             </button>

@@ -1,0 +1,212 @@
+/* Application controls. Keep document/preview rendering styles separate.
+   Native input appearance and event semantics are deliberately preserved. */
+@layer base {
+	:where(button, a[href], input, select, textarea, summary, [role="button"], [role="tab"]):focus-visible {
+		outline: 2px solid var(--app-focus-color);
+		outline-offset: 2px;
+	}
+}
+
+:is(.app-input, .app-select, .app-textarea) {
+	width: 100%;
+	border-radius: var(--app-radius-control);
+	border: 1px solid var(--app-control-border);
+	background: var(--app-control-bg);
+	color: var(--app-ink);
+	transition: border-color var(--app-control-duration) var(--app-control-ease),
+		background-color var(--app-control-duration) var(--app-control-ease),
+		box-shadow var(--app-control-duration) var(--app-control-ease);
+}
+
+.app-input,
+.app-select {
+	padding: 0.65rem 0.8rem;
+}
+
+.app-textarea {
+	padding: 0.8rem 0.9rem;
+}
+
+:is(.app-input, .app-select, .app-textarea):not(:disabled):focus {
+	border-color: var(--app-focus-color);
+	background: white;
+	box-shadow: 0 0 0 3px var(--app-focus-ring);
+}
+
+:is(.app-input, .app-textarea)::placeholder {
+	color: var(--app-muted);
+	opacity: 1;
+}
+
+:is(.app-range, .app-range-compact, .app-checkbox) {
+	accent-color: var(--app-brand);
+}
+
+.app-range {
+	width: 100%;
+	min-height: 24px;
+}
+
+.app-range-compact {
+	min-height: 24px;
+}
+
+.app-range.app-range-warm {
+	accent-color: var(--app-seal-control);
+}
+
+.app-segment {
+	background: var(--app-accent-50);
+	border: 1px solid var(--app-line);
+	border-radius: var(--app-radius-control);
+}
+
+.app-segment > button,
+.app-segment-button {
+	border-radius: var(--app-radius-segment);
+	color: var(--app-accent-800);
+	transition: background-color var(--app-control-duration) var(--app-control-ease),
+		color var(--app-control-duration) var(--app-control-ease);
+}
+
+.app-segment > button.app-segment-button-active,
+.app-segment > button[aria-pressed="true"],
+.app-segment > button[aria-selected="true"],
+.app-segment-button[aria-selected="true"] {
+	background: var(--app-brand);
+	color: white;
+	box-shadow: none;
+}
+
+/* Layout (including responsive display, widths and padding) stays with the
+   caller. Only the control's shape, paint and state treatment live here. */
+:is(.app-button-primary, .app-button-secondary, .app-action-button, .app-choice, .app-chip, .library-primary, .library-secondary) {
+	border-radius: var(--app-radius-control);
+	font-weight: 600;
+	transition: background-color var(--app-control-duration) var(--app-control-ease),
+		border-color var(--app-control-duration) var(--app-control-ease),
+		color var(--app-control-duration) var(--app-control-ease),
+		box-shadow var(--app-control-duration) var(--app-control-ease);
+}
+
+:is(.app-button-primary, .library-primary) {
+	background: var(--app-brand);
+	border: 1px solid var(--app-brand);
+	color: white;
+	box-shadow: var(--app-control-shadow);
+}
+
+:is(.app-button-secondary, .app-action-button, .app-choice, .app-chip, .library-secondary) {
+	background: var(--app-control-bg);
+	color: var(--app-accent-800);
+	border: 1px solid var(--app-control-border);
+}
+
+.app-chip {
+	border-radius: var(--app-radius-pill);
+}
+
+:is(.app-choice, .app-chip)[aria-pressed="true"] {
+	background: var(--app-brand);
+	border-color: var(--app-brand);
+	color: white;
+}
+
+.app-action-button {
+	display: inline-flex;
+	min-width: 0;
+	min-height: 2.75rem;
+	align-items: center;
+	justify-content: center;
+	gap: 0.45rem;
+	padding: 0.7rem 0.95rem;
+	font-size: 0.75rem;
+	line-height: 1.3;
+	text-align: center;
+	text-decoration: none;
+}
+
+.app-icon-button {
+	border-radius: var(--app-radius-pill);
+	transition: background-color var(--app-control-duration) var(--app-control-ease),
+		color var(--app-control-duration) var(--app-control-ease);
+}
+
+:is(.app-button-primary, .app-button-secondary, .app-action-button, .app-choice, .app-chip,
+	.app-icon-button, .app-segment > button, .app-segment-button,
+	.app-input, .app-select, .app-textarea, .app-range, .app-range-compact, .app-checkbox,
+	.library-primary, .library-secondary):focus-visible,
+label.app-action-button:focus-within {
+	outline: 2px solid var(--app-focus-color);
+	outline-offset: 2px;
+}
+
+:is(.app-button-primary, .app-button-secondary, .app-action-button, .app-choice, .app-chip,
+	.app-icon-button, .app-segment > button, .app-segment-button,
+	.app-input, .app-select, .app-textarea, .app-range, .app-range-compact, .app-checkbox,
+	.library-primary, .library-secondary):is(:disabled, [aria-disabled="true"]) {
+	opacity: var(--app-control-disabled-opacity);
+	cursor: not-allowed;
+	box-shadow: none;
+}
+
+:is(button, a, label).app-action-button:not(:disabled),
+:is(.app-button-primary, .app-button-secondary, .app-choice, .app-chip,
+	.app-icon-button, .app-segment > button, .app-segment-button, .app-range, .app-range-compact,
+	.app-checkbox, .app-select, .library-primary, .library-secondary):not(:disabled):not([aria-disabled="true"]) {
+	cursor: pointer;
+}
+
+.app-accent-link {
+	color: var(--app-accent-600);
+	transition: color var(--app-control-duration) var(--app-control-ease);
+}
+
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+	:is(.app-button-primary, .library-primary,
+		.app-choice[aria-pressed="true"], .app-chip[aria-pressed="true"],
+		.app-segment > button[aria-selected="true"], .app-segment > button[aria-pressed="true"],
+		.app-segment > button.app-segment-button-active):not(:disabled):not([aria-disabled="true"]):hover {
+		background: var(--app-brand-hover);
+		border-color: var(--app-brand-hover);
+	}
+
+	:is(.app-button-secondary, .app-action-button, .library-secondary,
+		.app-choice:not([aria-pressed="true"]), .app-chip:not([aria-pressed="true"]),
+		.app-segment > button:not([aria-pressed="true"]):not([aria-selected="true"]):not(.app-segment-button-active),
+		.app-icon-button):not(:disabled):not([aria-disabled="true"]):hover {
+		background: var(--app-accent-50);
+		color: var(--app-accent-900);
+	}
+
+	.app-accent-link:hover {
+		color: var(--app-accent-800);
+	}
+}
+
+@media (pointer: coarse) {
+	:is(.app-button-primary, .app-button-secondary, .app-action-button,
+		.app-choice, .app-chip, .app-icon-button, .app-input, .app-select, .app-textarea,
+		.library-primary, .library-secondary) {
+		touch-action: manipulation;
+	}
+}
+
+@media (forced-colors: active) {
+	/* Keep native ranges/checkboxes and visible selection in Windows high contrast. */
+	:is(.app-choice, .app-chip)[aria-pressed="true"],
+	.app-segment > button:is([aria-selected="true"], [aria-pressed="true"], .app-segment-button-active) {
+		forced-color-adjust: none;
+		background: Highlight;
+		color: HighlightText;
+		border-color: Highlight;
+	}
+
+	:is(.app-button-primary, .app-button-secondary, .app-action-button, .app-choice, .app-chip,
+		.app-icon-button, .app-segment > button, .app-segment-button,
+		.app-input, .app-select, .app-textarea, .app-range, .app-range-compact, .app-checkbox,
+		.library-primary, .library-secondary):focus-visible,
+	label.app-action-button:focus-within {
+		outline-color: Highlight;
+	}
+}

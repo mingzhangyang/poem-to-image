@@ -16,14 +16,14 @@ export function SidebarHeader({ t, balance }: SidebarHeaderProps) {
       <div className="min-w-0">
         <h1
           className="text-xl sm:text-2xl font-semibold flex items-center gap-2 text-(--app-accent-900)"
-          style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif SC', Georgia, serif" }}
+          style={{ fontFamily: 'var(--app-font-display)' }}
         >
           <Logo className="w-7 h-7" />
           <span className="truncate">{t('appTitle')}</span>
         </h1>
         <p
           className="text-sm text-(--app-accent-500) mt-1"
-          style={{ fontFamily: "'Cormorant Garamond', 'Noto Serif SC', Georgia, serif" }}
+          style={{ fontFamily: 'var(--app-font-display)' }}
         >
           {t('subtitle')}
         </p>

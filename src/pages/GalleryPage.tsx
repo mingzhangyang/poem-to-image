@@ -53,7 +53,7 @@ export default function GalleryPage() {
     <div className="min-h-dvh bg-(--app-page) text-(--app-ink)">
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-5 sm:px-8">
         <a href="/" className="text-xl font-semibold tracking-tight text-(--app-accent-900)">InkPoem</a>
-        <a href="/" className="rounded-xl bg-(--app-brand) px-4 py-2 text-sm font-medium text-white hover:bg-(--app-brand-hover)">{copy.create}</a>
+        <a href="/" className="app-button-primary px-4 py-2 text-sm font-medium">{copy.create}</a>
       </header>
       <main className="mx-auto w-full max-w-6xl px-4 pb-16 pt-4 sm:px-8">
         <h1 className="text-2xl font-semibold sm:text-3xl">{copy.title}</h1>
@@ -86,7 +86,7 @@ export default function GalleryPage() {
           <div role="alert" className="mt-10 flex flex-col items-center gap-3 text-center">
             <p className="text-(--app-ink)">{copy.loadError}</p>
             <button type="button" onClick={() => load(items.length > 0 ? cursor : null)}
-              className="min-h-11 rounded-xl bg-(--app-brand) px-5 py-2 text-sm font-medium text-white hover:bg-(--app-brand-hover)">
+              className="min-h-11 app-button-primary px-5 py-2 text-sm font-medium">
               {copy.retry}
             </button>
           </div>

@@ -50,11 +50,8 @@ export function SettingsPanel({ t, language, onLanguageChange, billing }: Settin
               key={lang.value}
               type="button"
               onClick={() => onLanguageChange(lang.value)}
-              className={`text-left px-3 py-2 rounded-lg text-sm transition-colors ${
-                language === lang.value
-                  ? 'bg-[var(--app-accent-50)] text-[var(--app-accent-700)] font-medium ring-1 ring-[var(--app-accent-200)]'
-                  : 'text-(--app-accent-800) hover:bg-[rgba(237,244,243,0.6)]'
-              }`}
+              aria-pressed={language === lang.value}
+              className="app-choice px-3 py-2 text-left text-sm"
             >
               {lang.label}
             </button>

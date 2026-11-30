@@ -37,7 +37,7 @@ function GalleryFilterChip({ label, count, selected, onClick }: { label: string;
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors ${selected ? 'border-(--app-accent-700) bg-(--app-accent-700) text-white' : 'border-[rgba(34,48,52,0.12)] bg-white text-(--app-accent-700) hover:bg-(--app-accent-50)'}`}
+      className="app-chip inline-flex min-h-11 shrink-0 items-center gap-1.5 px-3 text-sm"
     >
       {label} <span className="text-xs opacity-75">{count}</span>
     </button>
