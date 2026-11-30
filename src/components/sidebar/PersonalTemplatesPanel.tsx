@@ -5,7 +5,7 @@ import type { Language } from '../../translations';
 import { getTemplateSyncMessages } from '../../templateSyncMessages';
 import { handleTemplateNameKey } from '../../templateNameKeyboard';
 import { getTemplatePreviewStyle } from '../../templates/preview-style';
-import type { useTemplatePanelSession } from './TemplatesPanel';
+import type { useTemplatePanelSession } from './useTemplatePanelSession';
 
 export function PersonalTemplatesPanel({ t, language, templates, background, session }: {
   t: TranslateFn; language: Language; templates: TemplateSectionProps; background: BackgroundSectionProps;

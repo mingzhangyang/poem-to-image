@@ -76,7 +76,8 @@ test.describe('first publish dialog import on mobile', () => {
         await expect(loadingDialog).toBeHidden();
         const dialog = page.getByRole('dialog', { name: entry.title, exact: true });
         await expect(dialog).toBeVisible();
-        const close = dialog.getByRole('button', { name: 'Close', exact: true });
+        // Library also has a footer Close button; the header close receives initial focus.
+        const close = dialog.getByLabel('Close', { exact: true });
         await expect(close).toBeFocused();
         await expect.poll(overflow).toBe('hidden');
         await page.keyboard.press('Tab');

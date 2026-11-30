@@ -26,7 +26,14 @@ test('vertical block controls reflow the live body and survive a reload', async 
   await openPanel(page, 'Typography');
   await page.getByRole('button', { name: 'Vertical', exact: true }).click();
   const blocks = page.getByRole('slider', { name: 'Vertical blocks', exact: true });
-  if (!await blocks.isVisible()) await page.getByRole('region', { name: 'Typography' }).getByRole('button', { name: /^Layout/ }).click();
+  const layout = page.getByRole('region', { name: 'Typography' }).getByRole('button', { name: /^Layout/ });
+  const openLayout = async () => {
+    // Wait for the lazy panel before checking its expansion state.
+    await expect(layout).toBeVisible();
+    if (await layout.getAttribute('aria-expanded') === 'false') await layout.click();
+    await expect(layout).toHaveAttribute('aria-expanded', 'true');
+  };
+  await openLayout();
   await expect(blocks).toHaveValue('1');
   const body = page.locator('[data-poem-section="body"] svg[data-vertical-text-layout="true"]');
   const centers = async () => body.locator('text').evaluateAll(nodes => nodes.map(node => {
@@ -59,7 +66,7 @@ test('vertical block controls reflow the live body and survive a reload', async 
     return items[0].x === items[4].x && items[4].y > items[0].y;
   }).toBe(true);
   await openPanel(page, 'Typography');
-  if (!await blocks.isVisible()) await page.getByRole('region', { name: 'Typography' }).getByRole('button', { name: /^Layout/ }).click();
+  await openLayout();
   await expect(blocks).toHaveValue('2');
   await expect(gap).toHaveValue('80');
 });
