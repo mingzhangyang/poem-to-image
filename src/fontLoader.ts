@@ -2,6 +2,7 @@ import {
   SEAL_FONT_FAMILY, SEAL_FONT_URL, SMALL_SEAL_FONT_FAMILY, SMALL_SEAL_FONT_URL,
 } from './sealTypography';
 import { getVerifiedSealFont } from './sealFontSources';
+import { getTraditionalCalligraphyFace } from './traditionalCalligraphySources';
 
 /** Emitted only after a manually loaded seal face has joined document.fonts. */
 export const SEAL_FONT_REGISTERED_EVENT = 'inkpoem:seal-font-registered';
@@ -82,12 +83,9 @@ function loadFontStylesheet(fontValue: string | undefined | null): Promise<void>
   const existing = pendingStylesheets.get(family);
   if (existing) return existing;
 
-  const calligraphyUrls: Record<string, string> = {
-    'InkPoem Masa': '/fonts/traditional-calligraphy/MasaFont-2.1.woff2',
-    'InkPoem Bakudai': '/fonts/traditional-calligraphy/Bakudai-1.46.woff2',
-  };
-  if (calligraphyUrls[family]) {
-    const promise = loadSealScriptFont(family, calligraphyUrls[family]);
+  const calligraphy = getTraditionalCalligraphyFace(family);
+  if (calligraphy) {
+    const promise = loadSealScriptFont(family, '/fonts/traditional-calligraphy/' + calligraphy.file);
     pendingStylesheets.set(family, promise);
     void promise.catch(() => pendingStylesheets.delete(family));
     return promise;

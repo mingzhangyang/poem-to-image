@@ -156,7 +156,7 @@ export function Sidebar({
       case 'typography':
         return <TypographyPanel language={language} t={t} typography={typography} content={content} />;
       case 'elements':
-        return <DecorationsPanel t={t} decorations={decorations} />;
+        return <DecorationsPanel t={t} decorations={decorations} cardFontFamily={typography.fontFamily} />;
     }
   };
 

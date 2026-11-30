@@ -79,9 +79,6 @@ function BuiltInTemplateCard({ t, template, isActive, onApply, variant = 'compac
         >
           <BackgroundThumbnail template={template} className="absolute inset-0" />
 
-          <span className={`absolute left-2 top-2 truncate rounded-full border border-[rgba(255,255,255,0.35)] bg-[rgba(255,255,255,0.9)] px-2 py-1 text-[10px] font-semibold text-(--app-accent-700) sm:left-3 sm:top-3 sm:text-xs ${isActive ? 'max-w-[45%]' : 'max-w-[calc(100%-1rem)]'}`} title={t(template.seriesKey)}>
-            {t(template.seriesKey)}
-          </span>
           {isActive && <span className="absolute right-2 top-2 max-w-[45%] truncate rounded-full bg-(--app-accent-700) px-2 py-1 text-[10px] font-semibold text-white sm:right-3 sm:top-3" title={t('backgroundPresetApplied')}>{t('backgroundPresetApplied')}</span>}
         </div>
       </button>

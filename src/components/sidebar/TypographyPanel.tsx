@@ -7,6 +7,7 @@ import type { Language } from '../../translations';
 import type { ContentSectionProps, FontWeight, TextAlign, TranslateFn, TypographySectionProps, WritingMode } from '../../types';
 import { PoemLayerControls, type PoemStyleScope } from '../PoemLayerControls';
 import { ControlSection } from '../ControlSection';
+import { TraditionalFontHint } from '../TraditionalFontHint';
 
 interface TypographyPanelProps {
   language: Language;
@@ -26,6 +27,12 @@ export function TypographyPanel({ language, t, typography, content }: Typography
   const columnGapLabel = t(isVertical ? 'verticalLineGap' : 'columnGap');
   const recommendedFonts = getRecommendedFontOptions(language);
   const otherFonts = getOtherFontOptions(language);
+  const globalFontText = [
+    content.poemStyle.titleFontFamily ? '' : content.poem.title,
+    content.poemStyle.authorFontFamily ? '' : content.poem.author,
+    content.poemStyle.bodyFontFamily ? '' : content.poem.body,
+    content.poem.sourceNote,
+  ].join('\n');
   const fontName = typography.fontFamily
     .split(',')[0]
     ?.replaceAll("'", '')
@@ -88,6 +95,7 @@ export function TypographyPanel({ language, t, typography, content }: Typography
               ))}
             </optgroup>
           </select>
+          <TraditionalFontHint font={typography.fontFamily} text={globalFontText} t={t} />
           {getVerifiedSealFont(typography.fontFamily) && (
             <p className="mt-1 text-xs text-amber-700" role="note">{t('fontHistoricalCoverageHint')}</p>
           )}
@@ -402,17 +410,24 @@ export function TypographyPanel({ language, t, typography, content }: Typography
         <div className="space-y-3">
           <p className="text-xs leading-5 text-(--app-accent-500)">{t('relativeFontSizeHint')}</p>
           {scope !== 'source' && (
-            <label className="block text-xs text-(--app-accent-500)">
-              {t('fontFamily')}
-              <select className="app-select text-sm" aria-label={`${t('fontFamily')} · ${t(scope === 'title' ? 'poemTitle' : scope === 'body' ? 'poemBody' : 'poemAuthor')}`}
-                value={content.poemStyle[`${scope}FontFamily`] || ''}
-                onChange={(event) => content.onPoemStyleChange({ [`${scope}FontFamily`]: event.target.value })}>
-                <option value="">{t('fontUseCard')}</option>
-                {[...recommendedFonts, ...otherFonts].map((option) => (
-                  <option key={option.value} value={option.value}>{option.value === MASA_FONT ? t('fontMasa') : option.value === BAKUDAI_FONT ? t('fontBakudai') : option.label}</option>
-                ))}
-              </select>
-            </label>
+            <div>
+              <label className="block text-xs text-(--app-accent-500)">
+                {t('fontFamily')}
+                <select className="app-select text-sm" aria-label={`${t('fontFamily')} · ${t(scope === 'title' ? 'poemTitle' : scope === 'body' ? 'poemBody' : 'poemAuthor')}`}
+                  value={content.poemStyle[`${scope}FontFamily`] || ''}
+                  onChange={(event) => content.onPoemStyleChange({ [`${scope}FontFamily`]: event.target.value })}>
+                  <option value="">{t('fontUseCard')}</option>
+                  {[...recommendedFonts, ...otherFonts].map((option) => (
+                    <option key={option.value} value={option.value}>{option.value === MASA_FONT ? t('fontMasa') : option.value === BAKUDAI_FONT ? t('fontBakudai') : option.label}</option>
+                  ))}
+                </select>
+              </label>
+              <TraditionalFontHint
+                font={content.poemStyle[`${scope}FontFamily`] || typography.fontFamily}
+                text={content.poem[scope]}
+                t={t}
+              />
+            </div>
           )}
           <PoemLayerControls t={t} content={content} scope={scope} />
           <button type="button" onClick={content.onResetPoemStyle} className="inline-flex rounded-full border border-[rgba(34,48,52,0.08)] bg-white/80 px-4 py-2 text-sm font-medium text-(--app-accent-700) transition-colors hover:bg-(--app-accent-50)">
