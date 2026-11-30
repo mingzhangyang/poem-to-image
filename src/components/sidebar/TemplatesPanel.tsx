@@ -9,6 +9,7 @@ import { useDialogA11y } from '../../hooks/useDialogA11y';
 import { getTemplatePreviewStyle } from '../../templates/preview-style';
 import { backgroundIdentity, groupGalleryTemplates, matchesGallerySearch, uniqueBackgroundTemplates } from '../../templates/gallery';
 import type { TranslationKey } from '../../translations';
+import type { useTemplatePanelSession } from './useTemplatePanelSession';
 
 const BUILT_IN_PREVIEW_LIMIT = 4;
 
@@ -125,17 +126,6 @@ function BuiltInTemplateCard({ t, template, isActive, onApply, variant = 'compac
       </div>
     </button>
   );
-}
-
-/** Session-only filters and edit forms survive navigation and layout changes. */
-export function useTemplatePanelSession() {
-  const [personalOpen, setPersonalOpen] = useState(false);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [renamingId, setRenamingId] = useState<string | null>(null);
-  const [renameValue, setRenameValue] = useState('');
-  const [libraryCategory, setLibraryCategory] = useState<TranslationKey | 'all'>('all');
-  const [librarySearch, setLibrarySearch] = useState('');
-  return { personalOpen, setPersonalOpen, deletingId, setDeletingId, renamingId, setRenamingId, renameValue, setRenameValue, libraryCategory, setLibraryCategory, librarySearch, setLibrarySearch };
 }
 
 export function TemplatesPanel({ t, templates, background, session }: TemplatesPanelProps) {

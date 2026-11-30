@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import type { Language } from '../translations';
 import type {
   BackgroundSectionProps,
-  BillingSectionProps,
   CanvasPreviewProps,
   CanvasSizeSectionProps,
   ContentSectionProps,
@@ -30,7 +29,7 @@ interface UseEditorViewModelsParams {
   background: BackgroundSectionProps;
   typography: TypographySectionProps;
   decorations: DecorationsSectionProps;
-  billing: BillingSectionProps;
+  billing: SidebarProps['billing'];
   exportFormat: SidebarProps['exportFormat'];
   onExportFormatChange: SidebarProps['onExportFormatChange'];
   exportScale: SidebarProps['exportScale'];

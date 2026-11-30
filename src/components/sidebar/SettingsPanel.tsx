@@ -22,7 +22,7 @@ interface SettingsPanelProps {
   t: TranslateFn;
   language: Language;
   onLanguageChange: (value: Language) => void;
-  billing: BillingSectionProps;
+  billing: Pick<BillingSectionProps, 'balance' | 'isLoadingBalance'>;
 }
 
 function SectionTitle({ icon, label }: { icon: import('react').ReactNode; label: string }) {

@@ -574,7 +574,7 @@ export interface SidebarProps {
   background: BackgroundSectionProps;
   typography: TypographySectionProps;
   decorations: DecorationsSectionProps;
-  billing: BillingSectionProps;
+  billing: Pick<BillingSectionProps, 'balance' | 'isLoadingBalance'>;
   canvasWidth: number;
   canvasHeight: number;
   exportFormat: ExportFormat;
