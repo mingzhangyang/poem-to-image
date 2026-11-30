@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { PageHeader } from './PageHeader';
 import { Check, Copy, Download, ExternalLink, Flag, Loader2, Share2, Trash2 } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import { readPreferredLanguage } from '../hooks/useLang';
@@ -97,17 +98,16 @@ export default function ShareViewerPage() {
   };
 
   return (
-    <div className="min-h-dvh bg-(--app-page) text-(--app-ink)">
-      <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-5 sm:px-8">
-        <a href="/" className="text-xl font-semibold tracking-tight text-(--app-accent-900)">InkPoem</a>
-        <a href="/" className="app-button-primary px-4 py-2 text-sm font-medium">{copy.create}</a>
-      </header>
-      <main className="mx-auto flex w-full max-w-5xl flex-col items-center px-4 pb-16 pt-4 sm:px-8">
+    <div className="app-page app-page-medium">
+      <PageHeader documentNavigation sticky={false}>
+        <a href="/" className="app-button-primary app-page-create-link">{copy.create}</a>
+      </PageHeader>
+      <main className="app-page-container app-page-main flex flex-col items-center">
         {loading ? (
           <div role="status" className="flex min-h-96 items-center gap-2 text-(--app-muted)"><Loader2 size={20} className="animate-spin" />{copy.loading}</div>
         ) : loadError ? (
           <div role="alert" className="flex min-h-96 flex-col items-center justify-center gap-3 text-center">
-            <h1 className="text-2xl font-semibold">{copy.loadError}</h1>
+            <h1 className="app-page-title">{copy.loadError}</h1>
             <p className="max-w-md text-(--app-muted)">{copy.loadErrorHint}</p>
             <button type="button" onClick={() => setRetryCount((count) => count + 1)}
               className="mt-4 min-h-11 app-button-primary px-5 py-2 text-sm font-medium">
@@ -116,16 +116,16 @@ export default function ShareViewerPage() {
           </div>
         ) : notFound || !artwork ? (
           <div className="flex min-h-96 flex-col items-center justify-center gap-3 text-center">
-            <h1 className="text-2xl font-semibold">{copy.linkUnavailable}</h1>
+            <h1 className="app-page-title">{copy.linkUnavailable}</h1>
             <p className="max-w-md text-(--app-muted)">{copy.linkUnavailableHint}</p>
             <a href="/" className="mt-4 text-(--app-accent-800) underline">{copy.create}</a>
           </div>
         ) : (
           <>
-            <h1 className="mb-2 max-w-3xl text-center text-2xl font-semibold sm:text-3xl">{artwork.title}</h1>
+            <h1 className="app-page-title mb-2 max-w-3xl text-center">{artwork.title}</h1>
             {artwork.author ? <p className="mb-6 text-center text-sm text-(--app-muted)">{artwork.author}</p> : <div className="mb-5" />}
             <img src={artwork.imageUrl} alt={artwork.title}
-              className="max-h-[78vh] max-w-full rounded-sm bg-white object-contain shadow-[0_16px_60px_rgba(17,42,40,0.16)]" />
+              className="app-shared-artwork max-h-[78vh] max-w-full object-contain" />
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <a href={artwork.imageUrl} download={artwork.title + (artwork.imageUrl.endsWith('.png') ? '.png' : '.jpg')}
                 className="inline-flex min-h-11 items-center gap-2 app-button-secondary px-4 py-2 text-sm font-medium">
@@ -144,7 +144,7 @@ export default function ShareViewerPage() {
               onFocus={(event) => event.target.select()} className="app-input mt-4 max-w-md text-center text-xs" />
             <div className="mt-10 w-full max-w-md text-center">
               {!deleteToken ? (
-                <details className="rounded-xl border border-(--app-line) bg-white/70 px-4 py-3 text-left">
+                <details className="app-card px-4 py-3 text-left">
                   <summary className="cursor-pointer text-sm font-medium text-(--app-ink)">
                     {copy.recoveryPaste}
                   </summary>
@@ -153,9 +153,9 @@ export default function ShareViewerPage() {
                     <input type="password" value={manualToken} autoComplete="off" spellCheck={false}
                       onChange={(event) => setManualToken(event.target.value)}
                       placeholder={copy.recoveryPastePlaceholder}
-                      className="mt-2 w-full rounded-lg border border-slate-300 bg-white p-3 font-mono text-xs text-(--app-ink)" />
+                      className="app-input mt-2 font-mono text-xs" />
                   </label>
-                  <p className="mt-2 text-xs text-slate-500">{copy.recoveryKey}</p>
+                  <p className="mt-2 text-xs text-(--app-muted)">{copy.recoveryKey}</p>
                 </details>
               ) : null}
               {deleteToken || /^[a-f0-9]{64}$/.test(manualToken.trim()) ? (
@@ -196,7 +196,7 @@ function ReportArtwork({ id, copy }: { id: string; copy: (typeof galleryCopy)[ke
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)}
-        className="mt-6 inline-flex items-center gap-1.5 text-xs text-slate-500 underline hover:text-(--app-ink)">
+        className="mt-6 inline-flex items-center gap-1.5 text-xs text-(--app-muted) underline hover:text-(--app-ink)">
         <Flag size={13} />{copy.report}
       </button>
     );
@@ -212,12 +212,12 @@ function ReportArtwork({ id, copy }: { id: string; copy: (typeof galleryCopy)[ke
     }
   };
   return (
-    <fieldset className="mt-6 w-full max-w-md rounded-xl border border-(--app-line) bg-white/70 px-4 py-3 text-left">
+    <fieldset className="app-card mt-6 w-full max-w-md px-4 py-3 text-left">
       <legend className="px-1 text-sm font-medium text-(--app-ink)">{copy.reportPrompt}</legend>
       <div className="mt-1 space-y-2">
         {REPORT_REASONS.map((value) => (
           <label key={value} className="flex items-center gap-2 text-sm text-(--app-ink)">
-            <input type="radio" name="report-reason" value={value} checked={reason === value}
+            <input type="radio" className="app-checkbox" name="report-reason" value={value} checked={reason === value}
               onChange={() => setReason(value)} />
             {copy.reasons[value]}
           </label>
@@ -228,7 +228,7 @@ function ReportArtwork({ id, copy }: { id: string; copy: (typeof galleryCopy)[ke
       ) : null}
       <div className="mt-3 flex gap-3">
         <button type="button" disabled={!reason || state === 'sending'} onClick={() => void submit()}
-          className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-(--app-ink) px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50">
+          className="app-button-primary inline-flex min-h-9 items-center gap-2 px-3 py-1.5 text-xs">
           {state === 'sending' ? <Loader2 size={13} className="animate-spin" /> : null}{copy.reportSubmit}
         </button>
         <button type="button" onClick={() => { setOpen(false); setState('idle'); }}

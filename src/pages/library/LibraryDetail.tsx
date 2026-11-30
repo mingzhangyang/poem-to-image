@@ -38,7 +38,7 @@ function LinkActions({ id, language, copied, onCopy }: { id: string; language: L
       <label className="block text-sm font-medium">
         {gallery.managerLink}
         <input readOnly value={shareUrl(id)} onFocus={(event) => event.target.select()}
-          className="mt-1 w-full rounded-lg border border-(--app-accent-200) bg-white p-2 text-sm text-slate-900" />
+          className="app-input mt-1 text-sm" />
       </label>
       <div className="flex flex-wrap gap-2">
         <a href={'/s/' + id} target="_blank" rel="noopener noreferrer"
@@ -64,7 +64,7 @@ export function AccountDetail({ share, language, state }: { share: AccountShare;
   return (
     <DetailFrame preview={<PreviewImage id={share.id} src={share.imageUrl} alt={share.title || gallery.untitled} />} heading={(
       <div>
-        <h1 tabIndex={-1} className="library-heading break-words">{share.title || gallery.untitled}</h1>
+        <h1 tabIndex={-1} className="library-heading app-page-title break-words">{share.title || gallery.untitled}</h1>
         {share.author ? <p className="library-muted mt-1 text-sm">{share.author}</p> : null}
         <p className="library-muted mt-1 text-sm">
           {gallery.managerPublished.replace('{date}', formatShareDate(share.publishedAt, language))} · {share.permanent || !share.expiresAt
@@ -82,7 +82,7 @@ export function AccountDetail({ share, language, state }: { share: AccountShare;
           </button>
         ) : null}
       </div>
-      <div className="flex flex-wrap border-t border-[#e6e7e1] pt-4">
+      <div className="flex flex-wrap border-t border-(--app-line) pt-4">
         <RevokeConfirm confirming={confirmingId === share.id} disabled={!!busy}
           onRequest={() => setConfirmingId(share.id)} onCancel={() => setConfirmingId('')}
           onConfirm={() => revoke(share)} triggerClassName={revokeTriggerClass}
@@ -129,7 +129,7 @@ export function LocalDetail({ share, language, local, ownedElsewhere, onClaim, c
   const preview = image ? (
     <PreviewImage id={share.id} src={image} alt={share.title || gallery.untitled} />
   ) : (
-    <div className="flex min-h-56 flex-col items-center justify-center gap-2 rounded-xl bg-[#f7f4ed] p-6 text-center text-sm text-(--app-accent-700)">
+    <div className="flex min-h-56 flex-col items-center justify-center gap-2 rounded-xl bg-(--app-page) p-6 text-center text-sm text-(--app-accent-700)">
       {image === undefined ? <Loader2 size={20} className="animate-spin" /> : <ImageOff size={22} />}
       {published ? null : <p className="max-w-xs">{gallery.managerNoPreview}</p>}
     </div>
@@ -137,7 +137,7 @@ export function LocalDetail({ share, language, local, ownedElsewhere, onClaim, c
   return (
     <DetailFrame preview={preview} heading={(
       <div>
-        <h1 tabIndex={-1} className="library-heading break-words">{share.title || gallery.untitled}</h1>
+        <h1 tabIndex={-1} className="library-heading app-page-title break-words">{share.title || gallery.untitled}</h1>
         {share.author ? <p className="library-muted mt-1 text-sm">{share.author}</p> : null}
         <p className="library-muted mt-1 text-sm">
           {gallery.managerCreated.replace('{date}', formatLocalDate(share.createdAt, language))} · {localStatus(share, language)}
@@ -173,11 +173,11 @@ export function LocalDetail({ share, language, local, ownedElsewhere, onClaim, c
             {copy.recoveryKey}
             <input readOnly value={share.deleteToken} aria-label={copy.recoveryKey}
               onFocus={(event) => event.target.select()}
-              className="mt-1 w-full rounded-lg border border-amber-300 p-2 font-mono text-xs text-slate-900" />
+              className="mt-1 w-full rounded-lg border border-amber-300 p-2 font-mono text-xs text-(--app-ink)" />
           </label>
         ) : null}
       </details>
-      <div className="flex flex-wrap border-t border-[#e6e7e1] pt-4">
+      <div className="flex flex-wrap border-t border-(--app-line) pt-4">
         <RevokeConfirm confirming={local.confirmingId === share.id} disabled={busy}
           onRequest={() => local.setConfirmingId(share.id)} onCancel={() => local.setConfirmingId('')}
           onConfirm={() => void local.remove(share)} triggerClassName={revokeTriggerClass}

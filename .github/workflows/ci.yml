@@ -57,6 +57,15 @@ jobs:
       - run: npm ci
       - run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
 
+      - name: Upload standalone page visual review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-pages-${{ matrix.shard }}
+          path: test-results/**/visual-*.png
+          if-no-files-found: ignore
+          retention-days: 14
+
   # Preserve a single stable check that fails if any shard fails or is cancelled.
   browser-smoke:
     if: ${{ always() }}

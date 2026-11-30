@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Loader2 } from 'lucide-react';
-import { Logo } from '../components/logo';
+import { Loader2 } from 'lucide-react';
+import { PageHeader, PageBackLink } from './PageHeader';
 import { useAppAuth } from '../context/auth';
 import { useLang } from '../hooks/useLang';
 import { usePageMetadata } from '../hooks/usePageMetadata';
@@ -18,22 +18,14 @@ export function LibraryPage() {
   usePageMetadata({ title: title + ' – InkPoem', robots: 'noindex, nofollow' });
 
   return (
-    <div className="library-page min-h-dvh">
-      <header className="library-topbar sticky top-0 z-10">
-        <div className="mx-auto flex min-h-14 max-w-6xl flex-wrap items-center justify-between gap-x-4 px-4 sm:px-6">
-          <Link to="/" className="flex items-center gap-2 text-lg font-bold text-(--app-accent-900)">
-            <Logo className="h-7 w-7" />
-            <span>InkPoem</span>
-          </Link>
-          <nav aria-label="InkPoem" className="flex flex-wrap items-center gap-3 py-2 text-xs text-gray-600 sm:gap-5 sm:text-sm">
-            {isSignedIn ? <Link to="/account" className="hover:text-(--app-accent-800)">{t('account')}</Link> : null}
-            <Link to="/" className="flex items-center gap-1.5 hover:text-(--app-accent-800)">
-              <ArrowLeft className="h-4 w-4" />{t('backToEditor')}
-            </Link>
-          </nav>
-        </div>
-      </header>
-      <main className="mx-auto max-w-6xl px-4 pb-14 pt-7 sm:px-6 sm:pt-9">
+    <div className="app-page app-page-wide library-page">
+      <PageHeader>
+        <nav aria-label="InkPoem" className="app-page-header-actions">
+          {isSignedIn ? <Link to="/account" className="app-page-back-link">{t('account')}</Link> : null}
+          <PageBackLink>{t('backToEditor')}</PageBackLink>
+        </nav>
+      </PageHeader>
+      <main className="app-page-container app-page-main">
         {!isLoaded ? (
           <p role="status" className="flex items-center gap-2 text-sm text-(--app-accent-700)">
             <Loader2 size={15} className="animate-spin" />{gallery.loading}

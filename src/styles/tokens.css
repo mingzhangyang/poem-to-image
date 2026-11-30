@@ -50,6 +50,16 @@
 	--app-scrim: rgb(36 53 50 / 38%);
 	--app-tooltip-bg: #243532;
 	--app-tooltip-text: #fffdf8;
+
+	/* Shared standalone route geometry (editor has its own layout). */
+	--app-page-width-narrow: 42rem;
+	--app-page-width-medium: 64rem;
+	--app-page-width-wide: 72rem;
+	--app-page-gutter: 1rem;
+	--app-page-gutter-wide: 1.5rem;
+	--app-page-header-height: 3.5rem;
+	--app-page-content-top: 2rem;
+	--app-page-content-bottom: 3.5rem;
 	--app-seal: #b94336;
 
 	/* Existing section tint API: category identity comes from its icon/label,

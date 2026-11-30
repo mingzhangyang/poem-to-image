@@ -1,4 +1,4 @@
-# InkPoem visual language — V1 / V2 / V3
+# InkPoem visual language
 
 InkPoem uses a restrained modern ink aesthetic. The application chrome should
 frame the artwork, not compete with it. This is a UI-only foundation; saved
@@ -97,6 +97,38 @@ grid, artwork thumbnails, selection/drag overlays and export geometry are
 unchanged. Status/danger colors and seal-specific artwork controls remain
 distinct.
 
+## Standalone page language (V4)
+
+Gallery, Library (collection and detail), Account, About, Privacy and the
+public artwork viewer share `PageHeader` and `src/styles/pages.css`. Use the
+existing Logo and one paper header, with the same type scale, text colors,
+content spacing, links and 44px header actions. Narrow reading/account
+pages use 42rem; artwork viewer uses 64rem; collections use 72rem. Keep
+the appropriate width, not an identical layout for every route. Header
+actions wrap rather than overflowing on narrow screens. Existing sticky
+versus non-sticky behavior and public document links versus private router
+links are preserved. Page chrome must not import editor, draft or auth code.
+
+Gallery and Library cards share the 12px paper material and quiet hover
+treatment; thumbnails keep their original aspect and object-contain behavior.
+Artwork image pixels, share URL and report/delete controls, metadata, privacy
+text, pagination, auth and collection scroll restoration are unchanged.
+
+### Regression checks
+
+`tests/e2e/visual-pages.spec.ts` exercises the six standalone routes with
+deterministic English fixtures on the existing Chromium desktop and mobile
+projects, including the empty and populated library and artwork detail. It checks the shared header, Logo, title typography, geometry,
+palette, no horizontal overflow and artwork containment. Existing V1–V3
+computed-style and interaction tests remain in the normal browser-smoke gate.
+
+The spec also captures named viewport screenshots, uploaded as
+`visual-pages-<shard>` CI artifacts. Use them for human comparison with the
+last approved run. These are review images, not automatically approved pixel
+baselines. Do not add screenshot assertions against unreviewed images;
+establish platform-specific goldens only after reviewing the first successful
+CI captures. Manual Safari/Firefox/iOS visual checks are still required.
+
 ## Acceptance and follow-up
 
 - Browser smoke verifies both desktop and mobile computed styles, scrolling in
@@ -108,6 +140,7 @@ distinct.
   native range keyboard changes, and selected/forced-colors states.
 - V3: browser smoke verifies opaque toolbar/dock, mobile and desktop control
   surfaces, shared dialogs and preserved navigation/scroll behavior.
-- V4: shared page chrome and visual regression baselines.
+- V4: shared page chrome, cross-route computed-style/geometry checks and
+  CI screenshot review artifacts. Reviewed pixel-diff baselines are follow-up.
 - Avoid adding new independent UI color palettes or touching artwork rendering to
   implement chrome changes.

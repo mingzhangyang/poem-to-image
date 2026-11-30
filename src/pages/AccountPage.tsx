@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, CreditCard, Loader2, LogIn } from 'lucide-react';
+import { ArrowRight, CreditCard, Loader2, LogIn } from 'lucide-react';
 import { AuthSignInButton, AuthUserButton } from '../components/auth/ClerkUi';
 import { useAppAuth } from '../context/auth';
 import { useBalance } from '../hooks/useBalance';
@@ -9,7 +9,7 @@ import { useBillingHistory, type TransactionItem } from '../hooks/useBillingHist
 import { useCheckoutReturn } from '../hooks/useCheckoutReturn';
 import { useLang } from '../hooks/useLang';
 import { usePageMetadata } from '../hooks/usePageMetadata';
-import { Logo } from '../components/logo';
+import { PageHeader, PageBackLink } from './PageHeader';
 import { AccountShareList } from '../sharing/AccountShareList';
 import { galleryCopy } from '../sharing/galleryCopy';
 
@@ -72,86 +72,76 @@ export function AccountPage() {
   }, [getToken, t]);
 
   return (
-    <div className="min-h-screen bg-transparent">
-      {/* Nav */}
-      <header className="bg-[rgba(255,253,249,0.92)] border-b border-[rgba(34,48,52,0.08)] sticky top-0 z-10 backdrop-blur">
-        <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between gap-4">
-          <Link to="/" className="flex items-center gap-2 text-(--app-accent-900) font-bold text-lg">
-            <Logo className="w-7 h-7" />
-            <span>InkPoem</span>
-          </Link>
-          <Link to="/" className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-(--app-accent-800) transition-colors">
-            <ArrowLeft className="w-4 h-4" />
-            {t('backToEditor')}
-          </Link>
-        </div>
-      </header>
+    <div className="app-page app-page-narrow">
+      <PageHeader>
+        <PageBackLink>{t('backToEditor')}</PageBackLink>
+      </PageHeader>
 
-      <main className="max-w-2xl mx-auto px-4 py-8 space-y-8">
-        <h1 className="text-2xl font-bold text-gray-900">{t('account')}</h1>
+      <main className="app-page-container app-page-main space-y-8">
+        <h1 className="app-page-title">{t('account')}</h1>
 
         {!isSignedIn ? (
-          <div className="app-panel-surface rounded-2xl p-8 text-center space-y-4">
+          <div className="app-panel-surface p-8 text-center space-y-4">
             <div className="w-14 h-14 bg-(--app-accent-50) rounded-full flex items-center justify-center mx-auto">
               <LogIn className="w-6 h-6 text-(--app-accent-600)" />
             </div>
             <div>
-              <p className="font-semibold text-gray-900">{t('signInToManage')}</p>
-              <p className="text-sm text-gray-500 mt-1">{t('signInForCredits')}</p>
+              <p className="font-semibold text-(--app-ink)">{t('signInToManage')}</p>
+              <p className="text-sm text-(--app-muted) mt-1">{t('signInForCredits')}</p>
             </div>
             {CLERK_CONFIGURED ? (
               <AuthSignInButton mode="modal">
                 <button
                   type="button"
-                  className="app-button-primary inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium"
+                  className="app-button-primary inline-flex min-h-11 items-center gap-2 px-5 py-2.5 text-sm font-medium"
                 >
                   <LogIn className="w-4 h-4" /> {t('signIn')}
                 </button>
               </AuthSignInButton>
             ) : (
-              <p className="text-xs text-gray-400">{t('authNotConfigured')}</p>
+              <p className="text-xs text-(--app-muted)">{t('authNotConfigured')}</p>
             )}
           </div>
         ) : (
           <>
             {/* Profile */}
-            <section className="app-panel-surface rounded-2xl p-6">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-400 mb-4">{t('profile')}</h2>
+            <section className="app-panel-surface p-6">
+              <h2 className="app-page-section-label mb-4">{t('profile')}</h2>
               <div className="flex items-center gap-4">
                 {CLERK_CONFIGURED && <AuthUserButton />}
                 <div>
-                  <p className="text-sm text-gray-500">{t('manageProfileDesc')}</p>
+                  <p className="text-sm text-(--app-muted)">{t('manageProfileDesc')}</p>
                 </div>
               </div>
             </section>
 
             {/* Credits */}
-            <section className="app-panel-surface rounded-2xl p-6">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-400 mb-4">{t('credits')}</h2>
+            <section className="app-panel-surface p-6">
+              <h2 className="app-page-section-label mb-4">{t('credits')}</h2>
               <div className="flex items-center gap-3 mb-6">
                 <div className="w-12 h-12 bg-(--app-accent-50) rounded-xl flex items-center justify-center">
                   <CreditCard className="w-5 h-5 text-(--app-accent-600)" />
                 </div>
                 <div>
-                  <p className="text-xs text-gray-500">{t('availableBalance')}</p>
+                  <p className="text-xs text-(--app-muted)">{t('availableBalance')}</p>
                   {isLoadingBalance ? (
-                    <Loader2 className="w-4 h-4 animate-spin text-gray-400 mt-0.5" />
+                    <Loader2 className="w-4 h-4 animate-spin text-(--app-muted) mt-0.5" />
                   ) : (
                     <p className="text-2xl font-bold text-(--app-accent-700)">{balance ?? '—'} <span className="text-base font-medium">{t('creditPackageDesc')}</span></p>
                   )}
                 </div>
               </div>
 
-              <p className="text-xs font-medium text-gray-500 mb-3">{t('purchaseCredits')}</p>
+              <p className="text-xs font-medium text-(--app-muted) mb-3">{t('purchaseCredits')}</p>
               {isLoadingPackages ? (
-                <div className="flex justify-center py-4"><Loader2 className="w-5 h-5 animate-spin text-gray-400" /></div>
+                <div className="flex justify-center py-4"><Loader2 className="w-5 h-5 animate-spin text-(--app-muted)" /></div>
               ) : (
                 <div className="grid sm:grid-cols-3 gap-3">
                   {packages.map((pkg) => (
-                    <div key={pkg.id} className="app-soft-surface flex flex-col gap-3 p-4 rounded-xl hover:border-(--app-accent-200) hover:bg-[rgba(237,244,243,0.5)] transition-colors">
+                    <div key={pkg.id} className="app-soft-surface flex flex-col gap-3 p-4 hover:border-(--app-accent-200) hover:bg-[rgba(237,244,243,0.5)] transition-colors">
                       <div>
-                        <p className="font-semibold text-gray-900">{pkg.name}</p>
-                        <p className="text-sm text-gray-500 mt-0.5">{pkg.credits} {t('creditPackageDesc')}</p>
+                        <p className="font-semibold text-(--app-ink)">{pkg.name}</p>
+                        <p className="text-sm text-(--app-muted) mt-0.5">{pkg.credits} {t('creditPackageDesc')}</p>
                       </div>
                       <button
                         type="button"
@@ -168,16 +158,16 @@ export function AccountPage() {
               {purchaseError && (
                 <p className="app-status-warning inline-flex rounded-full px-3 py-1 text-xs mt-3">{purchaseError}</p>
               )}
-              <p className="text-xs text-gray-400 mt-3">
+              <p className="text-xs text-(--app-muted) mt-3">
                 {t('creditCostInfo')}
               </p>
             </section>
 
             {/* Published artworks, manageable from any device */}
-            <section className="app-panel-surface rounded-2xl p-6">
+            <section className="app-panel-surface p-6">
               <AccountShareList
                 language={language}
-                headingClassName="text-sm font-semibold uppercase tracking-wider text-gray-400 mb-4"
+                headingClassName="app-page-section-label mb-4"
               />
               <Link to="/library" className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-(--app-accent-800) underline">
                 {galleryCopy[language].managerOpen}<ArrowRight className="w-4 h-4" />
@@ -185,20 +175,20 @@ export function AccountPage() {
             </section>
 
             {/* Transaction history */}
-            <section className="app-panel-surface rounded-2xl p-6">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-400 mb-4">{t('transactionHistory')}</h2>
+            <section className="app-panel-surface p-6">
+              <h2 className="app-page-section-label mb-4">{t('transactionHistory')}</h2>
               {isLoadingHistory ? (
-                <div className="flex justify-center py-4"><Loader2 className="w-5 h-5 animate-spin text-gray-400" /></div>
+                <div className="flex justify-center py-4"><Loader2 className="w-5 h-5 animate-spin text-(--app-muted)" /></div>
               ) : history.length === 0 ? (
-                <p className="text-sm text-gray-400 text-center py-4">{t('noTransactions')}</p>
+                <p className="text-sm text-(--app-muted) text-center py-4">{t('noTransactions')}</p>
               ) : (
-                <div className="divide-y divide-gray-50">
+                <div className="divide-y divide-(--app-line)">
                   {history.map((item) => (
                     <div key={item.id} className="flex items-center justify-between py-3 text-sm">
                       <div>
-                        <span className="text-gray-800 font-medium">{typeLabel(item.type)}</span>
-                        {item.provider && <span className="ml-1.5 text-xs text-gray-400 capitalize">({item.provider})</span>}
-                        <p className="text-xs text-gray-400 mt-0.5">{formatDate(item.created_at)}</p>
+                        <span className="text-(--app-ink) font-medium">{typeLabel(item.type)}</span>
+                        {item.provider && <span className="ml-1.5 text-xs text-(--app-muted) capitalize">({item.provider})</span>}
+                        <p className="text-xs text-(--app-muted) mt-0.5">{formatDate(item.created_at)}</p>
                       </div>
                       <span className={`rounded-full px-2.5 py-0.5 font-semibold ${item.amount > 0 ? 'app-status-positive' : 'app-status-warning'}`}>
                         {item.amount > 0 ? `+${item.amount}` : item.amount}
