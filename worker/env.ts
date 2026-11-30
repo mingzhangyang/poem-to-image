@@ -12,6 +12,8 @@ export interface SecretBindings {
 }
 
 // Missing email configuration must not prevent listing or enqueueing.
-export type WorkerEnv = Omit<Env, 'GALLERY_REVIEW_EMAIL'> & SecretBindings & {
+export type WorkerEnv = Omit<Env, 'GALLERY_REVIEW_EMAIL' | 'GALLERY_EMAIL_FROM' | 'GALLERY_EMAIL_TO'> & SecretBindings & {
   GALLERY_REVIEW_EMAIL?: SendEmail;
+  GALLERY_EMAIL_FROM?: string;
+  GALLERY_EMAIL_TO?: string;
 };

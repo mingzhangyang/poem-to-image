@@ -169,6 +169,8 @@ describe('public gallery', () => {
     let fails = true;
     const mailEnv = {
       ...env,
+      GALLERY_EMAIL_FROM: 'sender@example.com',
+      GALLERY_EMAIL_TO: 'reviewer@example.com',
       GALLERY_REVIEW_EMAIL: { send: async (message: EmailMessageBuilder) => {
         messages.push(message);
         if (fails) throw new Error('mail unavailable');
@@ -179,7 +181,7 @@ describe('public gallery', () => {
     expect((await listedIds()).ids).toEqual([share.id]);
     expect(messages).toHaveLength(1);
     expect(messages[0]).toMatchObject({
-      from: 'gallery@inkpoem.com', to: 'contact@orangeky.xyz',
+      from: 'sender@example.com', to: 'reviewer@example.com',
       text: expect.stringContaining('https://inkpoem.com/s/' + share.id),
     });
     expect(JSON.stringify(messages[0])).not.toContain(share.deleteToken);
@@ -208,6 +210,18 @@ describe('public gallery', () => {
     await drainGalleryNotifications(mailEnv);
     expect(messages).toHaveLength(2);
     expect(await count()).toBe(1);
+  });
+
+  it.each(['GALLERY_EMAIL_FROM', 'GALLERY_EMAIL_TO'] as const)('keeps notification pending without %s', async (key) => {
+    const share = await submitted('Missing address');
+    const send = vi.fn(async () => ({ messageId: 'accepted' }));
+    const mailEnv = { ...env, GALLERY_REVIEW_EMAIL: { send }, [key]: ' ' } as unknown as WorkerEnv;
+    await notifyGalleryPublication(mailEnv, share.id);
+    expect(send).not.toHaveBeenCalled();
+    const row = await env.DB.prepare('SELECT sent_at, lease_until FROM gallery_notifications WHERE share_id = ?')
+      .bind(share.id).first<{ sent_at: string | null; lease_until: string | null }>();
+    expect(row).toMatchObject({ sent_at: null, lease_until: null });
+    expect((await listedIds()).ids).toEqual([share.id]);
   });
 
   it.each([undefined, {}, { messageId: '' }, { messageId: '   ' }])(

@@ -9,6 +9,14 @@ export async function notifyGalleryPublication(env: WorkerEnv, id: string): Prom
       logInfo('gallery.notification_unconfigured', { shareId: id });
       return;
     }
+    const from = env.GALLERY_EMAIL_FROM?.trim();
+    const to = env.GALLERY_EMAIL_TO?.trim();
+    if (!from || !to) {
+      logError('gallery.notification_failed', new Error('Missing email address configuration'), {
+        shareId: id, reason: 'missing_email_configuration',
+      });
+      return;
+    }
     const lease = crypto.randomUUID();
     const row = await env.DB.prepare(
       `UPDATE gallery_notifications SET lease_until = datetime('now', '+5 minutes'), lease_token = ?
@@ -23,8 +31,8 @@ export async function notifyGalleryPublication(env: WorkerEnv, id: string): Prom
     // `to` must equal `destination_address` of the send_email binding in
     // wrangler.jsonc, which rejects any other recipient.
     const result = await env.GALLERY_REVIEW_EMAIL.send({
-      from: 'gallery@inkpoem.com',
-      to: 'contact@orangeky.xyz',
+      from,
+      to,
       subject: '[InkPoem] New public gallery artwork',
       text: [
         'A creator published an artwork to the public gallery. Please review it:',
