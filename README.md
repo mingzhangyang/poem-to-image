@@ -25,8 +25,10 @@ Place a transparent PNG or WebP of at least 1024 × 1024 pixels in `public/ornam
 
 | Model | Credits | Approx. API Cost |
 |---|---|---|
-| Gemini (NanoBanana 2) | 2 credits | ~$0.067 |
-| OpenAI (gpt-image-2 medium) | 1 credit | Token-based: image output $30/1M tokens + text input $5/1M tokens |
+| Gemini (Nano Banana 2, 1K) | 2 credits | ~$0.067/image output, plus text input and any text/thinking output |
+| OpenAI (GPT Image 2.6 Flare, medium) | 1 credit | Token-based: image output $30/1M tokens + text input $5/1M tokens |
+
+Provider prices are in USD and exclude infrastructure and payment-processing costs. OpenAI per-image cost depends on the requested size, quality, and billed tokens; consult the [image generation cost calculator](https://developers.openai.com/api/docs/guides/image-generation#calculating-costs) and response usage. See [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing) and [OpenAI pricing](https://developers.openai.com/api/docs/pricing) for current rates.
 
 ## Credit Packages
 
