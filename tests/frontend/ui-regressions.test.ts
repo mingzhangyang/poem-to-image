@@ -34,7 +34,7 @@ test('major dialogs expose semantic dialog attributes', () => {
     'src/components/OnboardingModal.tsx',
     'src/components/PoemEditorModal.tsx',
     'src/components/sidebar/TemplatesPanel.tsx',
-    'src/components/CanvasPreview.tsx',
+    'src/components/preview/PreviewExportDialog.tsx',
     'src/components/Sidebar.tsx',
   ];
 
@@ -221,7 +221,7 @@ test('control panels float as cards only in the mobile drawer', () => {
 });
 
 test('mobile preview toolbars sit on matching safe-area margins', () => {
-  const preview = readRepoFile('src/components/CanvasPreview.tsx');
+  const preview = readRepoFile('src/components/preview/PreviewToolbar.tsx');
   // The floating mobile settings button was removed, so undo/redo no longer reserves room for it.
   assert.equal(preview.includes('4.25rem'), false, 'undo/redo must not keep the old settings-button offset');
   assert.match(preview, /left-\[calc\(1rem\+env\(safe-area-inset-left\)\)\] top-\[calc\(1rem\+env\(safe-area-inset-top\)\)\][^"]*lg:left-6 lg:top-6/);
