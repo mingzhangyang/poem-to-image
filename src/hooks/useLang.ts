@@ -58,8 +58,17 @@ export function readPreferredLanguage(): Language {
   return DEFAULT_LANGUAGE;
 }
 
+// Standalone routes and the editor share the document's interface language.
+// A localized subtree can still override it (for example, English policy copy).
+export function useDocumentLanguage(language: Language) {
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+}
+
 export function useLang() {
   const [language, setLanguage] = useState<Language>(readPreferredLanguage);
+  useDocumentLanguage(language);
   const [messages, setMessages] = useState(fallbackTranslations);
   const t = (key: TranslationKey) => messages[key] ?? fallbackTranslations[key];
 

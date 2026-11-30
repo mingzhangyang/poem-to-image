@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, CreditCard, Loader2, LogIn } from 'lucide-react';
-import { AuthUserButton } from '../components/auth/ClerkUi';
+import { AuthUserButton, CLERK_CONFIGURED, SIGN_IN_AVAILABLE } from '../components/auth/ClerkUi';
 import { PageSignInAction } from './PageSignInAction';
 import { useAppAuth } from '../context/auth';
 import { useBalance } from '../hooks/useBalance';
@@ -13,8 +13,6 @@ import { usePageMetadata } from '../hooks/usePageMetadata';
 import { PageHeader, PageBackLink } from './PageHeader';
 import { AccountShareList } from '../sharing/AccountShareList';
 import { galleryCopy } from '../sharing/galleryCopy';
-
-const CLERK_CONFIGURED = !!import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
 function formatDate(dateStr: string) {
   try {
@@ -90,7 +88,7 @@ export function AccountPage() {
               <p className="font-semibold text-(--app-ink)">{t('signInToManage')}</p>
               <p className="text-sm text-(--app-muted) mt-1">{t('signInForCredits')}</p>
             </div>
-            {CLERK_CONFIGURED ? (
+            {SIGN_IN_AVAILABLE ? (
               <PageSignInAction>{t('signIn')}</PageSignInAction>
             ) : (
               <p className="text-xs text-(--app-muted)">{t('authNotConfigured')}</p>

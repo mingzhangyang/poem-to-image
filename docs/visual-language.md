@@ -161,8 +161,10 @@ Do not show a loaded-count label for an empty collection; use the existing
 empty state instead. Keep nonzero loaded counts because a paginated
 collection is not necessarily complete.
 
-The visual pages spec adds Simplified Chinese metadata, policy and empty
-Library assertions and captures review screenshots in the existing desktop
-and mobile CI projects. Clerk is disabled in browser smoke fixtures, so
-the actual sign-in button still needs a manual check on an authenticated
-deployment with Clerk configured (signed-out view).
+The visual pages specs assert the interface document language and the policy
+body language independently, including the English fallback, and capture
+Simplified Chinese review screenshots in the desktop and mobile CI projects.
+A dev-only signed-out fixture renders the actual Account and Library sign-in
+triggers without Clerk and checks their typography, height and containment at
+both the project viewport and 320px. The fixture does not authenticate or open
+Clerk; manually verify the real sign-in modal on a Clerk-configured deployment.
