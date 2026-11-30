@@ -1,0 +1,194 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useAppAuth } from '../context/auth';
+import { getPlainPoemText, isSamePoemContent } from '../poemContent';
+import { normalizePoemLayerStyle } from '../poemStyle';
+import type { Language } from '../translations';
+import { DEFAULT_CANVAS_PRESET_ID, getCanvasSizePresetById } from '../canvasPresets';
+import { createEditorDocument, createEditorExportScene } from '../editorDocument';
+import type { EditorDraftState } from '../editorDraftStore';
+import { DEFAULT_POEMS } from '../defaultPoems';
+import { isStampSupportedForEditor } from '../stampDefaults';
+import { isSealMotifId } from '../sealMotifs';
+import { ensureFontLoaded } from '../fontLoader';
+import { useAppLanguage } from './useAppLanguage';
+import { useBackgroundConfig } from './useBackgroundConfig';
+import { useBalance } from './useBalance';
+import { useCheckoutReturn } from './useCheckoutReturn';
+import { useCustomTemplates } from './useCustomTemplates';
+import { useDecorationsConfig } from './useDecorationsConfig';
+import { useEditorCommands } from './useEditorCommands';
+import { useEditorHistory } from './useEditorHistory';
+import { useEditorPersistence } from './useEditorPersistence';
+import { usePoemAutofill } from './usePoemAutofill';
+import type { ShowPanel } from './useSidebarNavigation';
+import { useStructuralMemo } from './useStructuralMemo';
+import { useTemplateManager } from './useTemplateManager';
+import { useTypographyConfig } from './useTypographyConfig';
+
+const MIN_CANVAS_SIZE = 100;
+const MAX_CANVAS_SIZE = 4000;
+
+function clampNumber(value: number, min: number, max: number) {
+  return Math.min(Math.max(value, min), max);
+}
+
+function normalizeCanvasSize(value: number | undefined, fallback: number) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.round(clampNumber(value, MIN_CANVAS_SIZE, MAX_CANVAS_SIZE));
+}
+
+export interface EditorSessionInitialState {
+  initialState: EditorDraftState | null;
+  initialRevision: number;
+  promoteInitial: boolean;
+}
+
+/** Compose the existing document owners without replacing their state or commands. */
+export function useEditorSession(
+  { initialState, initialRevision, promoteInitial }: EditorSessionInitialState,
+  showPanel: ShowPanel,
+) {
+  const { getToken, isLoaded, isSignedIn, userId } = useAppAuth();
+
+  const { language, initialLanguageRef, t, changeLanguage } = useAppLanguage();
+
+  const [poem, setPoem] = useState(() => initialState?.poem ?? DEFAULT_POEMS[initialLanguageRef.current]);
+  const [poemStyle, setPoemStyle] = useState(() => normalizePoemLayerStyle(initialState?.poemStyle));
+  const poemAutofill = usePoemAutofill({ poem, language });
+
+  const [canvasWidth, setCanvasWidthState] = useState(() => normalizeCanvasSize(initialState?.canvasWidth, 1080));
+  const [canvasHeight, setCanvasHeightState] = useState(() => normalizeCanvasSize(initialState?.canvasHeight, 1350));
+  const [presetSize, setPresetSize] = useState(() => {
+    const savedPresetId = initialState?.presetSize ?? DEFAULT_CANVAS_PRESET_ID;
+    const savedPreset = getCanvasSizePresetById(savedPresetId);
+    // Legacy selectors persist their dimensions as a ratio ID (e.g. 1080x1350).
+    // Accept those IDs only when their recorded dimensions still match.
+    const legacySize = /^(\d+)x(\d+)$/.exec(savedPresetId);
+    const savedWidth = savedPreset?.width ?? (legacySize ? Number(legacySize[1]) : null);
+    const savedHeight = savedPreset?.height ?? (legacySize ? Number(legacySize[2]) : null);
+    return savedWidth === canvasWidth && savedHeight === canvasHeight ? savedPresetId : 'custom';
+  });
+
+  const { balance, isLoading: isLoadingBalance, refetch: refetchBalance } = useBalance();
+  useCheckoutReturn({ getToken, refetchBalance });
+
+  const setCanvasWidth = useCallback((value: number) => {
+    setCanvasWidthState((current) => normalizeCanvasSize(value, current));
+  }, []);
+
+  const setCanvasHeight = useCallback((value: number) => {
+    setCanvasHeightState((current) => normalizeCanvasSize(value, current));
+  }, []);
+
+  const handleLanguageChange = useCallback(
+    (newLang: Language) => {
+      setPoem((prev) => {
+        const isDefault = Object.values(DEFAULT_POEMS).some((poem) => isSamePoemContent(poem, prev));
+        return isDefault ? DEFAULT_POEMS[newLang] : prev;
+      });
+      changeLanguage(newLang);
+    },
+    [changeLanguage],
+  );
+
+  const background = useBackgroundConfig({
+    text: getPlainPoemText(poem),
+    canvasWidth,
+    canvasHeight,
+    t,
+    getToken,
+    accountId: isSignedIn ? userId : null,
+    onBalanceChange: refetchBalance,
+    initialDraft: initialState?.background,
+  });
+  const typography = useTypographyConfig(language, initialState?.typography);
+  const decorations = useDecorationsConfig({
+    language,
+    t,
+    fontSize: typography.fontSize,
+    textColor: typography.textColor,
+    writingMode: typography.writingMode,
+    onCustomTextAdded: () => showPanel('elements'),
+    initialDraft: initialState?.decorations,
+  });
+  // Commands are the only multi-field edit boundary; one canonical snapshot
+  // then feeds history, persistence, reusable templates and export.
+  const editorCommands = useEditorCommands({
+    setPoem,
+    setPoemStyle,
+    setCanvasWidth,
+    setCanvasHeight,
+    setPresetSize,
+    applyBackground: background.applyBackgroundTemplate,
+    applyTypography: typography.applyTypographyTemplate,
+    applyDecorations: decorations.applyDecorationsTemplate,
+  });
+  const editorDocument = useStructuralMemo(createEditorDocument({
+    poem,
+    poemStyle,
+    canvasWidth,
+    canvasHeight,
+    presetSize,
+    background,
+    typography,
+    decorations,
+  }));
+
+  const customTemplates = useCustomTemplates({ isLoaded, isSignedIn, userId, getToken });
+
+  const { backgroundSelectionRevision, handleApplyTemplate, handleApplyCustomTemplate, customTemplateSaveForm } =
+    useTemplateManager({
+      editorDocument,
+      applyEditorTemplate: editorCommands.applyTemplate,
+      showPanel,
+      customTemplates,
+    });
+
+  // Keep the seal opt-in with the actual artwork, including custom templates.
+  // This shared capability gates preview, export, controls and font preload.
+  const stampSupported = isStampSupportedForEditor(language);
+
+  // Load Google Fonts on demand: the currently selected poem font, and the stamp
+  // font when a stamp is shown. Other families are never fetched.
+  useEffect(() => {
+    ensureFontLoaded(typography.fontFamily);
+  }, [typography.fontFamily]);
+
+  useEffect(() => {
+    // A valid graphic seal never draws its retained text glyphs.
+    if (decorations.showStamp && stampSupported && !isSealMotifId(decorations.stamp.motifId)) {
+      ensureFontLoaded(decorations.stamp.fontFamily);
+    }
+  }, [decorations.showStamp, stampSupported, decorations.stamp.fontFamily, decorations.stamp.motifId]);
+
+  // Hooks initialize directly from the loaded draft. No restore effects run
+  // after the first render, so StrictMode cannot create phantom edits.
+
+  // Export is a view of the very same document used by draft and history.
+  // Stamp capability and transient 'ai' mode are presentation-only policies.
+  const exportScene = useStructuralMemo(createEditorExportScene(editorDocument, {
+    backgroundType: background.backgroundType,
+    stampSupported,
+  }));
+
+  const { canUndo, canRedo, handleUndo, handleRedo } = useEditorHistory({
+    document: editorDocument,
+    discreteRevision: backgroundSelectionRevision,
+    restoreDocument: editorCommands.restoreDocument,
+  });
+
+  const { saveError, retrySave } = useEditorPersistence({
+    document: editorDocument,
+    initialRevision,
+    promoteInitial,
+  });
+
+  return {
+    language, t, handleLanguageChange, poem, setPoem, poemStyle, setPoemStyle,
+    poemAutofill, canvasWidth, canvasHeight, presetSize, setCanvasWidth, setCanvasHeight,
+    background, typography, decorations, editorCommands,
+    customTemplates, handleApplyTemplate, handleApplyCustomTemplate, customTemplateSaveForm,
+    stampSupported, exportScene, canUndo, canRedo, handleUndo, handleRedo,
+    saveError, retrySave, balance, isLoadingBalance,
+  };
+}

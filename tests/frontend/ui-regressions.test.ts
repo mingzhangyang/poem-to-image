@@ -15,6 +15,7 @@ function readRepoFile(relativePath: string) {
 test('route metadata is not rendered as JSX head tags', () => {
   const files = [
     'src/App.tsx',
+    'src/editor/EditorDraftGate.tsx',
     'src/pages/AboutPage.tsx',
     'src/pages/PrivacyPage.tsx',
     'src/pages/AccountPage.tsx',
@@ -87,6 +88,9 @@ test('critical files do not include hardcoded CJK labels', () => {
     'src/components/sidebar/panelGroups.ts',
     'src/hooks/useSidebarNavigation.ts',
     'src/App.tsx',
+    'src/editor/EditorDraftGate.tsx',
+    'src/hooks/useEditorController.ts',
+    'src/hooks/useEditorSession.ts',
   ];
   const hanRegex = /\p{Script=Han}/u;
 
