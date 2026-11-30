@@ -155,6 +155,16 @@ export async function listLocalShares(): Promise<LocalShare[]> {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
+/** Share only concurrent reads within one mounted library. Never cache settled
+ * records: a later refresh must see newly claimed, revoked or published shares. */
+export function createLocalSharesReader(read = listLocalShares): () => Promise<LocalShare[]> {
+  let pending: Promise<LocalShare[]> | null = null;
+  return () => {
+    pending ??= read().finally(() => { pending = null; });
+    return pending;
+  };
+}
+
 export async function findLocalShare(id: string): Promise<LocalShare | null> {
   if (!ID.test(id)) return null;
   await migrateLegacy();

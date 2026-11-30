@@ -13,7 +13,13 @@ const ClerkProvider = lazy(async () => ({ default: (await import('@clerk/react')
 const ClerkAuthBridge = lazy(async () => ({ default: (await import('./components/auth/ClerkAuthBridge')).ClerkAuthBridge }));
 const AccountPage = lazy(async () => ({ default: (await import('./pages/AccountPage.tsx')).AccountPage }));
 const PrivacyPage = lazy(async () => ({ default: (await import('./pages/PrivacyPage.tsx')).PrivacyPage }));
-const LibraryPage = lazy(async () => ({ default: (await import('./pages/LibraryPage.tsx')).LibraryPage }));
+const loadLibraryPage = async () => ({ default: (await import('./pages/LibraryPage.tsx')).LibraryPage });
+const LibraryPage = lazy(loadLibraryPage);
+// On a cold direct navigation, fetch the route chunk while Clerk's SDK is
+// loading rather than waiting for its provider to render the route first.
+if (typeof window !== 'undefined' && /^\/library(?:\/|$)/.test(window.location.pathname)) {
+  void loadLibraryPage().catch(() => { /* The lazy route still handles failures. */ });
+}
 const AboutPage = lazy(async () => ({ default: (await import('./pages/AboutPage.tsx')).AboutPage }));
 
 const ShareViewerPage = lazy(async () => ({ default: (await import('./pages/ShareViewerPage.tsx')).default }));

@@ -10,7 +10,7 @@ import { readOwnedElsewhere, type AccountShare } from '../sharing/accountSharesA
 import { shareCopy } from '../sharing/copy';
 import { galleryCopy } from '../sharing/galleryCopy';
 import { RevokeConfirm } from '../sharing/RevokeConfirm';
-import type { LocalShare } from '../sharing/shareLibrary';
+import { createLocalSharesReader, type LocalShare } from '../sharing/shareLibrary';
 import { formatShareDate, isInGallery, useAccountShares, type AccountSharesState } from '../sharing/useAccountShares';
 import { useLocalShares, type LocalSharesState } from '../sharing/useLocalShares';
 import type { Language } from '../translations';
@@ -114,8 +114,9 @@ function AnonymousLibrary({ language, signInLabel }: { language: Language; signI
 function SignedInLibrary({ language }: { language: Language }) {
   const { id: detailId } = useParams();
   const [accountIds, setAccountIds] = useState<ReadonlySet<string> | null>(null);
-  const account = useAccountShares({ language, detailId, onAccountIds: setAccountIds });
-  const local = useLocalShares({ language });
+  const readLocalShares = useMemo(() => createLocalSharesReader(), []);
+  const account = useAccountShares({ language, detailId, onAccountIds: setAccountIds, readLocalShares });
+  const local = useLocalShares({ language, readLocalShares });
   const gallery = galleryCopy[language];
   const { shares, detailShare, detailLoading, detailError, retryDetail, nextCursor, loadingMore,
     unclaimed, loadFailed, loadDiagnostic, busy, error, notice, claimAll, load, loadMore } = account;
@@ -135,27 +136,31 @@ function SignedInLibrary({ language }: { language: Language }) {
   const inAccountList = new Set(visibleShares?.map((share) => share.id));
   const localOnly = local.records.filter((share) => !accountIds?.has(share.id)
     || (busy === 'claim' && !inAccountList.has(share.id)));
+  const collectionPending = accountIds === null || !local.loaded;
   const groups: Group[] = [];
   if (visibleShares?.length || nextCursor) {
     groups.push({
       title: gallery.libraryAccountGroup,
       items: (visibleShares ?? []).map((share) => ({ kind: 'account', share })),
       footer: nextCursor ? (
-        <button type="button" onClick={() => void loadMore()} disabled={loadingMore}
+        <button type="button" onClick={() => void loadMore()} disabled={loadingMore || account.ownershipLoading}
           className="library-secondary mx-auto mt-5 block min-h-11 rounded-lg px-6 py-2.5 text-sm font-medium disabled:opacity-50">
           {loadingMore ? gallery.loading : gallery.loadMore}
         </button>
       ) : undefined,
     });
   }
-  if (localOnly.length) {
+  if (!collectionPending && localOnly.length) {
     groups.push({ title: gallery.localOnlyTitle, items: localOnly.map((share) => ({ kind: 'local', share })) });
   }
 
   return (
     <LibraryLayout
       language={language}
-      loading={(shares === null && !loadFailed) || !local.loaded || detailLoading}
+      loading={(shares === null && !loadFailed) || detailLoading
+        || (!!detailId && (account.ownershipLoading || collectionPending))
+        || (collectionPending && !visibleShares?.length)}
+      collectionPending={collectionPending}
       detailUnavailable={loadFailed || !!detailError}
       promos={unclaimed.length > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-(--app-accent-200) bg-(--app-accent-50) p-3 text-sm text-(--app-accent-800)">
@@ -200,9 +205,10 @@ function SignedInLibrary({ language }: { language: Language }) {
   );
 }
 
-function LibraryLayout({ language, loading, detailUnavailable = false, promos, alerts, groups, empty, renderDetail }: {
+function LibraryLayout({ language, loading, collectionPending = false, detailUnavailable = false, promos, alerts, groups, empty, renderDetail }: {
   language: Language;
   loading: boolean;
+  collectionPending?: boolean;
   detailUnavailable?: boolean;
   promos: ReactNode;
   alerts: ReactNode;
@@ -245,6 +251,11 @@ function LibraryLayout({ language, loading, detailUnavailable = false, promos, a
       if (id) window.scrollTo(0, 0);
     }
     if (loading || navigation.current.restored) return;
+    // Fresh collections become interactive before ownership settles. Restore
+    // before their first paint, never after the user has started browsing.
+    const inherited = originKey ? positions.current.get(originKey) : undefined;
+    const saved = positions.current.get(location.key) ?? inherited;
+    if (collectionPending && (id || saved || originKey)) return;
     navigation.current.restored = true;
     const layout = layoutRef.current;
     if (id) {
@@ -252,32 +263,33 @@ function LibraryLayout({ language, loading, detailUnavailable = false, promos, a
         layout?.querySelector<HTMLElement>('[data-library-back]'))?.focus({ preventScroll: true });
       return;
     }
-    const inherited = originKey ? positions.current.get(originKey) : undefined;
-    const position = positions.current.get(location.key) ?? { ...inherited, scrollY: inherited?.scrollY ?? 0 };
+    const position = saved ? { ...saved } : { scrollY: 0 };
     positions.current.set(location.key, position);
     const artwork = Array.from(layout?.querySelectorAll<HTMLElement>('[data-library-artwork]') ?? [])
       .find((element) => element.dataset.libraryArtwork === position.artworkId);
     (artwork ?? layout?.querySelector<HTMLElement>('h1'))?.focus({ preventScroll: true });
     window.scrollTo(0, position.scrollY);
-  }, [id, loading, location.key, originKey]);
+  }, [id, loading, collectionPending, location.key, originKey]);
 
   // Capture scrolling even when a user leaves via browser Back/Forward rather
   // than activating a link. Do not save during cleanup: the detail DOM can
   // already have replaced the taller collection and clamped the scroll offset.
   useLayoutEffect(() => {
-    if (id || loading) return;
+    if (id || loading || !navigation.current?.restored) return;
     const save = () => {
       const position = positions.current.get(location.key) ?? { scrollY: 0 };
       position.scrollY = window.scrollY;
       positions.current.set(location.key, position);
     };
     window.addEventListener('scroll', save, { passive: true });
-    window.addEventListener('popstate', save);
+    // Capture before the router's popstate listener can replace the DOM.
+    // A scroll event may still be queued when history traversal begins.
+    window.addEventListener('popstate', save, true);
     return () => {
       window.removeEventListener('scroll', save);
-      window.removeEventListener('popstate', save);
+      window.removeEventListener('popstate', save, true);
     };
-  }, [id, loading, location.key]);
+  }, [id, loading, collectionPending, location.key]);
 
   const rememberOpen = (artworkId: string) => {
     positions.current.set(location.key, { scrollY: window.scrollY, artworkId });
@@ -308,7 +320,7 @@ function LibraryLayout({ language, loading, detailUnavailable = false, promos, a
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 tabIndex={-1} className="library-heading">{gallery.accountTitle}</h1>
-            {!loading ? <p className="library-muted mt-1.5 text-sm">{gallery.libraryLoaded.replace('{count}', all.length.toLocaleString(language))}</p> : null}
+            {!loading ? <p aria-hidden={collectionPending || undefined} className={'library-muted mt-1.5 text-sm' + (collectionPending ? ' invisible' : '')}>{gallery.libraryLoaded.replace('{count}', all.length.toLocaleString(language))}</p> : null}
           </div>
           <Link to="/" className="library-primary inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold">
             <Plus size={17} aria-hidden="true" />{gallery.create}
@@ -348,15 +360,20 @@ function LibraryLayout({ language, loading, detailUnavailable = false, promos, a
             <section key={group.title ?? index} aria-label={group.title} className="space-y-3">
               {group.title ? <h2 className="library-muted text-sm font-semibold">{group.title}</h2> : null}
               <ul className={view === 'grid' ? 'library-grid' : 'library-list'} data-view={view}>
-                {group.items.map((item) => (
+                {group.items.map((item, itemIndex) => (
                   <li key={item.share.id}>
-                    <LibraryListItem item={item} language={language} collectionKey={location.key} onOpen={() => rememberOpen(item.share.id)} />
+                    <LibraryListItem item={item} language={language} collectionKey={location.key}
+                      eager={index === 0 && itemIndex < 4} priority={index === 0 && itemIndex === 0}
+                      onOpen={() => rememberOpen(item.share.id)} />
                   </li>
                 ))}
               </ul>
               {group.footer}
             </section>
           ))}
+          {collectionPending ? <p role="status" className="flex items-center gap-2 text-sm text-(--app-accent-700)">
+            <Loader2 size={15} className="animate-spin" />{gallery.loading}
+          </p> : null}
         </nav>
       )}
     </div>
@@ -369,20 +386,18 @@ function localStatus(share: LocalShare, language: Language): string {
     : share.state === 'pending' ? copy.libraryPending : copy.libraryUnverified;
 }
 
-function ArtworkThumb({ src, pngFallback }: { src: string; pngFallback: boolean }) {
-  const [current, setCurrent] = useState(src);
+function ArtworkThumb({ src, eager, priority }: { src: string; eager: boolean; priority: boolean }) {
   const [failed, setFailed] = useState(false);
   if (failed) return <ImageOff size={22} aria-hidden="true" />;
   return (
-    <img src={current} alt="" loading="lazy" decoding="async" className="library-thumb"
-      onError={() => {
-        if (pngFallback && current.endsWith('.jpg')) setCurrent(current.replace(/\.jpg$/, '.png'));
-        else setFailed(true);
-      }} />
+    <img src={src} alt="" loading={eager ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'}
+      decoding="async" className="library-thumb" onError={() => setFailed(true)} />
   );
 }
 
-function LibraryListItem({ item, language, collectionKey, onOpen }: { item: Item; language: Language; collectionKey: string; onOpen: () => void }) {
+function LibraryListItem({ item, language, collectionKey, eager, priority, onOpen }: {
+  item: Item; language: Language; collectionKey: string; eager: boolean; priority: boolean; onOpen: () => void;
+}) {
   const gallery = galleryCopy[language];
   const { share } = item;
   const published = item.kind === 'account' || item.share.state === 'published';
@@ -392,14 +407,16 @@ function LibraryListItem({ item, language, collectionKey, onOpen }: { item: Item
     : localStatus(item.share, language);
   const date = item.kind === 'account'
     ? formatShareDate(item.share.publishedAt, language) : formatLocalDate(item.share.createdAt, language);
-  const src = item.kind === 'account' ? item.share.imageUrl : '/s/' + share.id + '/image.jpg';
+  // Account rows know whether the derivative was durably published. Local
+  // records use the same endpoint, which selects the original without probing R2.
+  const src = item.kind === 'account' ? item.share.thumbnailUrl ?? item.share.imageUrl : '/s/' + share.id + '/thumb.jpg';
   return (
     <Link to={'/library/' + share.id} state={{ collectionKey }} data-library-artwork={share.id}
       className="library-item" onClick={(event) => {
       if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onOpen();
     }}>
       <span className="library-thumb-frame">
-        {published ? <ArtworkThumb key={src} src={src} pngFallback={item.kind === 'local'} /> : <ImageOff size={22} aria-hidden="true" />}
+        {published ? <ArtworkThumb key={src} src={src} eager={eager} priority={priority} /> : <ImageOff size={22} aria-hidden="true" />}
       </span>
       <span className="library-item-info">
         <span className="library-item-title">{share.title || gallery.untitled}</span>
@@ -428,7 +445,7 @@ function PreviewImage({ id, src, alt }: { id: string; src: string; alt: string }
   return (
     <a href={'/s/' + id} target="_blank" rel="noopener noreferrer"
       className="mx-auto flex w-fit max-w-full justify-center overflow-hidden rounded-sm">
-      <img src={src} alt={alt}
+      <img src={src} alt={alt} fetchPriority="high" decoding="async"
         className="library-preview-image" />
     </a>
   );

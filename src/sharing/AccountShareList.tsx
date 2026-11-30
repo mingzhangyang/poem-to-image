@@ -114,7 +114,7 @@ function SignedInAccountShareList({
         </ul>
       )}
       {shares && nextCursor && !loadFailed ? (
-        <button type="button" onClick={() => void loadMore()} disabled={loadingMore}
+        <button type="button" onClick={() => void loadMore()} disabled={loadingMore || !!busy || disabled}
           className="app-button-secondary w-full rounded-xl px-4 py-2.5 text-sm font-medium disabled:opacity-50">
           {loadingMore ? gallery.loading : gallery.loadMore}
         </button>

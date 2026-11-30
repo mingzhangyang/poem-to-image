@@ -15,6 +15,7 @@ export interface AccountShare {
   url: string;
   imageUrl: string;
   cardUrl: string;
+  thumbnailUrl?: string | null;
 }
 
 /** Codes: SIGNED_OUT, NOT_FOUND, NOT_PERMANENT, RATE_LIMITED, TIMEOUT, MALFORMED_RESPONSE or HTTP_<status>. */
@@ -85,6 +86,7 @@ function normalizeAccountShare(value: unknown): AccountShare | null {
     url: '/s/' + item.id,
     imageUrl: item.imageUrl === '/s/' + item.id + '/image.png' ? item.imageUrl : '/s/' + item.id + '/image.jpg',
     cardUrl: '/s/' + item.id + '/card.jpg',
+    thumbnailUrl: item.thumbnailUrl === '/s/' + item.id + '/thumb.jpg' ? item.thumbnailUrl : null,
   };
 }
 

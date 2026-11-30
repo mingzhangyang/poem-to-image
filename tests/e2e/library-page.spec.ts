@@ -55,6 +55,7 @@ async function mockAccount(page: Page, shares = [
     detailRequests: [] as string[],
     detailFailure: 0,
     holdPage: null as (() => Promise<void>) | null,
+    holdOwned: null as (() => Promise<void>) | null,
   };
   await page.route('**/api/me/shares**', async (route) => {
     const request = route.request();
@@ -74,6 +75,7 @@ async function mockAccount(page: Page, shares = [
       state.shares = state.shares.filter((item) => item.id !== id);
       await route.fulfill({ contentType: 'application/json', body: '{"revoked":true}' });
     } else if (path === '/api/me/shares/owned') {
+      await state.holdOwned?.();
       await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ owned: state.claimed }) });
     } else if (id) {
       state.detailRequests.push(id);
@@ -101,6 +103,81 @@ const pagedShares = () => Array.from({ length: 51 }, (_, i) =>
 const oldestId = 'PAGED0000051';
 const missingId = 'FOREIGNSHR01';
 const missingText = 'This artwork is not in your account, or it was removed.';
+
+test('account artworks render before slow local ownership reconciliation', async ({ page }) => {
+  await setUp(page, true);
+  const state = await mockAccount(page);
+  await seedLocalShares(page, [localShare('LOCALSHARE01', KEY_A, 'Spring View', 'published')]);
+  let finishOwned!: () => void;
+  const ownership = new Promise<void>((resolve) => { finishOwned = resolve; });
+  state.holdOwned = () => ownership;
+  try {
+    await page.goto('/library', { waitUntil: 'domcontentloaded' });
+    const list = page.getByRole('navigation', { name: 'All artworks' });
+    await expect(list.getByRole('link', { name: /Quiet Night Thought/ })).toBeVisible();
+    await expect(list.getByRole('link', { name: /Spring View/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add to my account' })).toHaveCount(0);
+    finishOwned();
+    await expect(list.getByRole('link', { name: /Spring View/ })).toBeVisible();
+    expect(state.listRequests).toEqual([null]);
+  } finally {
+    finishOwned();
+  }
+});
+
+test('slow ownership reconciliation preserves early collection focus and scroll', async ({ page }) => {
+  await setUp(page, true);
+  const state = await mockAccount(page, pagedShares());
+  const localId = state.shares[0].id;
+  state.claimed.push(localId);
+  await seedLocalShares(page, [localShare(localId, KEY_A, 'Artwork 1', 'published')]);
+  let finishOwned!: () => void;
+  const ownership = new Promise<void>((resolve) => { finishOwned = resolve; });
+  state.holdOwned = () => ownership;
+  try {
+    await page.goto('/library', { waitUntil: 'domcontentloaded' });
+    const list = page.getByRole('navigation', { name: 'All artworks' });
+    const more = list.getByRole('button', { name: 'Load more' });
+    await expect(more).toBeDisabled();
+    const item = list.getByRole('link', { name: /^Artwork 20\b/ });
+    await item.scrollIntoViewIfNeeded();
+    await item.focus();
+    const before = await page.evaluate(() => window.scrollY);
+    expect(before).toBeGreaterThan(0);
+    finishOwned();
+    await expect(more).toBeEnabled();
+    await expect(item).toBeFocused();
+    await expect.poll(async () => Math.abs(await page.evaluate(() => window.scrollY) - before)).toBeLessThan(8);
+  } finally {
+    finishOwned();
+  }
+});
+
+test('collection uses confirmed thumbnails and direct legacy originals, with eager first row and original detail', async ({ page }) => {
+  await setUp(page, true);
+  await mockAccount(page, pagedShares().map((share, index) => ({
+    ...share, thumbnailUrl: index === 1 ? null : '/s/' + share.id + '/thumb.jpg',
+  })));
+  const requests: string[] = [];
+  // Keep img nodes present with a real tiny response for attribute checks.
+  await page.route('**/s/*/*.jpg', (route) => {
+    requests.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>' });
+  });
+  await page.goto('/library', { waitUntil: 'domcontentloaded' });
+  const first = page.locator('[data-library-artwork="PAGED0000001"] img');
+  await expect(first).toHaveAttribute('src', '/s/PAGED0000001/thumb.jpg');
+  await expect(first).toHaveAttribute('loading', 'eager');
+  await expect(first).toHaveAttribute('fetchpriority', 'high');
+  await expect(page.locator('[data-library-artwork="PAGED0000050"] img')).toHaveAttribute('loading', 'lazy');
+  await expect.poll(() => requests.includes('/s/PAGED0000001/thumb.jpg')).toBe(true);
+  const legacy = page.locator('[data-library-artwork="PAGED0000002"] img');
+  await expect(legacy).toHaveAttribute('src', '/s/PAGED0000002/image.jpg');
+  await expect.poll(() => requests.includes('/s/PAGED0000002/image.jpg')).toBe(true);
+  expect(requests.every((path) => path.endsWith('/thumb.jpg') || path === '/s/PAGED0000002/image.jpg')).toBe(true);
+  await page.locator('[data-library-artwork="PAGED0000001"]').click();
+  await expect(page.getByRole('article').getByRole('img')).toHaveAttribute('src', '/s/PAGED0000001/image.jpg');
+});
 
 test('older account artwork survives pagination, refresh and direct navigation', async ({ page }) => {
   await setUp(page, true);

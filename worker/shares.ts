@@ -8,6 +8,7 @@ import { reportsConfigured } from './reportSecret';
 export const MAX_SHARE_REQUEST_BYTES = 9 * 1024 * 1024;
 export const MAX_ARTWORK_BYTES = 6 * 1024 * 1024;
 export const MAX_CARD_BYTES = 1_500_000;
+export const MAX_THUMBNAIL_BYTES = 160_000;
 const SHARE_ID_PATTERN = /^[A-Za-z0-9_-]{12}$/;
 const TITLE_LIMIT = 120;
 const AUTHOR_LIMIT = 100;
@@ -21,6 +22,7 @@ interface ShareRecord {
   image_key: string;
   image_type: string;
   card_key: string;
+  thumbnail_ready: number;
   created_at: string;
   expiry_policy: ShareExpiry;
   expires_at: string | null;
@@ -64,7 +66,7 @@ export async function getShareReadiness(request: Request, env: WorkerEnv): Promi
     // a column required by publish/revoke/maintenance is absent. Keep this
     // aligned with the full 0005 migration, including cleanup columns.
     await env.DB.prepare(
-      `SELECT id, title, author, image_key, image_type, card_key,
+      `SELECT id, title, author, image_key, image_type, card_key, thumbnail_ready,
               delete_token_hash, content_fingerprint, created_at,
               published_at, revoked_at, assets_deleted_at, expiry_policy, expires_at,
               gallery_status, gallery_requested_at, gallery_listed_at, gallery_reviewed_at,
@@ -150,7 +152,7 @@ function publicShare(request: Request, row: ShareRecord) {
 async function lookupShare(db: D1Database, id: string): Promise<ShareRecord | null> {
   if (!isShareId(id)) return null;
   return db.prepare(
-    `SELECT id, title, author, image_key, image_type, card_key, created_at, expiry_policy, expires_at
+    `SELECT id, title, author, image_key, image_type, card_key, thumbnail_ready, created_at, expiry_policy, expires_at
      FROM shared_artworks WHERE id = ? AND published_at IS NOT NULL AND revoked_at IS NULL
        AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)`,
   ).bind(id).first<ShareRecord>();
@@ -158,6 +160,19 @@ async function lookupShare(db: D1Database, id: string): Promise<ShareRecord | nu
 
 function notFound() {
   return jsonResponse({ error: 'Artwork not found.', code: 'NOT_FOUND' }, 404);
+}
+
+// Derived from the already durably tracked, unique card key. This keeps
+// thumbnail uploads, orphan attempts and revocation in the same lifecycle.
+// D1 tracks confirmed availability separately from the deterministic cleanup key.
+function thumbnailKey(cardKey: string): string {
+  return cardKey + '.thumb.jpg';
+}
+
+async function deleteShareObjects(bucket: R2Bucket, imageKey: string, cardKey: string): Promise<void> {
+  await Promise.all([
+    bucket.delete(imageKey), bucket.delete(cardKey), bucket.delete(thumbnailKey(cardKey)),
+  ]);
 }
 
 function isPng(file: File): boolean {
@@ -267,6 +282,7 @@ export async function publishShare(request: Request, env: WorkerEnv): Promise<Re
   const deleteToken = form.get('deleteToken');
   const artwork = form.get('artwork');
   const card = form.get('card');
+  const thumbnail = form.get('thumbnail');
   const rawTitle = form.get('title');
   const rawAuthor = form.get('author');
   const expiry = form.get('expiry') ?? 'never';
@@ -279,6 +295,13 @@ export async function publishShare(request: Request, env: WorkerEnv): Promise<Re
     || !(await validImage(artwork, 'artwork')) || !(await validImage(card, 'card'))) {
     return jsonResponse({ error: 'Invalid artwork, identifier or social preview.', code: 'INVALID_SHARE' }, 400);
   }
+
+  if (thumbnail !== null && (!(thumbnail instanceof File) || !isJpeg(thumbnail)
+    || thumbnail.size > MAX_THUMBNAIL_BYTES
+    || !validJpegDimensions(new Uint8Array(await thumbnail.arrayBuffer()), 640))) {
+    return jsonResponse({ error: 'Invalid artwork thumbnail.', code: 'INVALID_SHARE' }, 400);
+  }
+  const thumbnailBytes = thumbnail instanceof File ? await thumbnail.arrayBuffer() : null;
 
   const title = rawTitle.trim() || 'Untitled poem';
   const author = rawAuthor.trim();
@@ -343,9 +366,9 @@ export async function publishShare(request: Request, env: WorkerEnv): Promise<Re
   const cleanOwnUpload = async (): Promise<void> => {
     try {
       // A PUT that returned an error may nevertheless have written the object.
-      // Delete both deterministic attempt keys, regardless of which PUT
+      // Delete all deterministic attempt keys, regardless of which PUT
       // completed. A failed delete leaves the durable attempt record intact.
-      await Promise.all([env.ARTWORKS.delete(imageKey), env.ARTWORKS.delete(cardKey)]);
+      await deleteShareObjects(env.ARTWORKS, imageKey, cardKey);
       await forgetAttempt();
     } catch (error) {
       logError('share.orphan_cleanup_failed', error, { id, attempt });
@@ -355,14 +378,25 @@ export async function publishShare(request: Request, env: WorkerEnv): Promise<Re
   try {
     await env.ARTWORKS.put(imageKey, artworkBytes, { httpMetadata: { contentType: artwork.type } });
     await env.ARTWORKS.put(cardKey, cardBytes, { httpMetadata: { contentType: 'image/jpeg' } });
+    let thumbnailReady = 0;
+    if (thumbnailBytes) {
+      try {
+        await env.ARTWORKS.put(thumbnailKey(cardKey), thumbnailBytes, { httpMetadata: { contentType: 'image/jpeg' } });
+        thumbnailReady = 1;
+      } catch (error) {
+        // Optional derivative failure must not invalidate the required snapshot.
+        // Even an ambiguous PUT retains its deterministic cleanup key.
+        logError('share.thumbnail_upload_failed', error, { id, attempt });
+      }
+    }
     finalizationAttempted = true;
     const finalized = await env.DB.prepare(
       `UPDATE shared_artworks
-       SET image_key = ?, image_type = ?, card_key = ?, published_at = CURRENT_TIMESTAMP
+       SET image_key = ?, image_type = ?, card_key = ?, thumbnail_ready = ?, published_at = CURRENT_TIMESTAMP
        WHERE id = ? AND published_at IS NULL AND revoked_at IS NULL
          AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)
          AND delete_token_hash = ? AND content_fingerprint = ?`,
-    ).bind(imageKey, artwork.type, cardKey, id, deleteHash, fingerprint).run();
+    ).bind(imageKey, artwork.type, cardKey, thumbnailReady, id, deleteHash, fingerprint).run();
     if (finalized.meta.changes === 1) {
       await forgetAttempt();
       return successfulPublication(request, id, deleteToken, 201);
@@ -522,7 +556,7 @@ export async function deleteRevokedShareAssets(
 ): Promise<void> {
   if (row.image_key && row.card_key) {
     try {
-      await Promise.all([env.ARTWORKS.delete(row.image_key), env.ARTWORKS.delete(row.card_key)]);
+      await deleteShareObjects(env.ARTWORKS, row.image_key, row.card_key);
       await env.DB.prepare(
         'UPDATE shared_artworks SET assets_deleted_at = CURRENT_TIMESTAMP WHERE id = ?',
       ).bind(row.id).run();
@@ -548,7 +582,7 @@ export async function pruneRevokedShareAssets(env: WorkerEnv, maxBatch = 25): Pr
   let removed = 0;
   for (const row of pending.results) {
     try {
-      await Promise.all([env.ARTWORKS.delete(row.image_key), env.ARTWORKS.delete(row.card_key)]);
+      await deleteShareObjects(env.ARTWORKS, row.image_key, row.card_key);
       await env.DB.prepare('UPDATE shared_artworks SET assets_deleted_at = CURRENT_TIMESTAMP WHERE id = ?')
         .bind(row.id).run();
       removed++;
@@ -590,10 +624,7 @@ export async function pruneOrphanedShareAttempts(env: WorkerEnv, maxBatch = 25):
         'SELECT image_key, card_key FROM shared_artworks WHERE id = ?',
       ).bind(attempt.share_id).first<{ image_key: string | null; card_key: string | null }>();
       if (current?.image_key !== attempt.image_key && current?.card_key !== attempt.card_key) {
-        await Promise.all([
-          env.ARTWORKS.delete(attempt.image_key),
-          env.ARTWORKS.delete(attempt.card_key),
-        ]);
+        await deleteShareObjects(env.ARTWORKS, attempt.image_key, attempt.card_key);
       }
       await env.DB.prepare(
         'DELETE FROM shared_artwork_upload_attempts WHERE attempt_id = ?',
@@ -608,14 +639,22 @@ export async function pruneOrphanedShareAttempts(env: WorkerEnv, maxBatch = 25):
   return removed;
 }
 
-export async function getShareImage(request: Request, env: WorkerEnv, id: string, variant: 'image' | 'card'): Promise<Response> {
+export async function getShareImage(request: Request, env: WorkerEnv, id: string, variant: 'image' | 'card' | 'thumb'): Promise<Response> {
   if (request.method !== 'GET' && request.method !== 'HEAD') return methodNotAllowed(['GET', 'HEAD']);
   if (!available(env)) return jsonResponse({ error: 'Sharing is not configured.' }, 503);
   const row = await lookupShare(env.DB, id);
   if (!row) return notFound();
-  const key = variant === 'card' ? row.card_key : row.image_key;
-  const type = variant === 'card' ? 'image/jpeg' : row.image_type;
-  const object = request.method === 'HEAD' ? await env.ARTWORKS.head(key) : await env.ARTWORKS.get(key);
+  const read = (key: string) => request.method === 'HEAD' ? env.ARTWORKS.head(key) : env.ARTWORKS.get(key);
+  const useThumbnail = variant === 'thumb' && row.thumbnail_ready === 1;
+  const key = variant === 'card' ? row.card_key : useThumbnail ? thumbnailKey(row.card_key) : row.image_key;
+  let type = variant === 'card' || useThumbnail ? 'image/jpeg' : row.image_type;
+  let object = await read(key);
+  if (!object && useThumbnail) {
+    // A confirmed derivative may still be missing in R2. Only then fall back.
+    // Legacy and failed-thumbnail shares go directly to the original.
+    object = await read(row.image_key);
+    type = row.image_type;
+  }
   if (!object) return notFound();
   const headers = new Headers({
     'Content-Type': type,

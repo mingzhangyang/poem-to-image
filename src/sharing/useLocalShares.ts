@@ -8,13 +8,15 @@ export interface UseLocalSharesOptions {
   language: Language;
   /** Loads while true; turning it off clears transient UI state. */
   enabled?: boolean;
+  /** Optional in-flight reader shared with the account library. */
+  readLocalShares?: () => Promise<LocalShare[]>;
 }
 
 /**
  * Shares this browser published, with their private removal keys, and the
  * actions that use those keys. Shared by the editor's dialog and the library page.
  */
-export function useLocalShares({ language, enabled = true }: UseLocalSharesOptions) {
+export function useLocalShares({ language, enabled = true, readLocalShares = listLocalShares }: UseLocalSharesOptions) {
   const copy = shareCopy[language];
   const [records, setRecords] = useState<LocalShare[]>([]);
   const [loading, setLoading] = useState(false);
@@ -30,7 +32,7 @@ export function useLocalShares({ language, enabled = true }: UseLocalSharesOptio
     setLoading(true);
     setError('');
     try {
-      const all = await listLocalShares();
+      const all = await readLocalShares();
       if (ticket === loadTicket.current) setRecords(all);
     } catch {
       if (ticket === loadTicket.current) setError(copy.recoveryStorageUnavailable);
@@ -40,7 +42,7 @@ export function useLocalShares({ language, enabled = true }: UseLocalSharesOptio
         setLoaded(true);
       }
     }
-  }, [copy.recoveryStorageUnavailable]);
+  }, [copy.recoveryStorageUnavailable, readLocalShares]);
 
   useEffect(() => {
     if (enabled) {
