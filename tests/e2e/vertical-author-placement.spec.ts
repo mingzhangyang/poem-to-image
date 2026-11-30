@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openPanel, isDesktopLayout } from './helpers/sidebarNavigation';
 
 test('real-browser vertical author appears beside title and shares its visual center', async ({ page }) => {
   await page.route('**/api/billing/packages', async (route) => {
@@ -9,10 +10,14 @@ test('real-browser vertical author appears beside title and shares its visual ce
     localStorage.setItem('poem-to-image.language', 'en');
   });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  if ((page.viewportSize()?.width ?? 0) >= 1024) {
-    await page.getByRole('button', { name: 'Open Editor' }).click();
-    const authorPlacement = page.getByRole('dialog', { name: 'Poem Editor' })
-      .getByRole('combobox', { name: 'Relative Position' }).nth(1);
+  if (isDesktopLayout(page)) {
+    await openPanel(page, 'Typography');
+    const authorScope = page.getByRole('group', { name: 'Typography', exact: true })
+      .getByRole('button', { name: 'Author', exact: true });
+    await authorScope.click();
+    await expect(authorScope).toHaveAttribute('aria-pressed', 'true');
+    const authorPlacement = page.getByRole('combobox', { name: 'Relative Position', exact: true });
+    await expect(authorPlacement).toHaveCount(1);
     await expect(authorPlacement).toHaveValue('auto');
   }
   const result = await page.evaluate(async () => {
