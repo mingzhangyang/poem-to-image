@@ -1,44 +1,56 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import type { BillingPackage } from '../types/billing';
+import { parseBillingPackages } from '../billingPackages';
 
-export interface BillingPackage {
-  id: string;
-  name: string;
-  credits: number;
-  priceCents: number;
-  currency: string;
-}
+export type { BillingPackage } from '../types/billing';
 
 interface UseBillingPackagesResult {
   packages: BillingPackage[];
   isLoading: boolean;
+  hasError: boolean;
+  retry: () => void;
 }
 
 export function useBillingPackages(): UseBillingPackagesResult {
   const [packages, setPackages] = useState<BillingPackage[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => {
+    setPackages([]);
+    setHasError(false);
+    setIsLoading(true);
+    setAttempt((current) => current + 1);
+  }, []);
 
   useEffect(() => {
+    const controller = new AbortController();
     let cancelled = false;
-    setIsLoading(true);
+    const timeout = setTimeout(() => controller.abort(), 10_000);
 
-    fetch('/api/billing/packages')
-      .then((r) => r.json())
-      .then((data) => {
+    void (async () => {
+      try {
+        const response = await fetch('/api/billing/packages', { signal: controller.signal });
+        if (!response.ok) throw new Error('Billing packages unavailable.');
+        const next = parseBillingPackages(await response.json());
+        if (!cancelled) setPackages(next);
+      } catch {
         if (!cancelled) {
-          setPackages((data as { packages: BillingPackage[] }).packages ?? []);
+          setPackages([]);
+          setHasError(true);
         }
-      })
-      .catch(() => {
-        // Silently fail — billing may not be configured
-      })
-      .finally(() => {
+      } finally {
+        clearTimeout(timeout);
         if (!cancelled) setIsLoading(false);
-      });
+      }
+    })();
 
     return () => {
       cancelled = true;
+      clearTimeout(timeout);
+      controller.abort();
     };
-  }, []);
+  }, [attempt]);
 
-  return { packages, isLoading };
+  return { packages, isLoading, hasError, retry };
 }

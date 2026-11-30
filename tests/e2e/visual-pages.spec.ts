@@ -56,6 +56,7 @@ async function expectInsideMain(elements: Locator) {
 
 for (const entry of [
   { name: 'about', path: '/about', heading: 'InkPoem', maxWidth: 672 },
+  { name: 'pricing', path: '/pricing', heading: 'Pricing', maxWidth: 672 },
   { name: 'privacy', path: '/privacy', heading: 'Privacy Policy', maxWidth: 672 },
   { name: 'account', path: '/account', heading: 'Account', maxWidth: 672 },
   { name: 'gallery', path: '/gallery', heading: 'Public gallery', maxWidth: 1152 },
