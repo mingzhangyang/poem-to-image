@@ -1,4 +1,4 @@
-# InkPoem visual language — V1 / V2
+# InkPoem visual language — V1 / V2 / V3
 
 InkPoem uses a restrained modern ink aesthetic. The application chrome should
 frame the artwork, not compete with it. This is a UI-only foundation; saved
@@ -70,6 +70,33 @@ geometry and interaction states; `tokens.css` holds the values.
   component. Prefer existing 44px touch targets for major actions. Never
   replace native inputs or add new hard-coded colors for ordinary controls.
 
+## Surface language (V3)
+
+`src/styles/surfaces.css` defines the material hierarchy. Prefer opaque paper
+surfaces and thin borders to colored gradients, glass blur and deep shadows.
+
+| Surface | Treatment |
+| --- | --- |
+| Editor stage | Neutral `--app-stage` background |
+| Panel / card | Paper surface, 12px radius, fine border; minimal or no shadow |
+| Inset group | Quiet inset paper, 12px radius, no elevation |
+| Toolbar / dock | Opaque paper, low floating shadow; pill toolbar / 16px dock |
+| Desktop rail | Flat paper column, 10px navigation items |
+| Navigation selection | Solid brand fill, no shadow, inset focus outline |
+| Dialog / drawer | Opaque paper, 20px radius, soft neutral elevation |
+| Fullscreen dialog | Opaque paper, no radius or shadow |
+| Modal backdrop | One neutral 38% scrim, no blur |
+| Tooltip | Ink background, paper text, 6px radius |
+
+Keep all responsive sizing, overflow, sticky headers, focus management,
+safe-area padding and document gestures in their existing components. Do not
+add glass effects or new decorative gradients to chrome. Exceptions such as
+the gallery's horizontal scroll-edge fade are functional, not surface paint.
+The stage background belongs to the editor UI; canvas contents, transparency
+grid, artwork thumbnails, selection/drag overlays and export geometry are
+unchanged. Status/danger colors and seal-specific artwork controls remain
+distinct.
+
 ## Acceptance and follow-up
 
 - Browser smoke verifies both desktop and mobile computed styles, scrolling in
@@ -79,7 +106,8 @@ geometry and interaction states; `tokens.css` holds the values.
   high contrast, and scrollbar dragging.
 - V2: browser smoke verifies shared input/button geometry, focus visibility,
   native range keyboard changes, and selected/forced-colors states.
-- V3: refine panel/elevation/dialog surfaces without layout regressions.
-  V4: shared page chrome and visual regression baselines.
+- V3: browser smoke verifies opaque toolbar/dock, mobile and desktop control
+  surfaces, shared dialogs and preserved navigation/scroll behavior.
+- V4: shared page chrome and visual regression baselines.
 - Avoid adding new independent UI color palettes or touching artwork rendering to
   implement chrome changes.

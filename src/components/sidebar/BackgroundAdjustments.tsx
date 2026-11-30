@@ -61,7 +61,7 @@ export function BackgroundAdjustments({ t, background }: { t: TranslateFn; backg
             </button>
 
             {isImageAdjustmentsOpen ? (
-              <div className="mt-3 space-y-3 rounded-2xl border border-[rgba(34,48,52,0.06)] bg-[rgba(255,250,242,0.6)] p-3">
+              <div className="app-soft-surface mt-3 space-y-3 p-3">
                 <div>
                   <div className="flex justify-between text-xs text-(--app-accent-500) mb-1">
                     <span>{t('brightness')}</span>

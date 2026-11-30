@@ -443,7 +443,7 @@ test.describe('mobile dock and More menu', () => {
       }
       // A destination from More keeps More highlighted.
       await expect(more).toHaveAttribute('aria-expanded', 'true');
-      await expect(more).toHaveClass(/bg-\(--app-accent-700\)/);
+      await expect(more).toHaveCSS('background-color', 'rgb(12, 114, 107)');
       await panel.getByRole('button', { name: 'Close controls' }).click();
       await expect(drawer).toBeHidden();
     }
@@ -452,7 +452,7 @@ test.describe('mobile dock and More menu', () => {
     await dock.getByRole('button', { name: 'Layout (Typography)', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Typography', exact: true })).toBeVisible();
     await expect(more).toHaveAttribute('aria-expanded', 'false');
-    await expect(more).not.toHaveClass(/bg-\(--app-accent-700\)/);
+    await expect(more).not.toHaveCSS('background-color', 'rgb(12, 114, 107)');
   });
 
   test('selecting an ornament on the canvas does not open a drawer', async ({ page }) => {

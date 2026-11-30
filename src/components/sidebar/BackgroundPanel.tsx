@@ -261,7 +261,7 @@ export function BackgroundPanel({ t, language, background, balance }: Background
         ) : null}
 
         {background.backgroundType === 'ai' ? (
-          <div className="space-y-4 rounded-2xl border border-(--app-accent-200) bg-[linear-gradient(180deg,rgba(237,244,243,0.92),rgba(255,253,249,1))] p-4 shadow-[0_16px_40px_var(--app-accent-shadow)]">
+          <div className="app-card space-y-4 p-4">
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <div>

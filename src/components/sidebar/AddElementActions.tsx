@@ -9,7 +9,7 @@ interface AddElementActionsProps {
 /** Buttons that add a text box, a signature or an uploaded logo to the card. */
 export function AddElementActions({ t, decorations }: AddElementActionsProps) {
   return (
-    <div role="group" aria-label={t('addElements')} className="space-y-2 rounded-2xl border border-[rgba(34,48,52,0.06)] bg-[linear-gradient(180deg,rgba(237,244,243,0.42),rgba(255,253,249,0.82))] p-3">
+    <div role="group" aria-label={t('addElements')} className="app-soft-surface space-y-2 p-3">
       <div className="text-xs font-medium text-(--app-accent-500)">{t('addElements')}</div>
       <div className="flex flex-wrap gap-2">
         <button

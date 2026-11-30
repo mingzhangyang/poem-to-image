@@ -2,6 +2,7 @@
 @import "./styles/tokens.css";
 @import "./styles/scrollbar.css";
 @import "./styles/controls.css";
+@import "./styles/surfaces.css";
 
 /* Editor fonts are injected on demand by src/fontLoader.ts (poem/stamp) and
    src/signatureRendering.ts (signatures), so no fonts are loaded up front. */
@@ -28,32 +29,6 @@ body {
 	color: var(--app-accent-900);
 }
 
-.app-panel-surface {
-	background: rgba(255, 250, 242, 0.62);
-	border: 1px solid rgba(255, 255, 255, 0.55);
-	box-shadow: 0 16px 40px rgba(31, 52, 54, 0.08);
-	backdrop-filter: blur(16px) saturate(1.3);
-	-webkit-backdrop-filter: blur(16px) saturate(1.3);
-}
-
-.app-soft-surface {
-	background: linear-gradient(180deg, rgba(255, 250, 242, 0.72), rgba(255, 247, 236, 0.62));
-	border: 1px solid rgba(255, 255, 255, 0.5);
-	backdrop-filter: blur(10px) saturate(1.2);
-	-webkit-backdrop-filter: blur(10px) saturate(1.2);
-}
-
-.onboarding-dialog:modal {
-	overscroll-behavior: contain;
-}
-
-.onboarding-dialog::backdrop {
-	background: rgba(15, 33, 32, 0.48);
-	backdrop-filter: blur(2px);
-	overflow: hidden;
-	overscroll-behavior: contain;
-}
-
 .app-status-positive {
 	color: #0e9e80;
 	background: rgba(18, 196, 160, 0.14);
@@ -62,21 +37,6 @@ body {
 .app-status-warning {
 	color: #c2611f;
 	background: rgba(247, 145, 58, 0.16);
-}
-
-@media (pointer: coarse) {
-	.app-panel-surface {
-		touch-action: manipulation;
-		-webkit-tap-highlight-color: transparent;
-	}
-}
-
-.mobile-drawer-handle {
-	width: 2.5rem;
-	height: 0.3rem;
-	background: rgba(31, 52, 54, 0.12);
-	border-radius: 99px;
-	margin: 0.2rem auto 0.75rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

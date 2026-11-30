@@ -29,7 +29,7 @@ export function PoemEditorModal({ isOpen, onClose, t, content }: PoemEditorModal
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="absolute inset-0 bg-[rgba(20,29,31,0.45)] backdrop-blur-[4px]"
+          className="app-scrim absolute inset-0"
           onClick={onClose}
           aria-label={t('closeControls')}
         />
@@ -39,14 +39,14 @@ export function PoemEditorModal({ isOpen, onClose, t, content }: PoemEditorModal
           initial={{ opacity: 0, scale: 0.96, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.96, y: 20 }}
-          className="relative z-[91] flex h-[100dvh] w-screen flex-col overflow-hidden bg-[linear-gradient(180deg,rgba(255,253,249,0.995),rgba(255,249,241,0.98))] shadow-[0_32px_100px_rgba(26,44,46,0.24)]"
+          className="app-fullscreen-dialog relative z-[91] flex h-[100dvh] w-screen flex-col overflow-hidden"
           role="dialog"
           aria-modal="true"
           aria-labelledby="poem-editor-title"
           aria-describedby="poem-editor-description"
           tabIndex={-1}
         >
-          <div className="flex items-start justify-between gap-4 border-b border-[rgba(34,48,52,0.06)] px-5 py-5 sm:px-7 lg:px-10">
+          <div className="flex items-start justify-between gap-4 border-b border-(--app-line) px-5 py-5 sm:px-7 lg:px-10">
             <div className="min-w-0">
               <div className="text-[11px] font-semibold uppercase tracking-[0.24em] text-(--app-accent-500)">
                 {t('content')}
@@ -125,7 +125,7 @@ export function PoemEditorModal({ isOpen, onClose, t, content }: PoemEditorModal
 
           </div>
 
-          <div className="flex justify-end border-t border-[rgba(34,48,52,0.06)] px-5 py-4 sm:px-7">
+          <div className="flex justify-end border-t border-(--app-line) px-5 py-4 sm:px-7">
             <button
               type="button"
               onClick={onClose}

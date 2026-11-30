@@ -19,9 +19,9 @@ export function PublishDialogLoading({ language, initialLibrary, onClose }: Prop
   useDialogA11y({ isOpen: true, dialogRef, onClose });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 px-4 py-8">
+    <div className="app-scrim fixed inset-0 z-50 flex items-center justify-center overflow-y-auto px-4 py-8">
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="publish-dialog-loading-title"
-        tabIndex={-1} className="relative my-auto w-full max-w-lg rounded-3xl border border-white/70 bg-[var(--app-surface)] p-6 shadow-2xl sm:p-8">
+        tabIndex={-1} className="app-dialog relative my-auto w-full max-w-lg p-6 sm:p-8">
         <h2 id="publish-dialog-loading-title" className="mb-4 text-xl font-semibold text-(--app-accent-800)">
           {initialLibrary ? copy.manageShares : copy.publishTitle}
         </h2>

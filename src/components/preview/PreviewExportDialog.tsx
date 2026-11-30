@@ -65,7 +65,7 @@ export function PreviewExportDialog({
         type="button"
         onClick={handleOpenExportModal}
         disabled={isOutputBusy}
-        className="app-button-primary hidden lg:flex absolute bottom-6 right-6 z-20 items-center justify-center gap-2 rounded-2xl border border-white/70 px-5 py-3 text-sm font-semibold shadow-[0_20px_48px_var(--app-accent-shadow)] backdrop-blur-md disabled:cursor-not-allowed disabled:opacity-70"
+        className="app-button-primary hidden lg:flex absolute bottom-6 right-6 z-20 items-center justify-center gap-2 px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-70"
       >
         <Download className="h-4 w-4" />
         {t(canShare ? 'exportAndShare' : 'exportImage')}
@@ -76,7 +76,7 @@ export function PreviewExportDialog({
           <>
             <motion.button
               type="button"
-              className="hidden lg:block fixed inset-0 z-30 bg-[rgba(31,52,54,0.36)] backdrop-blur-[3px]"
+              className="app-scrim hidden lg:block fixed inset-0 z-30"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -92,14 +92,14 @@ export function PreviewExportDialog({
             >
               <div
                 ref={exportDialogRef}
-                className="w-full max-w-md overflow-hidden rounded-[2rem] border border-white/75 bg-[linear-gradient(180deg,rgba(255,253,249,0.98),rgba(255,250,242,0.96))] shadow-[0_28px_80px_var(--app-accent-shadow)]"
+                className="app-dialog w-full max-w-md overflow-hidden"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="export-dialog-title"
                 aria-describedby="export-dialog-description"
                 tabIndex={-1}
               >
-                <div className="flex items-start justify-between gap-4 border-b border-[rgba(34,48,52,0.06)] px-6 py-5">
+                <div className="flex items-start justify-between gap-4 border-b border-(--app-line) px-6 py-5">
                   <div className="min-w-0">
                     <p id="export-dialog-title" className="text-xs font-semibold uppercase tracking-[0.24em] text-(--app-accent-500)">
                       {t(canShare ? 'exportAndShare' : 'exportImage')}
