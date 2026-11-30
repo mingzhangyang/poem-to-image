@@ -13,6 +13,7 @@ export interface GalleryItem {
   url: string;
   imageUrl: string;
   cardUrl: string;
+  thumbnailUrl: string | null;
 }
 
 export interface GalleryPage {
@@ -38,6 +39,7 @@ export async function fetchGalleryPage(cursor: string | null, signal?: AbortSign
       url: '/s/' + item.id,
       imageUrl: item.imageUrl === '/s/' + item.id + '/image.png' ? item.imageUrl : '/s/' + item.id + '/image.jpg',
       cardUrl: '/s/' + item.id + '/card.jpg',
+      thumbnailUrl: item.thumbnailUrl === '/s/' + item.id + '/thumb.jpg' ? item.thumbnailUrl : null,
     }));
   return { items, nextCursor: typeof body.nextCursor === 'string' ? body.nextCursor : null };
 }

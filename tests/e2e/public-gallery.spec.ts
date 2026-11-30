@@ -152,16 +152,16 @@ test('signed-in creators save shares to their account and can submit them to the
 });
 
 test('the gallery page lists public artworks and loads more', async ({ page }) => {
-  const item = (id: string, title: string) => ({
+  const item = (id: string, title: string, thumbnailUrl: string | null = null) => ({
     id, title, author: 'Poet', listedAt: '2026-11-27 10:00:00',
-    url: '/s/' + id, imageUrl: '/s/' + id + '/image.png', cardUrl: '/s/' + id + '/card.jpg',
+    url: '/s/' + id, imageUrl: '/s/' + id + '/image.png', cardUrl: '/s/' + id + '/card.jpg', thumbnailUrl,
   });
   await page.route('**/s/*/card.jpg', (route) => route.fulfill({ status: 404 }));
   await page.route('**/api/gallery*', async (route) => {
     const cursor = new URL(route.request().url()).searchParams.get('cursor');
     const body = cursor === 'next'
       ? { items: [item('CCCCCCCCCCCC', 'Third')], nextCursor: null }
-      : { items: [item('AAAAAAAAAAAA', 'First'), item('BBBBBBBBBBBB', '')], nextCursor: 'next' };
+      : { items: [item('AAAAAAAAAAAA', 'First', '/s/AAAAAAAAAAAA/thumb.jpg'), item('BBBBBBBBBBBB', '', 'https://example.invalid/thumb.jpg')], nextCursor: 'next' };
     await route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
   });
 
@@ -171,6 +171,11 @@ test('the gallery page lists public artworks and loads more', async ({ page }) =
   await expect(links).toHaveCount(2);
   await expect(links.first()).toHaveAttribute('href', '/s/AAAAAAAAAAAA');
   await expect(links.nth(1)).toContainText('Untitled');
+  await expect(links.first().locator('img')).toHaveAttribute('src', '/s/AAAAAAAAAAAA/thumb.jpg');
+  await expect(links.first().locator('img')).toHaveAttribute('loading', 'eager');
+  await expect(links.first().locator('img')).toHaveAttribute('fetchpriority', 'high');
+  await expect(links.nth(1).locator('img')).toHaveAttribute('src', '/s/BBBBBBBBBBBB/card.jpg');
+  await expect(links.nth(1).locator('img')).toHaveAttribute('loading', await page.evaluate(() => matchMedia('(min-width: 640px)').matches) ? 'eager' : 'lazy');
   await page.getByRole('button', { name: 'Load more' }).click();
   await expect(links).toHaveCount(3);
   await expect(page.getByRole('button', { name: 'Load more' })).toBeHidden();
