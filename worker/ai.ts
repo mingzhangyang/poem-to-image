@@ -65,7 +65,7 @@ export async function generateWithOpenAi(
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      model: 'gpt-image-2',
+      model: 'gpt-image-2.6-flare',
       prompt,
       size: resolveOpenAiSize(aspectRatio),
       quality: 'medium',
