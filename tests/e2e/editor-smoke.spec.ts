@@ -391,7 +391,7 @@ test('body text gets an independent relative size and base size is clearly globa
   await openPanel(page, 'Typography');
   const baseSize = page.getByRole('slider', { name: 'Base Font Size' });
   await expect(baseSize).toHaveValue('32');
-  await expect(page.getByText(/Changes title, body, author and source together/)).toBeVisible();
+  await expect(page.getByText(/Changes title, body, author and notes together/)).toBeVisible();
 
   await page.getByRole('group', { name: 'Typography' }).getByRole('button', { name: 'Body', exact: true }).click();
   const bodySize = page.getByRole('slider', { name: 'Body: Relative Font Size' });

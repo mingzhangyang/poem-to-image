@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { openPanel, isDesktopLayout } from './helpers/sidebarNavigation';
 import { readDraft } from './helpers/readDraft';
 
-const layers = ['Body', 'Title', 'Author', 'Source / Notes'] as const;
+const layers = ['Body', 'Title', 'Author', 'Notes'] as const;
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/billing/packages', route => route.fulfill({
@@ -44,6 +44,7 @@ for (const viewport of [{ width: 1440, height: 960 }, { width: 390, height: 844 
     await page.getByRole('button', { name: /Open Editor/ }).click();
     const editor = page.getByRole('dialog', { name: 'Poem Editor', exact: true });
     await expect(editor.getByRole('textbox', { name: 'Body' })).toBeVisible();
+    await expect(editor.getByRole('textbox', { name: 'Notes', exact: true })).toBeVisible();
     await expect(editor.getByRole('slider')).toHaveCount(0);
     await expect(editor.getByRole('tab')).toHaveCount(0);
     await editor.getByRole('button', { name: 'Done', exact: true }).click();
