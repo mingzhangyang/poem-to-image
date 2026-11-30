@@ -312,6 +312,8 @@ const zhTW: TranslationMessages = {
     geminiTip: "適合已經明確風格，希望生成更精緻效果時使用。",
     openaiTip: "適合快速確定方向，之後再精細調整。",
     typography: "排版",
+    fontMasa: "正風毛筆",
+    fontBakudai: "莫大毛筆",
     fontFamily: "字體",
     fontWeight: "字重",
     weightRegular: "一般",

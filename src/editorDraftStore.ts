@@ -243,6 +243,7 @@ function isDraftState(value: unknown): value is EditorDraftState {
       'authorLetterSpacing', 'authorBodyGap', 'sourceScale', 'sourceOpacity', 'sourceLineHeight',
       'sourceLetterSpacing', 'sourceGap'])
     // Optional for drafts written before per-layer body sizing was added.
+    || !['titleFontFamily', 'bodyFontFamily', 'authorFontFamily'].every((field) => optionalField(poemStyle, field, 'string'))
     || !optionalField(poemStyle, 'bodyScale', 'number')
     || !optionalField(poemStyle, 'bodyVerticalBlocks', 'number')
     || !optionalField(poemStyle, 'bodyVerticalBlockGap', 'number')

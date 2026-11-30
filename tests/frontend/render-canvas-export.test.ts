@@ -663,3 +663,89 @@ test('vertical poem blocks export from right to left, then top to bottom', async
   assert.ok(positions[2][1] > positions[0][1] + 40);
   assert.equal(positions[2][1], positions[3][1]);
 });
+
+test('export waits for independent section font glyphs and uses the chosen family', async () => {
+  const base = makeScene();
+  const documentFonts = (globalThis as { document: { fonts: { load: (face: string, text: string) => Promise<unknown[]> } } }).document.fonts;
+  const originalLoad = documentFonts.load;
+  let release!: () => void;
+  let requested = false;
+  documentFonts.load = (face, text) => {
+    if (face.includes('Section Font') && text === '山居') {
+      requested = true;
+      return new Promise(resolve => { release = () => resolve([]); });
+    }
+    return Promise.resolve([]);
+  };
+  try {
+    const task = renderCanvasExport(makeScene({ typography: {
+      ...base.typography,
+      poem: { title: '山居', body: '春', author: '', sourceNote: '' },
+      poemStyle: { ...base.typography.poemStyle, titleFontFamily: '"Section Font", serif' },
+    } }));
+    for (let i = 0; i < 20 && !requested; i++) await Promise.resolve();
+    assert.ok(requested);
+    assert.equal(createdContexts[0].trace.some(op => op.op === 'fillText'), false);
+    release();
+    await task;
+    assert.ok(createdContexts[0].trace.some(op => op.op === 'fillText' && String(op.args[3]).includes('Section Font')));
+  } finally {
+    documentFonts.load = originalLoad;
+  }
+});
+
+test('export loads only drawn section fonts and regular inherited custom text', async () => {
+  const base = makeScene();
+  const fonts = (globalThis as { document: { fonts: { load: (face: string, text: string) => Promise<unknown[]> } } }).document.fonts;
+  const originalLoad = fonts.load;
+  const requests: string[][] = [];
+  fonts.load = (face, text) => {
+    requests.push([face, text]);
+    if (face.includes('Unused') || face.startsWith('700 ')) return Promise.reject(new Error('unused font unavailable'));
+    return Promise.resolve([]);
+  };
+  const scene = makeScene({
+    typography: {
+      ...base.typography,
+      fontFamily: '"Card Font", serif',
+      fontWeight: 700,
+      poem: { title: '  ', body: 'GOLDEN', author: '', sourceNote: '' },
+      poemStyle: {
+        ...base.typography.poemStyle,
+        titleFontFamily: '"Unused Title", serif',
+        authorFontFamily: '"Unused Author", serif',
+        bodyFontFamily: '"Section Font", serif',
+        bodyFontWeight: 500,
+      },
+    },
+    decorations: {
+      ...base.decorations,
+      customTexts: [
+        { id: 'note', text: 'NOTE', fontSize: 18, color: '#000', writingMode: 'horizontal-tb', rotation: 0, positionX: 50, positionY: 50 },
+      ],
+    },
+  });
+  try {
+    await renderCanvasExport(scene);
+    assert.deepEqual(requests, [
+      ['500 20px "Section Font"', 'GOLDEN'],
+      ['20px "Card Font"', 'NOTE'],
+    ]);
+    assert.ok(fillTextString(mainTrace()).includes('GOLDEN'));
+    assert.ok(fillTextString(mainTrace()).includes('NOTE'));
+
+    requests.length = 0;
+    await renderCanvasExport({
+      ...scene,
+      typography: { ...scene.typography, fontFamily: '"Unused Global", serif' },
+      decorations: { ...scene.decorations, customTexts: [] },
+    });
+    assert.deepEqual(requests, [['500 20px "Section Font"', 'GOLDEN']]);
+
+    requests.length = 0;
+    await renderCanvasExport(scene, { skipPoem: true });
+    assert.deepEqual(requests, [['20px "Card Font"', 'NOTE']]);
+  } finally {
+    fonts.load = originalLoad;
+  }
+});

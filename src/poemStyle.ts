@@ -2,6 +2,9 @@ import type { FontWeight, PoemLayerStyle, UserCustomTemplate, WritingMode } from
 
 export const DEFAULT_POEM_STYLE: PoemLayerStyle = {
   titleScale: 1,
+  titleFontFamily: '',
+  bodyFontFamily: '',
+  authorFontFamily: '',
   titleFontWeight: 'inherit',
   titleOpacity: 1,
   titleLineHeight: 1.6,

@@ -13,6 +13,7 @@ export function useFontLayoutRevision(fontFamily: string, text: string, fontWeig
   const [revision, setRevision] = useState(0);
   const weightsKey = [...new Set(fontWeights)].sort((a, b) => a - b).join(',');
   useEffect(() => {
+    if (!fontFamily) return;
     let cancelled = false;
     const timeout = window.setTimeout(() => {
       void Promise.all(weightsKey.split(',').map((weight) => ensureFontReady(fontFamily, text, Number(weight)))).then(() => {

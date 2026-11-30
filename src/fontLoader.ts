@@ -82,6 +82,17 @@ function loadFontStylesheet(fontValue: string | undefined | null): Promise<void>
   const existing = pendingStylesheets.get(family);
   if (existing) return existing;
 
+  const calligraphyUrls: Record<string, string> = {
+    'InkPoem Masa': '/fonts/traditional-calligraphy/MasaFont-2.1.woff2',
+    'InkPoem Bakudai': '/fonts/traditional-calligraphy/Bakudai-1.46.woff2',
+  };
+  if (calligraphyUrls[family]) {
+    const promise = loadSealScriptFont(family, calligraphyUrls[family]);
+    pendingStylesheets.set(family, promise);
+    void promise.catch(() => pendingStylesheets.delete(family));
+    return promise;
+  }
+
   const verified = getVerifiedSealFont(fontValue);
   if (verified) {
     const promise = loadSealScriptFont(verified.family, verified.url);

@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { AlignCenter, AlignLeft, AlignRight, ChevronDown, ChevronRight, LayoutTemplate, Text, TextCursorInput } from 'lucide-react';
-import { getOtherFontOptions, getRecommendedFontOptions } from '../../fontOptions';
+import { BAKUDAI_FONT, MASA_FONT, getOtherFontOptions, getRecommendedFontOptions } from '../../fontOptions';
 import { getVerifiedSealFont } from '../../sealFontSources';
 import { normalizeVerticalBlockCount, normalizeVerticalBlockGap } from '../../poemStyle';
 import type { Language } from '../../translations';
@@ -76,14 +76,14 @@ export function TypographyPanel({ language, t, typography, content }: Typography
             <optgroup label={t('fontGroupRecommended')}>
               {recommendedFonts.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {option.value === MASA_FONT ? t('fontMasa') : option.value === BAKUDAI_FONT ? t('fontBakudai') : option.label}
                 </option>
               ))}
             </optgroup>
             <optgroup label={t('fontGroupAll')}>
               {otherFonts.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {option.value === MASA_FONT ? t('fontMasa') : option.value === BAKUDAI_FONT ? t('fontBakudai') : option.label}
                 </option>
               ))}
             </optgroup>
@@ -401,6 +401,19 @@ export function TypographyPanel({ language, t, typography, content }: Typography
       ) : (
         <div className="space-y-3">
           <p className="text-xs leading-5 text-(--app-accent-500)">{t('relativeFontSizeHint')}</p>
+          {scope !== 'source' && (
+            <label className="block text-xs text-(--app-accent-500)">
+              {t('fontFamily')}
+              <select className="app-select text-sm" aria-label={`${t('fontFamily')} · ${t(scope === 'title' ? 'poemTitle' : scope === 'body' ? 'poemBody' : 'poemAuthor')}`}
+                value={content.poemStyle[`${scope}FontFamily`] || ''}
+                onChange={(event) => content.onPoemStyleChange({ [`${scope}FontFamily`]: event.target.value })}>
+                <option value="">{t('fontUseCard')}</option>
+                {[...recommendedFonts, ...otherFonts].map((option) => (
+                  <option key={option.value} value={option.value}>{option.value === MASA_FONT ? t('fontMasa') : option.value === BAKUDAI_FONT ? t('fontBakudai') : option.label}</option>
+                ))}
+              </select>
+            </label>
+          )}
           <PoemLayerControls t={t} content={content} scope={scope} />
           <button type="button" onClick={content.onResetPoemStyle} className="inline-flex rounded-full border border-[rgba(34,48,52,0.08)] bg-white/80 px-4 py-2 text-sm font-medium text-(--app-accent-700) transition-colors hover:bg-(--app-accent-50)">
             {t('resetLayerStyles')}

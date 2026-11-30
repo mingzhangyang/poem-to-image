@@ -10,7 +10,12 @@ export interface FontOption {
   label: string;
 }
 
+export const MASA_FONT = '"InkPoem Masa", cursive';
+export const BAKUDAI_FONT = '"InkPoem Bakudai", cursive';
+
 const FONT_OPTIONS: FontOption[] = [
+  { value: MASA_FONT, label: 'Masa Font' },
+  { value: BAKUDAI_FONT, label: 'Bakudai Font' },
   { value: CNS_SEAL_FONT_STACK, label: '全字库说文解字 · 小篆（按需加载）' },
   { value: CLERICAL_FONT_STACK, label: '教育部隶书（按需加载）' },
   { value: JINWEN_FONT_STACK, label: 'Chine-Culture · 金文（按需加载）' },
@@ -66,6 +71,7 @@ const LANGUAGE_RECOMMENDED_FONTS: Record<Language, string[]> = {
     '"Space Mono", monospace',
   ],
   'zh-CN': [
+    MASA_FONT, BAKUDAI_FONT,
     CNS_SEAL_FONT_STACK, CLERICAL_FONT_STACK, JINWEN_FONT_STACK, CHONGXI_SEAL_FONT_STACK,
     '"LXGW WenKai Screen", "Noto Serif SC", serif',
     '"ZCOOL KuaiLe", cursive',
@@ -77,6 +83,7 @@ const LANGUAGE_RECOMMENDED_FONTS: Record<Language, string[]> = {
     '"ZCOOL QingKe HuangYou", cursive',
   ],
   'zh-TW': [
+    MASA_FONT, BAKUDAI_FONT,
     CNS_SEAL_FONT_STACK, CLERICAL_FONT_STACK, JINWEN_FONT_STACK, CHONGXI_SEAL_FONT_STACK,
     '"Noto Serif TC", serif',
     '"Noto Sans TC", sans-serif',

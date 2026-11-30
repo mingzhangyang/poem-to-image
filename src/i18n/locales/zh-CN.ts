@@ -312,6 +312,8 @@ const zhCN: TranslationMessages = {
     geminiTip: "适合已经明确风格，希望生成更精致效果时使用。",
     openaiTip: "适合快速确定方向，之后再精细调整。",
     typography: "排版",
+    fontMasa: "正风毛笔",
+    fontBakudai: "莫大毛笔",
     fontFamily: "字体",
     fontWeight: "字重",
     weightRegular: "常规",
