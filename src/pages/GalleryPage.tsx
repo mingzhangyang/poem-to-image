@@ -50,28 +50,28 @@ export default function GalleryPage() {
   }, [load]);
 
   return (
-    <div className="min-h-dvh bg-[#f7f4ed] text-slate-800">
+    <div className="min-h-dvh bg-(--app-page) text-(--app-ink)">
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-5 sm:px-8">
-        <a href="/" className="text-xl font-semibold tracking-tight text-teal-900">InkPoem</a>
-        <a href="/" className="rounded-xl bg-teal-900 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800">{copy.create}</a>
+        <a href="/" className="text-xl font-semibold tracking-tight text-(--app-accent-900)">InkPoem</a>
+        <a href="/" className="rounded-xl bg-(--app-brand) px-4 py-2 text-sm font-medium text-white hover:bg-(--app-brand-hover)">{copy.create}</a>
       </header>
       <main className="mx-auto w-full max-w-6xl px-4 pb-16 pt-4 sm:px-8">
         <h1 className="text-2xl font-semibold sm:text-3xl">{copy.title}</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">{copy.intro}</p>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-(--app-muted)">{copy.intro}</p>
 
         {items.length > 0 ? (
           <ul className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((item, index) => (
               <li key={item.id}>
-                <a href={item.url} className="group block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-800">
+                <a href={item.url} className="group block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--app-accent-800)">
                   <div className="aspect-[1200/630] overflow-hidden rounded-lg bg-white shadow-[0_8px_30px_rgba(17,42,40,0.10)]">
                     <img src={item.thumbnailUrl ?? item.cardUrl} alt={item.title || copy.untitled}
                       loading={index < eagerCount ? 'eager' : 'lazy'} fetchPriority={index === 0 ? 'high' : 'auto'} decoding="async"
                       width={1200} height={630}
                       className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.02]" />
                   </div>
-                  <p className="mt-3 truncate font-medium text-slate-900">{item.title || copy.untitled}</p>
-                  {item.author ? <p className="truncate text-sm text-slate-600">{item.author}</p> : null}
+                  <p className="mt-3 truncate font-medium text-(--app-ink)">{item.title || copy.untitled}</p>
+                  {item.author ? <p className="truncate text-sm text-(--app-muted)">{item.author}</p> : null}
                 </a>
               </li>
             ))}
@@ -79,26 +79,26 @@ export default function GalleryPage() {
         ) : null}
 
         {loading ? (
-          <p role="status" className="mt-10 flex items-center justify-center gap-2 text-sm text-slate-600">
+          <p role="status" className="mt-10 flex items-center justify-center gap-2 text-sm text-(--app-muted)">
             <Loader2 size={18} className="animate-spin" />{copy.loading}
           </p>
         ) : failed ? (
           <div role="alert" className="mt-10 flex flex-col items-center gap-3 text-center">
-            <p className="text-slate-700">{copy.loadError}</p>
+            <p className="text-(--app-ink)">{copy.loadError}</p>
             <button type="button" onClick={() => load(items.length > 0 ? cursor : null)}
-              className="min-h-11 rounded-xl bg-teal-900 px-5 py-2 text-sm font-medium text-white hover:bg-teal-800">
+              className="min-h-11 rounded-xl bg-(--app-brand) px-5 py-2 text-sm font-medium text-white hover:bg-(--app-brand-hover)">
               {copy.retry}
             </button>
           </div>
         ) : items.length === 0 ? (
-          <div className="mt-10 flex flex-col items-center gap-3 rounded-2xl border border-slate-200 bg-white/60 px-6 py-14 text-center">
-            <p className="text-slate-700">{copy.empty}</p>
-            <a href="/" className="text-sm text-teal-800 underline">{copy.create}</a>
+          <div className="mt-10 flex flex-col items-center gap-3 rounded-2xl border border-(--app-line) bg-white/60 px-6 py-14 text-center">
+            <p className="text-(--app-ink)">{copy.empty}</p>
+            <a href="/" className="text-sm text-(--app-accent-800) underline">{copy.create}</a>
           </div>
         ) : cursor ? (
           <div className="mt-10 flex justify-center">
             <button type="button" onClick={() => load(cursor)}
-              className="min-h-11 rounded-xl border border-slate-200 bg-white px-5 py-2 text-sm font-medium hover:bg-slate-50">
+              className="min-h-11 rounded-xl border border-(--app-line) bg-white px-5 py-2 text-sm font-medium hover:bg-(--app-accent-50)">
               {copy.loadMore}
             </button>
           </div>
