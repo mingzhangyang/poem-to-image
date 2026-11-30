@@ -7,6 +7,7 @@ import { TemplatesPanel } from './TemplatesPanel';
 
 type StylePanelProps = Pick<SidebarProps, 't' | 'language' | 'templates' | 'background'> & {
   balance: SidebarProps['billing']['balance'];
+  canLeaveEditor: () => boolean;
   tab: StyleTab;
   onTabChange: (tab: StyleTab) => void;
   templateSession: ReturnType<typeof useTemplatePanelSession>;
@@ -15,7 +16,7 @@ type StylePanelProps = Pick<SidebarProps, 't' | 'language' | 'templates' | 'back
 const TABS = ['templates', 'background'] as const;
 
 /** Style navigation shares the same background and template state across layouts. */
-export function StylePanel({ t, language, templates, background, balance, tab, onTabChange, templateSession }: StylePanelProps) {
+export function StylePanel({ t, language, templates, background, balance, tab, onTabChange, templateSession, canLeaveEditor }: StylePanelProps) {
   const id = useId();
   const { personalOpen, setPersonalOpen } = templateSession;
   const refs = useRef<Partial<Record<StyleTab, HTMLButtonElement | null>>>({});
@@ -49,7 +50,7 @@ export function StylePanel({ t, language, templates, background, balance, tab, o
         <div key={item} role="tabpanel" id={id + '-panel-' + item} aria-labelledby={id + '-' + item} hidden={tab !== item}>
           {tab === item && (item === 'templates'
             ? <TemplatesPanel t={t} templates={templates} background={background} session={templateSession} />
-            : <BackgroundPanel t={t} language={language} background={background} balance={balance} />)}
+            : <BackgroundPanel t={t} language={language} background={background} balance={balance} canLeaveEditor={canLeaveEditor} />)}
         </div>
       ))}
       <div className="px-3 py-2 lg:px-6">

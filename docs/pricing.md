@@ -1,0 +1,22 @@
+# Public pricing and credit disclosures
+
+`/pricing` is an unauthenticated, lazy-loaded page. It reads the same public
+`GET /api/billing/packages` endpoint as Account; price and credit quantity
+come from the server rather than localized strings. Both views reject invalid
+package data and expose a retry action when the service is unavailable.
+The current checkout contract is a one-time USD Stripe card payment.
+Estimates of how many images a package can buy use the current editor
+`CREDIT_COST` values and assume all credits are spent on one provider.
+
+The page explains the free tools, paid AI generation, one-time purchases,
+no automatic renewal, server-side credit restoration attempts on generation
+failure, and that leaving the editor does not cancel an already accepted
+request. It links to Account for authentication and actual checkout.
+No credit expiration guarantee or cash-refund policy is asserted; contact
+support for those questions until a policy is approved. Existing model
+IDs, package prices, charging and Stripe/D1 behavior are unchanged.
+
+Entry points: About, Account (also signed out), editor Settings, AI background
+controls and the onboarding pricing note. New editor navigation uses
+`EditorRouteLink` to retain draft departure protection. All eight interface
+locales include the disclosures; stale hard-coded onboarding prices are removed.

@@ -150,7 +150,7 @@ export function Sidebar({
         return <ContentPanel t={t} content={content} />;
       case 'style':
         return <StylePanel t={t} language={language} templates={templates} background={background}
-          balance={billing.balance} tab={styleTab} onTabChange={onStyleTabChange} templateSession={templateSession} />;
+          balance={billing.balance} tab={styleTab} onTabChange={onStyleTabChange} templateSession={templateSession} canLeaveEditor={canLeaveEditor} />;
       case 'canvas':
         return <CanvasSizePanel t={t} canvas={canvas} decorations={decorations} />;
       case 'typography':
@@ -205,7 +205,7 @@ export function Sidebar({
 
   const settingsPanel = () => (
     <Suspense fallback={<PanelLoading />}>
-      <SettingsPanel t={t} language={language} onLanguageChange={onLanguageChange} billing={billing} />
+      <SettingsPanel t={t} language={language} onLanguageChange={onLanguageChange} billing={billing} canLeaveEditor={canLeaveEditor} />
     </Suspense>
   );
 
