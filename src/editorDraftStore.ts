@@ -405,23 +405,40 @@ export function warmEditorDraftStorage(): void {
   }, 10_000);
 }
 
-async function openDraftForRead(): Promise<IDBDatabase> {
+async function readStoredDraft(): Promise<{ record: StoredDraft | null; blobs: Map<string, Blob> }> {
   const connection = warmConnection;
-  if (!connection) return openDatabase();
-  warmConnection = null;
-  clearTimeout(warmTimer);
-  const db = await connection;
+  if (connection) {
+    warmConnection = null;
+    clearTimeout(warmTimer);
+    const db = await connection;
+    if (db) {
+      try {
+        // Only synchronous transaction creation errors can reach this catch.
+        // Returning (not awaiting) preserves validation/read rejections.
+        return readDraftFromDatabase(db);
+      } catch (error) {
+        if (!(error instanceof DOMException) || error.name !== 'InvalidStateError') throw error;
+        // Version changes or forced closure can invalidate a warmed handle.
+        // Retry once with a fresh connection, never retry a failed read.
+      }
+    }
+  }
   // A speculative open failure must not poison a real load or retry.
-  return db ?? openDatabase();
+  return readDraftFromDatabase(await openDatabase());
 }
 
-async function readStoredDraft(): Promise<{ record: StoredDraft | null; blobs: Map<string, Blob> }> {
-  const db = await openDraftForRead();
+function readDraftFromDatabase(db: IDBDatabase): Promise<{ record: StoredDraft | null; blobs: Map<string, Blob> }> {
+  let tx: IDBTransaction;
+  try {
+    tx = db.transaction([DOCUMENT_STORE, ASSET_STORE], 'readonly');
+  } catch (error) {
+    db.close();
+    throw error;
+  }
   return new Promise((resolve, reject) => {
     const blobs = new Map<string, Blob>();
     let record: StoredDraft | null = null;
     let failure: Error | null = null;
-    const tx = db.transaction([DOCUMENT_STORE, ASSET_STORE], 'readonly');
     const request = tx.objectStore(DOCUMENT_STORE).get(DOCUMENT_KEY);
     request.onsuccess = () => {
       if (request.result === undefined) return;
