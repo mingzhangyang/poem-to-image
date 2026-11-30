@@ -1,21 +1,26 @@
 import { ElementSelectionContext } from '../elementSelection';
-import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Ellipsis, X } from 'lucide-react';
 import { EditorRouteLink } from './sidebar/EditorRouteLink';
 import type { SidebarPanel, SidebarProps } from '../types';
-import { CanvasSizePanel } from './sidebar/CanvasSizePanel';
 import { ContentPanel } from './sidebar/ContentPanel';
-import { DecorationsPanel } from './sidebar/DecorationsPanel';
 import { APPLICATION_LINKS, EXPORT_ITEM, PANEL_GROUP_ORDER, PANEL_GROUPS, SETTINGS_ITEM, getPanelAccessibleName, isPanelGroup, type NavigationItem } from './sidebar/panelGroups';
-import { SettingsPanel } from './sidebar/SettingsPanel';
 import { SidebarFooter } from './sidebar/SidebarFooter';
 import { SidebarHeader } from './sidebar/SidebarHeader';
 import { RailApplicationLinks, RailBrand, SidebarRail, getRailTabId } from './sidebar/SidebarRail';
-import { useTemplatePanelSession } from './sidebar/TemplatesPanel';
-import { StylePanel } from './sidebar/StylePanel';
-import { TypographyPanel } from './sidebar/TypographyPanel';
+import { useTemplatePanelSession } from './sidebar/useTemplatePanelSession';
 import { useDialogA11y } from '../hooks/useDialogA11y';
+
+const CanvasSizePanel = lazy(async () => ({ default: (await import('./sidebar/CanvasSizePanel')).CanvasSizePanel }));
+const DecorationsPanel = lazy(async () => ({ default: (await import('./sidebar/DecorationsPanel')).DecorationsPanel }));
+const SettingsPanel = lazy(async () => ({ default: (await import('./sidebar/SettingsPanel')).SettingsPanel }));
+const StylePanel = lazy(async () => ({ default: (await import('./sidebar/StylePanel')).StylePanel }));
+const TypographyPanel = lazy(async () => ({ default: (await import('./sidebar/TypographyPanel')).TypographyPanel }));
+
+function PanelLoading() {
+  return <div role="status" className="p-4 text-sm" aria-label="Loading">…</div>;
+}
 
 type MobileDestination = SidebarPanel | 'export' | 'settings';
 type MobilePanel = MobileDestination | 'more';
@@ -157,7 +162,7 @@ export function Sidebar({
 
   const renderGroup = (panel: SidebarPanel) => (
     <div key={panel} className="app-sidebar-scrollbar min-h-0 p-4 sm:p-6 lg:p-0 flex-1 overflow-y-auto overscroll-contain">
-      {renderPanel(panel)}
+      <Suspense fallback={<PanelLoading />}>{renderPanel(panel)}</Suspense>
     </div>
   );
 
@@ -199,12 +204,9 @@ export function Sidebar({
   );
 
   const settingsPanel = () => (
-    <SettingsPanel
-      t={t}
-      language={language}
-      onLanguageChange={onLanguageChange}
-      billing={billing}
-    />
+    <Suspense fallback={<PanelLoading />}>
+      <SettingsPanel t={t} language={language} onLanguageChange={onLanguageChange} billing={billing} />
+    </Suspense>
   );
 
   const mobileSections = () => {

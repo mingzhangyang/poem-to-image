@@ -1,8 +1,9 @@
+import type { useTemplatePanelSession } from './useTemplatePanelSession';
 import { useId, useRef, type KeyboardEvent } from 'react';
 import type { SidebarProps, StyleTab } from '../../types';
 import { PersonalTemplatesPanel } from './PersonalTemplatesPanel';
 import { BackgroundPanel } from './BackgroundPanel';
-import { TemplatesPanel, type useTemplatePanelSession } from './TemplatesPanel';
+import { TemplatesPanel } from './TemplatesPanel';
 
 type StylePanelProps = Pick<SidebarProps, 't' | 'language' | 'templates' | 'background'> & {
   balance: SidebarProps['billing']['balance'];

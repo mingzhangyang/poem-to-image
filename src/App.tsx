@@ -19,7 +19,8 @@ import { useCustomTemplates } from './hooks/useCustomTemplates';
 import { useTemplateManager } from './hooks/useTemplateManager';
 import { usePoemAutofill } from './hooks/usePoemAutofill';
 import { useAppLanguage } from './hooks/useAppLanguage';
-import { useBillingState } from './hooks/useBillingState';
+import { useBalance } from './hooks/useBalance';
+import { useCheckoutReturn } from './hooks/useCheckoutReturn';
 import { useEditorHistory } from './hooks/useEditorHistory';
 import { useEditorCommands } from './hooks/useEditorCommands';
 import { createEditorDocument, createEditorExportScene } from './editorDocument';
@@ -34,7 +35,7 @@ import { ensureFontLoaded } from './fontLoader';
 import { usePageMetadata } from './hooks/usePageMetadata';
 import { useStructuralMemo } from './hooks/useStructuralMemo';
 import type { ExportFormat, ExportScale } from './types';
-import { PublishDialog, type PublishedShare } from './sharing/PublishDialog';
+import type { PublishedShare } from './sharing/PublishDialog';
 import { shareCopy } from './sharing/copy';
 import {
   PendingShareConflict, fingerprintArtwork, removePublishCredentialsSafely,
@@ -44,6 +45,7 @@ import {
 } from './sharing/shareLibrary';
 
 const ONBOARDING_DISMISSED_STORAGE_KEY = 'poem-to-image.onboarding-dismissed';
+const PublishDialog = lazy(async () => ({ default: (await import('./sharing/PublishDialog')).PublishDialog }));
 const OnboardingModal = lazy(async () => ({ default: (await import('./components/OnboardingModal')).OnboardingModal }));
 const MIN_CANVAS_SIZE = 100;
 const MAX_CANVAS_SIZE = 4000;
@@ -110,6 +112,7 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
   const [editorOpenRequestId, setEditorOpenRequestId] = useState(0);
   const [previewZoom, setPreviewZoom] = useState(1);
   const [publishDialogOpen, setPublishDialogOpen] = useState(false);
+  const [publishDialogVisited, setPublishDialogVisited] = useState(false);
   const [shareLibraryOpen, setShareLibraryOpen] = useState(false);
 
   const handleCloseOnboarding = () => {
@@ -123,7 +126,8 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
     setEditorOpenRequestId((current) => current + 1);
   };
 
-  const billing = useBillingState({ getToken, t });
+  const { balance, isLoading: isLoadingBalance, refetch: refetchBalance } = useBalance();
+  useCheckoutReturn({ getToken, refetchBalance });
 
   const setCanvasWidth = useCallback((value: number) => {
     setCanvasWidthState((current) => normalizeCanvasSize(value, current));
@@ -168,7 +172,7 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
     t,
     getToken,
     accountId: isSignedIn ? userId : null,
-    onBalanceChange: billing.refetchBalance,
+    onBalanceChange: refetchBalance,
     initialDraft: initialState?.background,
   });
   const typography = useTypographyConfig(language, initialState?.typography);
@@ -628,14 +632,8 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
       onSignatureRemove: decorations.removeSignature,
     },
     billing: {
-      balance: billing.balance,
-      isLoadingBalance: billing.isLoadingBalance,
-      packages: billing.packages,
-      isLoadingPackages: billing.isLoadingPackages,
-      history: billing.history,
-      isLoadingHistory: billing.isLoadingHistory,
-      isPurchasing: billing.isPurchasing,
-      onPurchase: billing.handlePurchase,
+      balance,
+      isLoadingBalance,
     },
     exportFormat,
     onExportFormatChange: setExportFormat,
@@ -644,9 +642,9 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
     onDownload: handleDownload,
     onShare: handleShare,
     onCopy: handleCopy,
-    onPublishLink: () => { setShareLibraryOpen(false); setPublishDialogOpen(true); },
+    onPublishLink: () => { setShareLibraryOpen(false); setPublishDialogVisited(true); setPublishDialogOpen(true); },
     publishLinkLabel: shareCopy[language].publishLink,
-    onManageShares: () => { setShareLibraryOpen(true); setPublishDialogOpen(true); },
+    onManageShares: () => { setShareLibraryOpen(true); setPublishDialogVisited(true); setPublishDialogOpen(true); },
     manageSharesLabel: shareCopy[language].manageShares,
     isExporting,
     isSharing,
@@ -706,13 +704,17 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
 
       <CanvasPreview {...canvasPreviewProps} canUndo={canUndo} canRedo={canRedo} onUndo={handleUndo} onRedo={handleRedo} />
 
-      <PublishDialog
-        language={language}
-        isOpen={publishDialogOpen}
-        onClose={() => setPublishDialogOpen(false)}
-        initialLibrary={shareLibraryOpen}
-        publish={publishArtwork}
-      />
+      {publishDialogVisited ? (
+        <Suspense fallback={<div role="status" className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-white p-3 shadow">{language.startsWith('zh') ? '加载中…' : 'Loading…'}</div>}>
+          <PublishDialog
+            language={language}
+            isOpen={publishDialogOpen}
+            onClose={() => setPublishDialogOpen(false)}
+            initialLibrary={shareLibraryOpen}
+            publish={publishArtwork}
+          />
+        </Suspense>
+      ) : null}
 
       <Suspense fallback={null}>
         <OnboardingModal
