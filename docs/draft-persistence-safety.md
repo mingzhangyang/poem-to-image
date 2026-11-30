@@ -57,6 +57,38 @@ rendering. Those have separate owners and tests.
   is rejected before rendering; empty `draft-asset:` IDs are also rejected
   as corruption. Supported legacy optional fields are kept.
 
+## Implementation boundaries (R6)
+
+The existing `src/editorDraftStore.ts` is the public entry point. Its original
+exports and conflict error identity remain stable; callers and the direct
+editor-route connection warmup use the same entry.
+
+| Module under `src/editorDraft/` | Responsibility |
+| --- | --- |
+| `format.ts` | Storage keys, schema/record versions, types, conflict error. |
+| `validation.ts` | Existing scene and stored-record validation, including legacy optional fields. |
+| `assetRegistry.ts` | One shared Blob/URL registry, staged/history/save leases, hydration, asset references and serialization. |
+| `navigation.ts` | One detached handoff, dirty snapshot, flush tracking and beforeunload guard; adoption coordinates with the registry. |
+| `database.ts` | Connection warmup, authoritative reads, atomic optimistic-revision writes and post-commit legacy mirror. |
+| `recovery.ts` | Legacy read/mirror and revision-matched metadata checkpoint. |
+
+The entry-point loader selects a source in the existing order: wait for
+the captured detached flush if present, re-read the current handoff, then
+read IndexedDB, apply a matching checkpoint, or fall back to legacy only
+when no authoritative record exists. Only a selected persisted scene
+hydrates its assets. The ordinary load path has no additional asynchronous
+handoff boundary. The database save retains its original synchronous pin
+before the first await, one transaction over documents and assets, and
+finally releases the pin. A newly mounted editor transfers staging
+ownership before releasing a recovered navigation lease; partial adoption
+never releases the handoff.
+
+No storage migration, new persistence engine, dependency, or UI change
+is part of this decomposition. The tests for asset leases, warm connections
+and validation continue to exercise the original public entry point.
+Additional asset regressions cover complete multi-image adoption and
+re-reading the latest retained scene after a detached flush.
+
 ## Limits and known constraints
 
 - IndexedDB durability ultimately depends on the browser and storage quota.
@@ -72,7 +104,7 @@ rendering. Those have separate owners and tests.
 - This phase preserves the existing single-draft behavior. It is **not**
   multi-document or per-account persistence.
 
-## Local-only validation (do not start CI)
+## Local validation
 
 Run against the newest main before opening/merging:
 
@@ -82,6 +114,7 @@ npm run typecheck
 npm run lint
 npm run test:unit
 npx playwright test tests/e2e/editor-draft-safety.spec.ts
+npx playwright test tests/e2e/editor-route-draft-safety.spec.ts
 npx playwright test tests/e2e/editor-smoke.spec.ts
 npm run build
 ```
