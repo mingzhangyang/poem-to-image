@@ -2,6 +2,7 @@ import { useContext, useState } from 'react';
 import { ChevronDown, ChevronUp, Flower2 } from 'lucide-react';
 import { getDuplicatePosition, getOrnamentAnchorPosition } from '../../ornaments/placement';
 import { OrnamentSelection } from '../../ornaments/selection';
+import { ElementSelectionContext } from '../../elementSelection';
 import manifest from '../../ornaments/manifest.json';
 import { getOrnamentName, ORNAMENT_CATEGORIES, ORNAMENT_MOODS, type OrnamentManifestItem } from '../../ornaments/taxonomy';
 import type { DecorationsSectionProps, LogoConfig, TranslateFn } from '../../types';
@@ -100,6 +101,7 @@ export function OrnamentLibrary({ t, decorations }: OrnamentLibraryProps) {
 /** Existing ornament selection and properties, independent of gallery visibility. */
 export function PlacedOrnamentControls({ t, decorations }: OrnamentLibraryProps) {
   const [selected, setSelected] = useContext(OrnamentSelection);
+  const { select: selectElement } = useContext(ElementSelectionContext);
   const layers = decorations.logos.filter(item => item.ornamentId);
   const active = layers.find(item => item.id === selected) ?? layers.at(-1);
   const name = (ornamentId: string) => getOrnamentName(ornamentId, decorations.language);
@@ -112,14 +114,14 @@ export function PlacedOrnamentControls({ t, decorations }: OrnamentLibraryProps)
   }
   if (!active) return null;
   return (
-    <div className="space-y-2">
+    <div data-element-kind="ornament" data-element-id={active.id} className="space-y-2">
       <div aria-live="polite" className="space-y-1 text-xs text-(--app-accent-500) empty:hidden">
         {layers.length > 2 && <p>{t('ornamentsHintFew')}</p>}
         {layers.length > 4 && <p>{t('ornamentsHintMany')}</p>}
       </div>
       {active ? (
         <div className="app-soft-surface space-y-2 rounded-lg p-3 text-xs text-(--app-accent-700)">
-          <select className="app-select w-full text-sm" aria-label={t('placedOrnaments')} value={active.id} onChange={event => setSelected(event.target.value)}>
+          <select className="app-select w-full text-sm" aria-label={t('placedOrnaments')} value={active.id} onChange={event => { setSelected(event.target.value); selectElement({ kind: 'ornament', id: event.target.value }); }}>
             {layers.map((layer, index) => (
               <option key={layer.id} value={layer.id}>{index + 1}. {name(layer.ornamentId!)}</option>
             ))}

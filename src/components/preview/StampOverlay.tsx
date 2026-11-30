@@ -1,3 +1,5 @@
+import { useContext } from 'react';
+import { ElementSelectionContext } from '../../elementSelection';
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, RefObject } from 'react';
 import {
@@ -42,6 +44,7 @@ function getFrameStyle(stamp: StampConfig): CSSProperties {
 }
 
 export function StampOverlay({ ariaLabel, frameRef, stamp, effectiveScale, isPinching = false, onStampChange, onInteractionStart, onInteractionEnd }: StampOverlayProps) {
+  const { select: selectElement } = useContext(ElementSelectionContext);
   const [livePosition, setLivePosition] = useState({ positionX: stamp.positionX, positionY: stamp.positionY });
   const isDraggingRef = useRef(false);
   const beginPointerInteraction = usePreviewPointerInteraction(onInteractionStart, onInteractionEnd);
@@ -132,6 +135,7 @@ export function StampOverlay({ ariaLabel, frameRef, stamp, effectiveScale, isPin
 
     event.preventDefault();
     event.stopPropagation();
+    selectElement({ kind: 'stamp', id: 'stamp' });
     const startPosition = livePosition;
     const startX = event.clientX;
     const startY = event.clientY;
@@ -187,7 +191,8 @@ export function StampOverlay({ ariaLabel, frameRef, stamp, effectiveScale, isPin
       <div
         ref={stampRef}
         onPointerDown={handlePointerDown}
-        onKeyDown={handleKeyboardMove}
+        onFocus={() => selectElement({ kind: 'stamp', id: 'stamp' })}
+      onKeyDown={handleKeyboardMove}
         tabIndex={0}
         aria-label={ariaLabel}
         className="pointer-events-auto relative cursor-move touch-none select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(20, 169, 155,0.45)]"

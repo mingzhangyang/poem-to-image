@@ -15,7 +15,7 @@ export function SignatureList({ t, decorations }: SignatureListProps) {
     <div className="space-y-3">
       <div className="text-xs font-medium text-(--app-accent-500) uppercase tracking-wider">{t('signatures')}</div>
       {decorations.signatures.map((sig) => (
-        <div key={sig.id} className="app-soft-surface p-3 rounded-lg space-y-2">
+        <div key={sig.id} data-element-kind="signature" data-element-id={sig.id} className="app-soft-surface p-3 rounded-lg space-y-2">
           <div className="flex items-center gap-2">
             <input
               type="text"

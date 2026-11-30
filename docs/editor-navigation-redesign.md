@@ -341,4 +341,9 @@ Moved the existing BorderControls into CanvasSizePanel on desktop and mobile. Th
 
 ## P3-C implementation
 
-Elements now presents add actions (including the existing single-seal toggle), the ornament asset library, and added objects with their existing type-specific property editors. Placed ornament controls remain accessible when the gallery is collapsed. Eight locales updated; no changes to stored objects, rendering order or seal capabilities. P3-D unified canvas selection remains separate. CI and device acceptance pending.
+Elements now presents add actions (including the existing single-seal toggle), the ornament asset library, and added objects with their existing type-specific property editors. Placed ornament controls remain accessible when the gallery is collapsed. Eight locales updated; no changes to stored objects, rendering order or seal capabilities. P3-D adds canvas selection and control navigation. CI and device acceptance pending.
+
+
+## P3-D implementation
+
+Canvas selection of a seal, custom text, signature, uploaded image or ornament reveals and scrolls to its existing editor on desktop without moving keyboard focus. On mobile, selection leaves the drawer closed and exposes an explicit edit action. This uses transient UI state; rendering, object data, history and export are unchanged. The selected object is checked against the current document before offering the mobile action. Automated desktop and mobile browser coverage exercises selection and drawer behavior; physical-device acceptance remains outstanding.

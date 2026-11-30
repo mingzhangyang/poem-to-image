@@ -1,3 +1,4 @@
+import { ElementSelectionContext } from '../../elementSelection';
 import { getOrnamentContentBox } from '../../ornaments/contentBox';
 import { OrnamentSelection } from '../../ornaments/selection';
 import { useContext, useEffect, useRef, useState } from 'react';
@@ -29,6 +30,7 @@ interface LogoOverlayProps {
 }
 
 export const LogoOverlay: FC<LogoOverlayProps> = ({ ariaLabel, sizeLabel, effectiveScale, frameRef, logo, onLogoChange, onInteractionStart, onInteractionEnd }) => {
+  const { select: selectElement } = useContext(ElementSelectionContext);
   const [livePosition, setLivePosition] = useState({ positionX: logo.positionX, positionY: logo.positionY });
   const [resizingTo, setResizingTo] = useState<number | null>(null);
   const [selectedOrnamentId, selectOrnament] = useContext(OrnamentSelection);
@@ -68,6 +70,7 @@ export const LogoOverlay: FC<LogoOverlayProps> = ({ ariaLabel, sizeLabel, effect
 
     event.preventDefault();
     event.stopPropagation();
+    selectElement({ kind: logo.ornamentId ? 'ornament' : 'logo', id: logo.id });
     if (logo.ornamentId) selectOrnament(logo.id);
     const startPosition = livePosition;
     const startX = event.clientX;
@@ -191,7 +194,7 @@ export const LogoOverlay: FC<LogoOverlayProps> = ({ ariaLabel, sizeLabel, effect
       style={style}
       onPointerDown={handlePointerDown}
       onKeyDown={handleKeyboardMove}
-      onFocus={() => { if (logo.ornamentId) selectOrnament(logo.id); }}
+      onFocus={() => { if (logo.ornamentId) selectOrnament(logo.id); selectElement({ kind: logo.ornamentId ? 'ornament' : 'logo', id: logo.id }); }}
       tabIndex={0}
       aria-label={ariaLabel}
       className="group absolute touch-none select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(20, 169, 155,0.45)]"

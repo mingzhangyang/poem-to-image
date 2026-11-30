@@ -376,6 +376,7 @@ const fr: TranslationMessages = {
     addTextShort: "Texte",
     imageShort: "Image",
     elementLibrary: "Bibliothèque de ressources",
+    editSelectedElement: "Modifier l’élément sélectionné",
     placedElements: "Éléments ajoutés",
     noPlacedElements: "Aucun élément pour le moment",
     addElements: "Ajouter des éléments",

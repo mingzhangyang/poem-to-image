@@ -1,3 +1,5 @@
+import { useContext } from 'react';
+import { ElementSelectionContext } from '../../elementSelection';
 import { useEffect, useRef, useState } from 'react';
 import type {
   CSSProperties,
@@ -34,6 +36,7 @@ export const SignatureOverlay: FC<SignatureOverlayProps> = ({
   onInteractionStart,
   onInteractionEnd,
 }) => {
+  const { select: selectElement } = useContext(ElementSelectionContext);
   const [livePosition, setLivePosition] = useState({
     positionX: signature.positionX,
     positionY: signature.positionY,
@@ -98,6 +101,7 @@ export const SignatureOverlay: FC<SignatureOverlayProps> = ({
 
     event.preventDefault();
     event.stopPropagation();
+    selectElement({ kind: 'signature', id: signature.id });
     const startPosition = livePosition;
     const startX = event.clientX;
     const startY = event.clientY;
@@ -157,6 +161,7 @@ export const SignatureOverlay: FC<SignatureOverlayProps> = ({
       ref={signatureRef}
       style={style}
       onPointerDown={handlePointerDown}
+      onFocus={() => selectElement({ kind: 'signature', id: signature.id })}
       onKeyDown={handleKeyboardMove}
       tabIndex={0}
       aria-label={ariaLabel}

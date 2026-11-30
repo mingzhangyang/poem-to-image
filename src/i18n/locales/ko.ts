@@ -376,6 +376,7 @@ const ko: TranslationMessages = {
     addTextShort: "텍스트",
     imageShort: "이미지",
     elementLibrary: "소재 라이브러리",
+    editSelectedElement: "선택한 요소 편집",
     placedElements: "추가된 요소",
     noPlacedElements: "아직 요소가 없습니다",
     addElements: "요소 추가",

@@ -383,6 +383,7 @@ const en = {
     opacity: "Opacity",
     uploadLogo: "Upload Logo",
     elementLibrary: "Asset library",
+    editSelectedElement: "Edit selected element",
     placedElements: "Added elements",
     noPlacedElements: "No elements yet",
     addElements: "Add elements",

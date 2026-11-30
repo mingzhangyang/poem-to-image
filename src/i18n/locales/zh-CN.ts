@@ -374,6 +374,7 @@ const zhCN: TranslationMessages = {
     opacity: "不透明度",
     uploadLogo: "上传Logo",
     elementLibrary: "素材库",
+    editSelectedElement: "编辑选中元素",
     placedElements: "已添加元素",
     noPlacedElements: "尚未添加元素",
     addElements: "添加元素",

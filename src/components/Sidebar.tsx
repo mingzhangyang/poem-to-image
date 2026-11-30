@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ElementSelectionContext } from '../elementSelection';
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Ellipsis, X } from 'lucide-react';
 import { EditorRouteLink } from './sidebar/EditorRouteLink';
@@ -67,6 +68,7 @@ export function Sidebar({
   canLeaveEditor,
   saveNotice,
 }: SidebarProps & { canLeaveEditor: () => boolean; saveNotice?: ReactNode }) {
+  const { editRequest } = useContext(ElementSelectionContext);
   const [activeMobilePanel, setActiveMobilePanel] = useState<MobilePanel | null>(null);
   const [isDesktop, setIsDesktop] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
   const templateSession = useTemplatePanelSession();
@@ -107,6 +109,12 @@ export function Sidebar({
       setActiveMobilePanel('content');
     }
   }, [isDesktop, editorOpenRequestId]);
+
+  useEffect(() => {
+    if (editRequest > 0 && !window.matchMedia('(min-width: 1024px)').matches) {
+      setActiveMobilePanel('elements');
+    }
+  }, [editRequest]);
 
   const openMobilePanel = (destination: MobilePanel) => {
     setActiveMobilePanel(destination);

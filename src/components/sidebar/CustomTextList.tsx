@@ -15,7 +15,7 @@ export function CustomTextList({ t, decorations }: CustomTextListProps) {
     <div className="space-y-3">
       <div className="text-xs font-medium text-(--app-accent-500) uppercase tracking-wider">{t('customTexts')}</div>
       {decorations.customTexts.map((customText) => (
-        <div key={customText.id} className="app-soft-surface p-3 rounded-lg space-y-2">
+        <div key={customText.id} data-element-kind="text" data-element-id={customText.id} className="app-soft-surface p-3 rounded-lg space-y-2">
           <div className="flex items-center gap-2">
             <input
               type="text"

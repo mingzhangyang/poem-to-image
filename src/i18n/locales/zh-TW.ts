@@ -374,6 +374,7 @@ const zhTW: TranslationMessages = {
     opacity: "不透明度",
     uploadLogo: "上傳 Logo",
     elementLibrary: "素材庫",
+    editSelectedElement: "編輯選取的元素",
     placedElements: "已加入元素",
     noPlacedElements: "尚未加入元素",
     addElements: "新增元素",

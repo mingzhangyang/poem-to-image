@@ -1,3 +1,5 @@
+import { useContext } from 'react';
+import { ElementSelectionContext } from '../../elementSelection';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   FC,
@@ -65,6 +67,7 @@ const DraggableCustomTextItem: FC<DraggableCustomTextItemProps> = ({
   onInteractionStart,
   onInteractionEnd,
 }) => {
+  const { select: selectElement } = useContext(ElementSelectionContext);
   const textBoxRef = useRef<HTMLDivElement>(null);
   const beginPointerInteraction = usePreviewPointerInteraction(onInteractionStart, onInteractionEnd);
   const [livePosition, setLivePosition] = useState({ positionX: customText.positionX, positionY: customText.positionY });
@@ -114,6 +117,7 @@ const DraggableCustomTextItem: FC<DraggableCustomTextItemProps> = ({
 
     event.preventDefault();
     event.stopPropagation();
+    selectElement({ kind: 'text', id: customText.id });
     onCustomTextSelect(customText.id);
     const startPosition = livePosition;
     const startX = event.clientX;
@@ -253,7 +257,7 @@ const DraggableCustomTextItem: FC<DraggableCustomTextItemProps> = ({
       <div
         onPointerDown={handlePointerDown}
         onKeyDown={handleKeyboardMove}
-        onFocus={() => onCustomTextSelect(customText.id)}
+        onFocus={() => { onCustomTextSelect(customText.id); selectElement({ kind: 'text', id: customText.id }); }}
         tabIndex={0}
         aria-label={ariaLabel}
         className="pointer-events-auto relative cursor-move touch-none select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(20, 169, 155,0.45)]"
