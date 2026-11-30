@@ -3,7 +3,6 @@ import { expect, test } from '@playwright/test';
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('poem-to-image.language', 'en');
-    localStorage.setItem('poem-to-image.onboarding-dismissed', 'true');
   });
 });
 
@@ -47,4 +46,31 @@ test('signed-out account and about page link to public pricing', async ({ page }
     await page.goto(path);
     await expect(page.getByRole('link', { name: 'Pricing', exact: true })).toHaveAttribute('href', '/pricing');
   }
+});
+
+test('onboarding pricing link is public and preserves normal editor navigation', async ({ page }) => {
+  await page.route('**/api/billing/packages', route => route.fulfill({ json: { packages } }));
+  await page.goto('/');
+  const dialog = page.locator('dialog[aria-labelledby="onboarding-modal-title"]');
+  await expect(dialog).toBeVisible();
+  const pricing = dialog.locator('a[href="/pricing"]');
+  await expect(pricing).toBeVisible();
+  await pricing.click();
+  await expect(page).toHaveURL(/\/pricing$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Pricing' })).toBeVisible();
+});
+
+test('simplified Chinese pricing is localized without changing USD checkout prices', async ({ page }) => {
+  await page.route('**/api/billing/packages', route => route.fulfill({ json: { packages } }));
+  await page.goto('/pricing');
+  await expect(page.getByRole('heading', { level: 1, name: 'Pricing' })).toBeVisible();
+  await page.evaluate(() => {
+    localStorage.setItem('poem-to-image.language', 'zh-CN');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'poem-to-image.language', newValue: 'zh-CN' }));
+  });
+  await expect(page.getByRole('heading', { level: 1, name: '定价' })).toBeVisible();
+  await expect(page.getByText('$2.49', { exact: true })).toBeVisible();
+  await expect(page.getByText('23 张', { exact: true })).toBeVisible();
+  await expect(page.getByText(/不自动续费/)).toBeVisible();
+  await expect(page).toHaveTitle('定价 – InkPoem');
 });

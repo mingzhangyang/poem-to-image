@@ -64,6 +64,15 @@ for (const entry of [
   { name: 'share', path: '/s/' + id, heading: title, maxWidth: 1024 },
 ]) {
   test(`shared page chrome: ${entry.name}`, async ({ page }, testInfo) => {
+    if (entry.name === 'pricing') {
+      await page.route('**/api/billing/packages', route => route.fulfill({
+        json: { packages: [
+          { id: 'starter', name: 'Starter', credits: 20, priceCents: 199, currency: 'usd' },
+          { id: 'pro', name: 'Pro', credits: 54, priceCents: 499, currency: 'usd' },
+          { id: 'plus', name: 'Plus', credits: 112, priceCents: 999, currency: 'usd' },
+        ] },
+      }));
+    }
     await page.goto(entry.path, { waitUntil: 'domcontentloaded' });
     const heading = page.getByRole('heading', { name: entry.heading, level: 1, exact: true });
     await expect(heading).toBeVisible();
@@ -93,6 +102,12 @@ for (const entry of [
     if (entry.name === 'library') {
       await expect(main.getByText('No saved shares yet.', { exact: true })).toBeVisible();
       await expect(main.getByText('Loaded 0 artworks', { exact: true })).toHaveCount(0);
+    }
+    if (entry.name === 'pricing') {
+      await expect(main.getByText('$1.99', { exact: true })).toBeVisible();
+      await expect(main.getByText('$4.99', { exact: true })).toBeVisible();
+      await expect(main.getByText('$9.99', { exact: true })).toBeVisible();
+      await expectInsideMain(main.locator('article'));
     }
     // Capture comparable review images at the configured project viewport.
     await page.evaluate(() => document.fonts.ready);
