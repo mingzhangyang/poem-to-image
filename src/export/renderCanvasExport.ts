@@ -212,8 +212,8 @@ function drawStructuredPoem(ctx: CanvasRenderingContext2D, scene: CanvasExportSc
     ctx.globalAlpha = section.opacity;
     ctx.fillStyle = typography.textColor;
     ctx.font = section.fontWeight === 400
-      ? `${section.fontSize}px ${typography.fontFamily}`
-      : `${section.fontWeight} ${section.fontSize}px ${typography.fontFamily}`;
+      ? `${section.fontSize}px ${section.fontFamily}`
+      : `${section.fontWeight} ${section.fontSize}px ${section.fontFamily}`;
     ctx.textAlign = section.layout.writingMode === 'vertical-rl' ? 'center' : 'left';
     ctx.textBaseline = section.layout.writingMode === 'vertical-rl' ? 'middle' : 'top';
     drawTextLayout(ctx, section.layout, section.letterSpacing, startX + section.x, startY + section.y);
@@ -365,6 +365,14 @@ export async function renderCanvasExport(inputScene: CanvasExportScene, options:
   ].join('\n');
   await Promise.all(getPoemFontWeights(scene.typography.poemStyle, getFontWeight(scene.typography.fontWeight))
     .map((weight) => ensureFontReady(scene.typography.fontFamily, primaryText, weight)));
+  const sectionFonts = [
+    [scene.typography.poemStyle.titleFontFamily, scene.typography.poem.title],
+    [scene.typography.poemStyle.bodyFontFamily, scene.typography.poem.body],
+    [scene.typography.poemStyle.authorFontFamily, scene.typography.poem.author],
+  ].flatMap(([family, text]) => family
+    ? getPoemFontWeights(scene.typography.poemStyle, getFontWeight(scene.typography.fontWeight))
+      .map((weight) => ensureFontReady(family, text || '', weight)) : []);
+  if (sectionFonts.length) await Promise.all(sectionFonts);
   await Promise.all(scene.decorations.customTexts
     .filter(item => item.fontFamily && item.fontFamily !== scene.typography.fontFamily)
     .map(item => ensureFontReady(item.fontFamily, item.text)));

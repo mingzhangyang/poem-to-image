@@ -6,6 +6,7 @@ export interface StructuredPoemSectionLayout {
   key: 'title' | 'body' | 'author' | 'sourceNote';
   layout: TextLayoutResult;
   fontSize: number;
+  fontFamily: string;
   fontWeight: FontWeight;
   lineHeight: number;
   letterSpacing: number;
@@ -297,6 +298,9 @@ export function createStructuredPoemLayout({
   measurerFactory,
 }: CreateStructuredPoemLayoutParams): StructuredPoemLayout {
   const sections = createSectionSpecs(poem, poemStyle, placeholder, writingMode, fontSize, fontWeight).map((section) => {
+    const sectionFont = section.key === 'title' ? poemStyle.titleFontFamily || fontFamily
+      : section.key === 'body' ? poemStyle.bodyFontFamily || fontFamily
+      : section.key === 'author' ? poemStyle.authorFontFamily || fontFamily : fontFamily;
     const layout = createTextLayout(
       {
         text: section.text,
@@ -316,12 +320,13 @@ export function createStructuredPoemLayout({
             : undefined,
       },
       measurerFactory
-        ? measurerFactory(fontFamily, section.fontSize, section.fontWeight)
-        : createCanvasTextMeasurer(fontFamily, section.fontSize, undefined, section.fontWeight),
+        ? measurerFactory(sectionFont, section.fontSize, section.fontWeight)
+        : createCanvasTextMeasurer(sectionFont, section.fontSize, undefined, section.fontWeight),
     );
 
     return {
       ...section,
+      fontFamily: sectionFont,
       layout,
       x: 0,
       y: 0,

@@ -312,6 +312,8 @@ const fr: TranslationMessages = {
     geminiTip: "Idéal quand vous savez déjà l'ambiance et souhaitez un résultat plus soigné.",
     openaiTip: "Idéal pour trouver rapidement une direction avant d'affiner.",
     typography: "Typographie",
+    fontMasa: "Masa Font",
+    fontBakudai: "Bakudai Font",
     fontFamily: "Police",
     fontWeight: "Graisse du texte",
     weightRegular: "Normal",

@@ -321,6 +321,8 @@ const en = {
     geminiTip: "Best when you already know the mood and want a more polished result.",
     openaiTip: "Best when you want a quick direction before refining.",
     typography: "Typography",
+    fontMasa: "Masa Font",
+    fontBakudai: "Bakudai Font",
     fontFamily: "Font Family",
     fontWeight: "Font Weight",
     weightRegular: "Regular",

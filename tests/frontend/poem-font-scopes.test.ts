@@ -103,3 +103,23 @@ test('global font weight and per-section overrides are used in text measurements
   delete legacy.titleFontWeight;
   assert.equal(normalizePoemLayerStyle(legacy).titleFontWeight, 'inherit');
 });
+
+test('section font overrides control measurement and layout in both writing directions', () => {
+  const style = normalizePoemLayerStyle({ titleFontFamily: 'Masa', bodyFontFamily: 'Bakudai', authorFontFamily: 'Masa' });
+  for (const writingMode of ['horizontal-tb', 'vertical-rl'] as const) {
+    const measured: string[] = [];
+    const layout = createStructuredPoemLayout({
+      poem, poemStyle: style, placeholder: '', writingMode, fontFamily: 'serif', fontSize: 32,
+      columns: 2, columnGap: 12, wrapWidth: 500,
+      measurerFactory: (family, px) => {
+        measured.push(family);
+        return { measureText: (text) => ({ width: text.length * px, actualBoundingBoxLeft: 0,
+          actualBoundingBoxRight: px, actualBoundingBoxAscent: px * 0.8, actualBoundingBoxDescent: px * 0.2 }) };
+      },
+    });
+    assert.deepEqual(Object.fromEntries(layout.sections.map(s => [s.key, s.fontFamily])),
+      { title: 'Masa', author: 'Masa', body: 'Bakudai', sourceNote: 'serif' });
+    assert.deepEqual(measured, layout.sections.map(s => s.fontFamily));
+    assert.equal(isSamePoemLayerStyle(style, DEFAULT_POEM_STYLE), false);
+  }
+});

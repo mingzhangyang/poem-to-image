@@ -663,3 +663,33 @@ test('vertical poem blocks export from right to left, then top to bottom', async
   assert.ok(positions[2][1] > positions[0][1] + 40);
   assert.equal(positions[2][1], positions[3][1]);
 });
+
+test('export waits for independent section font glyphs and uses the chosen family', async () => {
+  const base = makeScene();
+  const documentFonts = (globalThis as { document: { fonts: { load: (face: string, text: string) => Promise<unknown[]> } } }).document.fonts;
+  const originalLoad = documentFonts.load;
+  let release!: () => void;
+  let requested = false;
+  documentFonts.load = (face, text) => {
+    if (face.includes('Section Font') && text === '山居') {
+      requested = true;
+      return new Promise(resolve => { release = () => resolve([]); });
+    }
+    return Promise.resolve([]);
+  };
+  try {
+    const task = renderCanvasExport(makeScene({ typography: {
+      ...base.typography,
+      poem: { title: '山居', body: '春', author: '', sourceNote: '' },
+      poemStyle: { ...base.typography.poemStyle, titleFontFamily: '"Section Font", serif' },
+    } }));
+    for (let i = 0; i < 20 && !requested; i++) await Promise.resolve();
+    assert.ok(requested);
+    assert.equal(createdContexts[0].trace.some(op => op.op === 'fillText'), false);
+    release();
+    await task;
+    assert.ok(createdContexts[0].trace.some(op => op.op === 'fillText' && String(op.args[3]).includes('Section Font')));
+  } finally {
+    documentFonts.load = originalLoad;
+  }
+});

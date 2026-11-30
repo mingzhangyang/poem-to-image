@@ -378,6 +378,9 @@ export interface PoemAutofillSuggestion extends PoemContentData {
 export type PoemSectionPlacement = 'before-body' | 'after-body' | 'after-author';
 
 export interface PoemLayerStyle {
+  titleFontFamily?: string;
+  bodyFontFamily?: string;
+  authorFontFamily?: string;
   titleScale: number;
   /** Inherits global poem weight until explicitly overridden. */
   titleFontWeight?: FontWeight | 'inherit';

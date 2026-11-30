@@ -147,6 +147,9 @@ export function PoemContent({
   }, [writingMode, liveBoxWidth, frameSize.width]);
   const poemPlaceholder = t('poemPlaceholder');
   const fontRevision = useFontLayoutRevision(fontFamily, getPlainPoemText(poem), getPoemFontWeights(poemStyle, fontWeight));
+  const titleFontRevision = useFontLayoutRevision(poemStyle.titleFontFamily || '', poem.title);
+  const bodyFontRevision = useFontLayoutRevision(poemStyle.bodyFontFamily || '', poem.body);
+  const authorFontRevision = useFontLayoutRevision(poemStyle.authorFontFamily || '', poem.author);
   const poemLayout = useMemo(
     () => createStructuredPoemLayout({
       poem,
@@ -171,7 +174,7 @@ export function PoemContent({
       columnCount,
       columnGap,
       poemWrapWidth,
-      fontRevision,
+      fontRevision, titleFontRevision, bodyFontRevision, authorFontRevision,
     ],
   );
 
@@ -508,7 +511,7 @@ export function PoemContent({
                 >
                   <TextLayoutBlock
                     layout={section.layout}
-                    fontFamily={fontFamily}
+                    fontFamily={section.fontFamily}
                     fontSize={section.fontSize}
                     fontWeight={section.fontWeight}
                     color={textColor}

@@ -312,6 +312,8 @@ const ja: TranslationMessages = {
     geminiTip: "イメージが固まっており、より洗練された結果を求めるときに最適です。",
     openaiTip: "まず方向性を確認したいときに最適です。",
     typography: "タイポグラフィ",
+    fontMasa: "正風毛筆",
+    fontBakudai: "莫大毛筆",
     fontFamily: "フォント",
     fontWeight: "文字の太さ",
     weightRegular: "標準",

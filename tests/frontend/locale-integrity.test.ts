@@ -13,6 +13,8 @@ const locales = { de, es, fr, ja, ko, 'zh-CN': zhCN, 'zh-TW': zhTW } as const;
 
 const allowedEnglishMatches: Record<keyof typeof locales, ReadonlySet<string>> = {
   de: new Set([
+    // Official font names are proper names.
+    'fontMasa', 'fontBakudai',
     // "Global" is also a natural localized typography scope label.
     'typographyGlobal',
     'appTitle', 'templateModernMinimal', 'templateCyberpunk', 'templateSeriesEditorial',
@@ -21,6 +23,7 @@ const allowedEnglishMatches: Record<keyof typeof locales, ReadonlySet<string>> =
     'exportTargetStory', 'exportQualityStandard', 'exportQualityUltraHd', 'quickExport', 'credits',
   ]),
   es: new Set([
+    'fontMasa', 'fontBakudai',
     // "Global" is also a natural localized typography scope label.
     'typographyGlobal',
     'appTitle', 'templateCyberpunk', 'horizontal', 'vertical', 'borderDouble', 'borderFractal',
@@ -28,6 +31,7 @@ const allowedEnglishMatches: Record<keyof typeof locales, ReadonlySet<string>> =
     'exportTargetStory', 'exportQualityStandard', 'exportQualityUltraHd', 'contact', 'signatureColor',
   ]),
   fr: new Set([
+    'fontMasa', 'fontBakudai',
     // "Global" is also a natural localized typography scope label.
     'typographyGlobal',
     'appTitle', 'templateCyberpunk', 'bgTransparent', 'bgImage', 'horizontal',

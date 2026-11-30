@@ -1,5 +1,5 @@
 import { ArrowDownToLine, ArrowUpToLine, ChevronDown, ChevronUp, Text, TextCursorInput, Trash2 } from 'lucide-react';
-import { getAllFontOptions } from '../../fontOptions';
+import { BAKUDAI_FONT, MASA_FONT, getAllFontOptions } from '../../fontOptions';
 import type { DecorationsSectionProps, TranslateFn } from '../../types';
 
 interface CustomTextListProps {
@@ -42,7 +42,7 @@ export function CustomTextList({ t, decorations }: CustomTextListProps) {
               })}>
               <option value="">{t('fontUseCard')}</option>
               {getAllFontOptions().map((font) => (
-                <option key={font.value} value={font.value}>{font.label}</option>
+                <option key={font.value} value={font.value}>{font.value === MASA_FONT ? t('fontMasa') : font.value === BAKUDAI_FONT ? t('fontBakudai') : font.label}</option>
               ))}
             </select>
           </div>

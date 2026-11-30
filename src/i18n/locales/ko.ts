@@ -312,6 +312,8 @@ const ko: TranslationMessages = {
     geminiTip: "분위기를 이미 알고 더 완성도 높은 결과를 원할 때 최적입니다.",
     openaiTip: "방향성을 빠르게 잡고 싶을 때 최적입니다.",
     typography: "타이포그래피",
+    fontMasa: "마사 붓글씨",
+    fontBakudai: "바쿠다이 붓글씨",
     fontFamily: "글꼴",
     fontWeight: "글자 굵기",
     weightRegular: "보통",
