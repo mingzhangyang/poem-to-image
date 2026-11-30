@@ -101,7 +101,8 @@ CREATE TABLE IF NOT EXISTS shared_artworks (
   gallery_reviewed_at TEXT,
   owner_user_id TEXT,
   gallery_review_generation INTEGER NOT NULL DEFAULT 0,
-  gallery_moderation_hold INTEGER NOT NULL DEFAULT 0 CHECK (gallery_moderation_hold IN (0, 1))
+  gallery_moderation_hold INTEGER NOT NULL DEFAULT 0 CHECK (gallery_moderation_hold IN (0, 1)),
+  thumbnail_ready INTEGER NOT NULL DEFAULT 0 CHECK (thumbnail_ready IN (0, 1))
 );
 
 CREATE TABLE IF NOT EXISTS rate_limits (

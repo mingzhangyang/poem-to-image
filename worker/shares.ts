@@ -22,6 +22,7 @@ interface ShareRecord {
   image_key: string;
   image_type: string;
   card_key: string;
+  thumbnail_ready: number;
   created_at: string;
   expiry_policy: ShareExpiry;
   expires_at: string | null;
@@ -65,7 +66,7 @@ export async function getShareReadiness(request: Request, env: WorkerEnv): Promi
     // a column required by publish/revoke/maintenance is absent. Keep this
     // aligned with the full 0005 migration, including cleanup columns.
     await env.DB.prepare(
-      `SELECT id, title, author, image_key, image_type, card_key,
+      `SELECT id, title, author, image_key, image_type, card_key, thumbnail_ready,
               delete_token_hash, content_fingerprint, created_at,
               published_at, revoked_at, assets_deleted_at, expiry_policy, expires_at,
               gallery_status, gallery_requested_at, gallery_listed_at, gallery_reviewed_at,
@@ -151,7 +152,7 @@ function publicShare(request: Request, row: ShareRecord) {
 async function lookupShare(db: D1Database, id: string): Promise<ShareRecord | null> {
   if (!isShareId(id)) return null;
   return db.prepare(
-    `SELECT id, title, author, image_key, image_type, card_key, created_at, expiry_policy, expires_at
+    `SELECT id, title, author, image_key, image_type, card_key, thumbnail_ready, created_at, expiry_policy, expires_at
      FROM shared_artworks WHERE id = ? AND published_at IS NOT NULL AND revoked_at IS NULL
        AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)`,
   ).bind(id).first<ShareRecord>();
@@ -162,8 +163,8 @@ function notFound() {
 }
 
 // Derived from the already durably tracked, unique card key. This keeps
-// thumbnail uploads, orphan attempts and revocation in the same lifecycle
-// without a new database column or migration.
+// thumbnail uploads, orphan attempts and revocation in the same lifecycle.
+// D1 tracks confirmed availability separately from the deterministic cleanup key.
 function thumbnailKey(cardKey: string): string {
   return cardKey + '.thumb.jpg';
 }
@@ -377,17 +378,25 @@ export async function publishShare(request: Request, env: WorkerEnv): Promise<Re
   try {
     await env.ARTWORKS.put(imageKey, artworkBytes, { httpMetadata: { contentType: artwork.type } });
     await env.ARTWORKS.put(cardKey, cardBytes, { httpMetadata: { contentType: 'image/jpeg' } });
+    let thumbnailReady = 0;
     if (thumbnailBytes) {
-      await env.ARTWORKS.put(thumbnailKey(cardKey), thumbnailBytes, { httpMetadata: { contentType: 'image/jpeg' } });
+      try {
+        await env.ARTWORKS.put(thumbnailKey(cardKey), thumbnailBytes, { httpMetadata: { contentType: 'image/jpeg' } });
+        thumbnailReady = 1;
+      } catch (error) {
+        // Optional derivative failure must not invalidate the required snapshot.
+        // Even an ambiguous PUT retains its deterministic cleanup key.
+        logError('share.thumbnail_upload_failed', error, { id, attempt });
+      }
     }
     finalizationAttempted = true;
     const finalized = await env.DB.prepare(
       `UPDATE shared_artworks
-       SET image_key = ?, image_type = ?, card_key = ?, published_at = CURRENT_TIMESTAMP
+       SET image_key = ?, image_type = ?, card_key = ?, thumbnail_ready = ?, published_at = CURRENT_TIMESTAMP
        WHERE id = ? AND published_at IS NULL AND revoked_at IS NULL
          AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)
          AND delete_token_hash = ? AND content_fingerprint = ?`,
-    ).bind(imageKey, artwork.type, cardKey, id, deleteHash, fingerprint).run();
+    ).bind(imageKey, artwork.type, cardKey, thumbnailReady, id, deleteHash, fingerprint).run();
     if (finalized.meta.changes === 1) {
       await forgetAttempt();
       return successfulPublication(request, id, deleteToken, 201);
@@ -636,13 +645,13 @@ export async function getShareImage(request: Request, env: WorkerEnv, id: string
   const row = await lookupShare(env.DB, id);
   if (!row) return notFound();
   const read = (key: string) => request.method === 'HEAD' ? env.ARTWORKS.head(key) : env.ARTWORKS.get(key);
-  const key = variant === 'card' ? row.card_key : variant === 'thumb' ? thumbnailKey(row.card_key) : row.image_key;
-  let type = variant === 'image' ? row.image_type : 'image/jpeg';
+  const useThumbnail = variant === 'thumb' && row.thumbnail_ready === 1;
+  const key = variant === 'card' ? row.card_key : useThumbnail ? thumbnailKey(row.card_key) : row.image_key;
+  let type = variant === 'card' || useThumbnail ? 'image/jpeg' : row.image_type;
   let object = await read(key);
-  if (!object && variant === 'thumb') {
-    // Previously published snapshots have no derivative. Serve the original
-    // with its real content type, preserving the existing collection layout
-    // and avoiding a second browser request or a redirect to a stale cache.
+  if (!object && useThumbnail) {
+    // A confirmed derivative may still be missing in R2. Only then fall back.
+    // Legacy and failed-thumbnail shares go directly to the original.
     object = await read(row.image_key);
     type = row.image_type;
   }

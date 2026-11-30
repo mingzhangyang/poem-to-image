@@ -124,9 +124,39 @@ test('account artworks render before slow local ownership reconciliation', async
   }
 });
 
-test('collection requests thumbnails, reserves eager priority for first row, and opens original in detail', async ({ page }) => {
+test('slow ownership reconciliation preserves early collection focus and scroll', async ({ page }) => {
   await setUp(page, true);
-  await mockAccount(page, pagedShares());
+  const state = await mockAccount(page, pagedShares());
+  const localId = state.shares[0].id;
+  state.claimed.push(localId);
+  await seedLocalShares(page, [localShare(localId, KEY_A, 'Artwork 1', 'published')]);
+  let finishOwned!: () => void;
+  const ownership = new Promise<void>((resolve) => { finishOwned = resolve; });
+  state.holdOwned = () => ownership;
+  try {
+    await page.goto('/library', { waitUntil: 'domcontentloaded' });
+    const list = page.getByRole('navigation', { name: 'All artworks' });
+    const more = list.getByRole('button', { name: 'Load more' });
+    await expect(more).toBeDisabled();
+    const item = list.getByRole('link', { name: /^Artwork 20\b/ });
+    await item.scrollIntoViewIfNeeded();
+    await item.focus();
+    const before = await page.evaluate(() => window.scrollY);
+    expect(before).toBeGreaterThan(0);
+    finishOwned();
+    await expect(more).toBeEnabled();
+    await expect(item).toBeFocused();
+    await expect.poll(async () => Math.abs(await page.evaluate(() => window.scrollY) - before)).toBeLessThan(8);
+  } finally {
+    finishOwned();
+  }
+});
+
+test('collection uses confirmed thumbnails and direct legacy originals, with eager first row and original detail', async ({ page }) => {
+  await setUp(page, true);
+  await mockAccount(page, pagedShares().map((share, index) => ({
+    ...share, thumbnailUrl: index === 1 ? null : '/s/' + share.id + '/thumb.jpg',
+  })));
   const requests: string[] = [];
   // Keep img nodes present with a real tiny response for attribute checks.
   await page.route('**/s/*/*.jpg', (route) => {
@@ -140,7 +170,10 @@ test('collection requests thumbnails, reserves eager priority for first row, and
   await expect(first).toHaveAttribute('fetchpriority', 'high');
   await expect(page.locator('[data-library-artwork="PAGED0000050"] img')).toHaveAttribute('loading', 'lazy');
   await expect.poll(() => requests.includes('/s/PAGED0000001/thumb.jpg')).toBe(true);
-  expect(requests.every((path) => path.endsWith('/thumb.jpg'))).toBe(true);
+  const legacy = page.locator('[data-library-artwork="PAGED0000002"] img');
+  await expect(legacy).toHaveAttribute('src', '/s/PAGED0000002/image.jpg');
+  await expect.poll(() => requests.includes('/s/PAGED0000002/image.jpg')).toBe(true);
+  expect(requests.every((path) => path.endsWith('/thumb.jpg') || path === '/s/PAGED0000002/image.jpg')).toBe(true);
   await page.locator('[data-library-artwork="PAGED0000001"]').click();
   await expect(page.getByRole('article').getByRole('img')).toHaveAttribute('src', '/s/PAGED0000001/image.jpg');
 });

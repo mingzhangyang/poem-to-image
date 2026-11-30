@@ -1,6 +1,7 @@
 import { SELF, env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { getShareReadiness, pruneOrphanedShareAttempts, pruneRevokedShareAssets } from '../../worker/shares';
+import { getShareImage, getShareReadiness, publishShare, pruneOrphanedShareAttempts, pruneRevokedShareAssets } from '../../worker/shares';
+import { routeAccountShares } from '../../worker/accountShares';
 import type { WorkerEnv } from '../../worker/env';
 
 const ORIGIN = 'https://inkpoem.test';
@@ -277,6 +278,78 @@ describe('anonymous artwork sharing', () => {
     expect(new Uint8Array(await fallback.arrayBuffer())).toEqual(png());
     await env.DB.prepare("UPDATE shared_artworks SET expires_at = datetime('now', '-1 day') WHERE id = ?").bind(id).run();
     expect((await SELF.fetch(ORIGIN + '/s/' + id + '/thumb.jpg')).status).toBe(404);
+  });
+
+  it.each([false, true])('publishes despite an optional thumbnail PUT error (committed before error: %s)', async (committed) => {
+    const creds = makeCredentials();
+    const body = form('Optional thumbnail', 'Poet', creds);
+    body.append('thumbnail', new File([jpeg()], 'thumb.jpg', { type: 'image/jpeg' }));
+    const faulty = {
+      ...env,
+      ARTWORKS: {
+        async put(key: string, value: ArrayBuffer, options?: R2PutOptions) {
+          if (key.endsWith('.thumb.jpg')) {
+            if (committed) await env.ARTWORKS.put(key, value, options);
+            throw new Error('Simulated thumbnail-only R2 failure');
+          }
+          return env.ARTWORKS.put(key, value, options);
+        },
+      },
+    } as unknown as WorkerEnv;
+    const published = await publishShare(new Request(ORIGIN + '/api/shares', { method: 'POST', body }), faulty);
+    expect(published.status).toBe(201);
+    const row = await env.DB.prepare('SELECT image_key, card_key, thumbnail_ready, published_at FROM shared_artworks WHERE id = ?')
+      .bind(creds.id).first<{ image_key: string; card_key: string; thumbnail_ready: number; published_at: string }>();
+    expect(row?.published_at).toBeTruthy();
+    expect(row?.thumbnail_ready).toBe(0);
+    expect(await env.ARTWORKS.head(row!.image_key)).not.toBeNull();
+    expect(await env.ARTWORKS.head(row!.card_key)).not.toBeNull();
+    const url = ORIGIN + '/s/' + creds.id + '/thumb.jpg';
+    const fallback = await SELF.fetch(url);
+    expect(fallback.status).toBe(200);
+    expect(fallback.headers.get('content-type')).toBe('image/png');
+    expect(new Uint8Array(await fallback.arrayBuffer())).toEqual(png());
+    expect(await env.ARTWORKS.head(row!.card_key + '.thumb.jpg') !== null).toBe(committed);
+    await SELF.fetch(ORIGIN + '/api/shares/' + creds.id, {
+      method: 'DELETE', headers: { 'X-Share-Delete-Token': creds.deleteToken, Origin: ORIGIN },
+    });
+    expect(await env.ARTWORKS.head(row!.card_key + '.thumb.jpg')).toBeNull();
+  });
+
+  it('selects the correct collection URL and performs one R2 read for known legacy and new shares', async () => {
+    const legacy = makeCredentials();
+    const modern = makeCredentials();
+    expect((await publish('Legacy', 'Poet', legacy)).status).toBe(201);
+    const body = form('Modern', 'Poet', modern);
+    body.append('thumbnail', new File([jpeg()], 'thumb.jpg', { type: 'image/jpeg' }));
+    expect((await SELF.fetch(ORIGIN + '/api/shares', { method: 'POST', body })).status).toBe(201);
+    const userId = 'thumbnail-path-' + modern.id;
+    await env.DB.prepare('UPDATE shared_artworks SET owner_user_id = ? WHERE id IN (?, ?)').bind(userId, legacy.id, modern.id).run();
+    const list = await routeAccountShares(new Request(ORIGIN + '/api/me/shares'), env as unknown as WorkerEnv, userId, '/api/me/shares');
+    expect(list.status).toBe(200);
+    const { shares } = await list.json() as { shares: { id: string; imageUrl: string; thumbnailUrl: string | null }[] };
+    expect(shares.find((share) => share.id === legacy.id)).toMatchObject({ imageUrl: '/s/' + legacy.id + '/image.png', thumbnailUrl: null });
+    expect(shares.find((share) => share.id === modern.id)?.thumbnailUrl).toBe('/s/' + modern.id + '/thumb.jpg');
+    const reads: string[] = [];
+    const counting = {
+      ...env,
+      ARTWORKS: {
+        get(key: string) { reads.push(key); return env.ARTWORKS.get(key); },
+        head(key: string) { reads.push(key); return env.ARTWORKS.head(key); },
+      },
+    } as unknown as WorkerEnv;
+    for (const [id, suffix, type] of [[legacy.id, '/artwork.png', 'image/png'], [modern.id, '/card.jpg.thumb.jpg', 'image/jpeg']]) {
+      for (const method of ['GET', 'HEAD']) {
+        reads.length = 0;
+        const response = await getShareImage(new Request(ORIGIN + '/s/' + id + '/thumb.jpg', { method }), counting, id, 'thumb');
+        expect(response.status).toBe(200);
+        expect(response.headers.get('content-type')).toBe(type);
+        await response.arrayBuffer();
+        expect(reads).toHaveLength(1);
+        expect(reads[0]).toContain('/' + id + '/');
+        expect(reads[0].endsWith(suffix)).toBe(true);
+      }
+    }
   });
 
   it('rejects invalid or oversized thumbnail dimensions before reserving the share', async () => {

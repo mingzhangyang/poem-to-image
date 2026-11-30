@@ -33,6 +33,7 @@ interface AccountShareRow {
   title: string;
   author: string;
   image_type: string;
+  thumbnail_ready: number;
   published_at: string;
   expiry_policy: string;
   expires_at: string | null;
@@ -64,7 +65,7 @@ async function accountLimit(db: D1Database, userId: string): Promise<Response | 
 const LIVE_OWNED = `owner_user_id = ? AND published_at IS NOT NULL AND revoked_at IS NULL
   AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)`;
 
-const ACCOUNT_COLUMNS = 'id, title, author, image_type, published_at, expiry_policy, expires_at, gallery_status';
+const ACCOUNT_COLUMNS = 'id, title, author, image_type, thumbnail_ready, published_at, expiry_policy, expires_at, gallery_status';
 
 function accountShare(row: AccountShareRow) {
   return {
@@ -78,6 +79,7 @@ function accountShare(row: AccountShareRow) {
     url: '/s/' + row.id,
     imageUrl: imagePath(row.id, row.image_type),
     cardUrl: '/s/' + row.id + '/card.jpg',
+    thumbnailUrl: row.thumbnail_ready === 1 ? '/s/' + row.id + '/thumb.jpg' : null,
   };
 }
 

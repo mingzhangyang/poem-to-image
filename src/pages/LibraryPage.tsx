@@ -250,7 +250,12 @@ function LibraryLayout({ language, loading, collectionPending = false, detailUna
       navigation.current = { key: location.key, restored: false };
       if (id) window.scrollTo(0, 0);
     }
-    if (loading || collectionPending || navigation.current.restored) return;
+    if (loading || navigation.current.restored) return;
+    // Fresh collections become interactive before ownership settles. Restore
+    // before their first paint, never after the user has started browsing.
+    const inherited = originKey ? positions.current.get(originKey) : undefined;
+    const saved = positions.current.get(location.key) ?? inherited;
+    if (collectionPending && (id || saved || originKey)) return;
     navigation.current.restored = true;
     const layout = layoutRef.current;
     if (id) {
@@ -258,8 +263,7 @@ function LibraryLayout({ language, loading, collectionPending = false, detailUna
         layout?.querySelector<HTMLElement>('[data-library-back]'))?.focus({ preventScroll: true });
       return;
     }
-    const inherited = originKey ? positions.current.get(originKey) : undefined;
-    const position = positions.current.get(location.key) ?? { ...inherited, scrollY: inherited?.scrollY ?? 0 };
+    const position = saved ? { ...saved } : { scrollY: 0 };
     positions.current.set(location.key, position);
     const artwork = Array.from(layout?.querySelectorAll<HTMLElement>('[data-library-artwork]') ?? [])
       .find((element) => element.dataset.libraryArtwork === position.artworkId);
@@ -271,7 +275,7 @@ function LibraryLayout({ language, loading, collectionPending = false, detailUna
   // than activating a link. Do not save during cleanup: the detail DOM can
   // already have replaced the taller collection and clamped the scroll offset.
   useLayoutEffect(() => {
-    if (id || loading || collectionPending) return;
+    if (id || loading || !navigation.current?.restored) return;
     const save = () => {
       const position = positions.current.get(location.key) ?? { scrollY: 0 };
       position.scrollY = window.scrollY;
@@ -314,7 +318,7 @@ function LibraryLayout({ language, loading, collectionPending = false, detailUna
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 tabIndex={-1} className="library-heading">{gallery.accountTitle}</h1>
-            {!loading && !collectionPending ? <p className="library-muted mt-1.5 text-sm">{gallery.libraryLoaded.replace('{count}', all.length.toLocaleString(language))}</p> : null}
+            {!loading ? <p aria-hidden={collectionPending || undefined} className={'library-muted mt-1.5 text-sm' + (collectionPending ? ' invisible' : '')}>{gallery.libraryLoaded.replace('{count}', all.length.toLocaleString(language))}</p> : null}
           </div>
           <Link to="/" className="library-primary inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold">
             <Plus size={17} aria-hidden="true" />{gallery.create}
@@ -401,7 +405,9 @@ function LibraryListItem({ item, language, collectionKey, eager, priority, onOpe
     : localStatus(item.share, language);
   const date = item.kind === 'account'
     ? formatShareDate(item.share.publishedAt, language) : formatLocalDate(item.share.createdAt, language);
-  const src = '/s/' + share.id + '/thumb.jpg';
+  // Account rows know whether the derivative was durably published. Local
+  // records use the same endpoint, which selects the original without probing R2.
+  const src = item.kind === 'account' ? item.share.thumbnailUrl ?? item.share.imageUrl : '/s/' + share.id + '/thumb.jpg';
   return (
     <Link to={'/library/' + share.id} state={{ collectionKey }} data-library-artwork={share.id}
       className="library-item" onClick={(event) => {

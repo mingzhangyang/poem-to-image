@@ -753,7 +753,7 @@ describe('shares owned by an account', () => {
       id: ids[0], title: 'Poem 0', author: '', publishedAt: '2026-01-01 00:00:00',
       expiresAt: null, permanent: true, galleryStatus: 'none',
       url: '/s/' + ids[0], imageUrl: '/s/' + ids[0] + '/image.png',
-      cardUrl: '/s/' + ids[0] + '/card.jpg',
+      cardUrl: '/s/' + ids[0] + '/card.jpg', thumbnailUrl: null,
     } });
     expect((await account(path, 'GET', undefined, 'user_someone_else')).status).toBe(404);
     expect((await account('/api/me/shares/otherUser001', 'GET')).status).toBe(404);
