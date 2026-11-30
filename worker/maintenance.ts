@@ -5,6 +5,16 @@ import { pruneOrphanedShareAttempts, pruneRevokedShareAssets } from './shares';
 import { REPORT_RETENTION_DAYS } from './gallery';
 import { drainGalleryNotifications } from './galleryNotifications';
 
+// A failed cleanup has an unknown count, not a successful count of zero.
+async function cleanupCount(event: string, task: () => Promise<number>): Promise<number | null> {
+  try {
+    return await task();
+  } catch (error) {
+    logError(event, error);
+    return null;
+  }
+}
+
 export async function runOperationalChecks(env: WorkerEnv): Promise<void> {
   // Each cleanup step is isolated so one failing statement cannot skip the
   // notification drain or the health report that follows it.
@@ -21,9 +31,9 @@ export async function runOperationalChecks(env: WorkerEnv): Promise<void> {
   await drainGalleryNotifications(env).catch((error) => logError('gallery.notification_drain_failed', error));
   const [health, prunedRateLimits, cleanedShareAssets, cleanedOrphanedAttempts] = await Promise.all([
     getOperationalHealth(env.DB),
-    pruneExpiredRateLimits(env.DB),
-    pruneRevokedShareAssets(env),
-    pruneOrphanedShareAttempts(env),
+    cleanupCount('ops.rate_limit_prune_failed', () => pruneExpiredRateLimits(env.DB)),
+    cleanupCount('ops.share_asset_prune_failed', () => pruneRevokedShareAssets(env)),
+    cleanupCount('ops.orphaned_attempt_prune_failed', () => pruneOrphanedShareAttempts(env)),
   ]);
   const fields = { ...health, prunedRateLimits, cleanedShareAssets, cleanedOrphanedAttempts };
   const hasAlert = health.paidPendingOrders > 0

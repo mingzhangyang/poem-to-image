@@ -210,7 +210,11 @@ describe('public gallery', () => {
     expect(await count()).toBe(1);
   });
 
-  it('alerts on stuck review emails and drains them even if earlier maintenance fails', async () => {
+  it.each([
+    { queryPrefix: 'DELETE FROM rate_limits WHERE expires_at', event: 'ops.rate_limit_prune_failed', field: 'prunedRateLimits' },
+    { queryPrefix: 'SELECT id, image_key, card_key FROM shared_artworks', event: 'ops.share_asset_prune_failed', field: 'cleanedShareAssets' },
+    { queryPrefix: 'SELECT attempt_id, share_id, image_key, card_key', event: 'ops.orphaned_attempt_prune_failed', field: 'cleanedOrphanedAttempts' },
+  ])('alerts on stuck review emails despite maintenance failures ($event)', async ({ queryPrefix, event, field }) => {
     const share = await submitted('Stuck alert');
     await env.DB.prepare("UPDATE gallery_notifications SET created_at = datetime('now', '-3 hours')").run();
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -222,13 +226,16 @@ describe('public gallery', () => {
       sent.push(message);
       return { messageId: 'test-message' };
     } };
-    // The share-expiry statement fails; the drain and health report still run.
+    // Fail both share expiry and one later cleanup; the drain and health report still run.
+    const failStatement = () => Promise.reject(new Error('d1 unavailable'));
     const db = new Proxy(env.DB, {
       get(target, key) {
         if (key !== 'prepare') return Reflect.get(target, key, target);
-        return (query: string) => query.startsWith('UPDATE shared_artworks SET revoked_at')
-          ? { run: () => Promise.reject(new Error('d1 unavailable')) }
-          : target.prepare(query);
+        return (query: string) => {
+          if (query.startsWith('UPDATE shared_artworks SET revoked_at')) return { run: failStatement };
+          if (query.startsWith(queryPrefix)) return { bind: () => ({ run: failStatement, all: failStatement }) };
+          return target.prepare(query);
+        };
       },
     });
     const opsEnv = { ...env, DB: db, GALLERY_REVIEW_EMAIL: mail } as unknown as WorkerEnv;
@@ -236,8 +243,10 @@ describe('public gallery', () => {
     await runOperationalChecks(opsEnv);
     expect(events().some((line) => line.includes('ops.share_expiry_failed'))).toBe(true);
     expect(events().some((line) => line.includes('gallery.notification_failed'))).toBe(true);
-    expect(events().some((line) => line.includes('ops.reconciliation_alert')
-      && line.includes('"staleGalleryNotifications":1'))).toBe(true);
+    expect(events().some((line) => line.includes(event))).toBe(true);
+    const alert = events().find((line) => line.includes('ops.reconciliation_alert'));
+    expect(alert).toContain('"staleGalleryNotifications":1');
+    expect(alert).toContain(`"${field}":null`);
 
     errors.mockClear();
     fails = false;
