@@ -389,8 +389,34 @@ function referencedAssetIds(scene: EditorDraftState): Set<string> {
   return ids;
 }
 
+// Warm only the connection, not a draft snapshot: navigation recovery and
+// revision selection must still happen at the actual editor mount.
+let warmConnection: Promise<IDBDatabase | null> | null = null;
+let warmTimer: ReturnType<typeof setTimeout> | undefined;
+
+export function warmEditorDraftStorage(): void {
+  if (warmConnection) return;
+  const connection = openDatabase().catch(() => null);
+  warmConnection = connection;
+  warmTimer = setTimeout(() => {
+    if (warmConnection !== connection) return;
+    warmConnection = null;
+    void connection.then(db => db?.close());
+  }, 10_000);
+}
+
+async function openDraftForRead(): Promise<IDBDatabase> {
+  const connection = warmConnection;
+  if (!connection) return openDatabase();
+  warmConnection = null;
+  clearTimeout(warmTimer);
+  const db = await connection;
+  // A speculative open failure must not poison a real load or retry.
+  return db ?? openDatabase();
+}
+
 async function readStoredDraft(): Promise<{ record: StoredDraft | null; blobs: Map<string, Blob> }> {
-  const db = await openDatabase();
+  const db = await openDraftForRead();
   return new Promise((resolve, reject) => {
     const blobs = new Map<string, Blob>();
     let record: StoredDraft | null = null;

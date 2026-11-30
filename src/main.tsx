@@ -8,9 +8,12 @@ import './index.css';
 
 installStaleBundleRecovery();
 
-const App = lazy(async () => ({ default: (await import('./App.tsx')).default }));
-const ClerkProvider = lazy(async () => ({ default: (await import('@clerk/react')).ClerkProvider }));
-const ClerkAuthBridge = lazy(async () => ({ default: (await import('./components/auth/ClerkAuthBridge')).ClerkAuthBridge }));
+const loadApp = async () => ({ default: (await import('./App.tsx')).default });
+const loadClerkProvider = async () => ({ default: (await import('@clerk/react')).ClerkProvider });
+const loadClerkBridge = async () => ({ default: (await import('./components/auth/ClerkAuthBridge')).ClerkAuthBridge });
+const App = lazy(loadApp);
+const ClerkProvider = lazy(loadClerkProvider);
+const ClerkAuthBridge = lazy(loadClerkBridge);
 const AccountPage = lazy(async () => ({ default: (await import('./pages/AccountPage.tsx')).AccountPage }));
 const PrivacyPage = lazy(async () => ({ default: (await import('./pages/PrivacyPage.tsx')).PrivacyPage }));
 const loadLibraryPage = async () => ({ default: (await import('./pages/LibraryPage.tsx')).LibraryPage });
@@ -45,6 +48,17 @@ const devTestAuth: AppAuthContextValue | null = devTestAccount
     getToken: async () => devTestAccount.token,
   }
   : null;
+
+// Only warm the editor on a direct editor entry. Public routes must not
+// download editor/auth chunks or touch the local draft database.
+if (window.location.pathname === '/') {
+  void loadApp().catch(() => { /* The lazy route owns error handling. */ });
+  void import('./editorDraftStore').then(({ warmEditorDraftStorage }) => warmEditorDraftStorage()).catch(() => {});
+  if (clerkPublishableKey && !devTestAuth) {
+    void loadClerkProvider().catch(() => {});
+    void loadClerkBridge().catch(() => {});
+  }
+}
 
 function RouteFallback() {
   return (
