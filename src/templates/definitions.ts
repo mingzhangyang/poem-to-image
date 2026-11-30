@@ -15,6 +15,30 @@ export const ALL_EDITOR_TEMPLATES: EditorTemplateDefinition[] = [
   ...xunyangAutumnMoonTemplates,
   ...minimalTemplates,
   ...([
+    ['kraft-fiber', 'templateKraftFiber', 'templateKraftFiberDesc', 'b6ce1c11', '#bd8b59'],
+    ['linen-fabric', 'templateLinenFabric', 'templateLinenFabricDesc', '01478cf2', '#eee8db'],
+    ['ink-dyed-paper', 'templateInkDyedPaper', 'templateInkDyedPaperDesc', '82e646af', '#191f30'],
+    ['bamboo-fiber', 'templateBambooFiber', 'templateBambooFiberDesc', 'b74318fe', '#efd09a'],
+  ] as const).map(([id, nameKey, descriptionKey, hash, color]): EditorTemplateDefinition => ({
+    ...minimalTemplates[0]!,
+    id, nameKey, descriptionKey,
+    usesBackgroundImage: true,
+    previewImage: `/template-previews/${id}.${hash}.webp`,
+    background: {
+      ...minimalTemplates[0]!.background,
+      backgroundType: 'image',
+      backgroundColor: color,
+      backgroundImage: `/template-backgrounds/${id}.webp`,
+      backgroundSize: 'stretch',
+      bgBrightness: 100,
+      bgBlur: 0,
+    },
+    typography: {
+      ...minimalTemplates[0]!.typography,
+      textColor: id === 'ink-dyed-paper' ? '#f8f5ec' : '#3d4038',
+    },
+  })),
+  ...([
     ['vermilion-paper', 'templateVermilionPaper', 'templateVermilionPaperDesc', '87729a45'],
     ['gold-fleck-paper', 'templateGoldFleckPaper', 'templateGoldFleckPaperDesc', '698a780e'],
     ['ivory-silk', 'templateIvorySilk', 'templateIvorySilkDesc', '74c6a21d'],

@@ -31,6 +31,11 @@ export type BorderStyle =
 export type StampStyle = 'square' | 'round' | 'brush' | 'rect-vertical' | 'rect-horizontal' | 'oval';
 export type SignatureFlourish = 'none' | 'swoosh' | 'double' | 'loop' | 'strike' | 'wave' | 'underline';
 export type EditorTemplateId =
+  | 'kraft-fiber'
+  | 'linen-fabric'
+  | 'ink-dyed-paper'
+  | 'bamboo-fiber'
+
   | 'vermilion-paper'
   | 'gold-fleck-paper'
   | 'ivory-silk'

@@ -3,8 +3,8 @@ import test from 'node:test';
 import { DEFAULT_PAPER_ID, getPaperStyle, PAPER_STYLES, paperPreviewStyle, paperTextureUrl } from '../../src/paperStyles';
 import { getTemplatePreviewStyle } from '../../src/templates/preview-style';
 
-test('all nine paper types have distinct, valid identifiers and readable colors', () => {
-  assert.equal(PAPER_STYLES.length, 9);
+test('remaining paper types have distinct, valid identifiers and readable colors', () => {
+  assert.equal(PAPER_STYLES.length, 5);
   assert.equal(new Set(PAPER_STYLES.map((paper) => paper.id)).size, PAPER_STYLES.length);
   for (const paper of PAPER_STYLES) {
     assert.match(paper.base, /^#[0-9A-F]{6}$/i);
@@ -28,7 +28,7 @@ test('paper texture is deterministic, local, and identical in the preview style'
   }
 });
 
-test('older saved templates without a paper ID safely default to rice paper', () => {
+test('unknown paper IDs safely use the default paper', () => {
   assert.equal(getPaperStyle(undefined).id, DEFAULT_PAPER_ID);
   assert.equal(getPaperStyle('unknown').id, DEFAULT_PAPER_ID);
 });
@@ -37,7 +37,7 @@ test('saved custom template thumbnail uses the actual paper texture', () => {
   const style = getTemplatePreviewStyle({
     background: {
       backgroundType: 'paper',
-      paperId: 'kraft',
+      paperId: 'textured',
       backgroundColor: '#ffffff',
       gradientColor1: '#ffffff',
       gradientColor2: '#000000',
@@ -46,7 +46,7 @@ test('saved custom template thumbnail uses the actual paper texture', () => {
       bgBlur: 0,
     },
   });
-  assert.deepEqual(style, paperPreviewStyle('kraft'));
+  assert.deepEqual(style, paperPreviewStyle('textured'));
 });
 
 test('writing-paper rules keep 40px spacing across repeating tile edges', () => {

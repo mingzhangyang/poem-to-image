@@ -128,6 +128,11 @@ const ILLUSTRATED_SERIF_FONTS: Record<Language, string> = {
 };
 
 const TEMPLATE_FONTS: Record<EditorTemplateId, Record<Language, string>> = {
+  'kraft-fiber': ILLUSTRATED_SERIF_FONTS,
+  'linen-fabric': ILLUSTRATED_SERIF_FONTS,
+  'ink-dyed-paper': ILLUSTRATED_SERIF_FONTS,
+  'bamboo-fiber': ILLUSTRATED_SERIF_FONTS,
+
   'vermilion-paper': ILLUSTRATED_SERIF_FONTS,
   'gold-fleck-paper': ILLUSTRATED_SERIF_FONTS,
   'ivory-silk': ILLUSTRATED_SERIF_FONTS,

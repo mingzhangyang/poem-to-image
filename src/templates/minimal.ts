@@ -8,10 +8,11 @@ type MinimalTemplate = Pick<EditorTemplateDefinition, 'id' | 'nameKey' | 'descri
   gradient?: readonly [string, string];
   image?: { background: string; preview: string };
   textColor: string;
+  imageBase?: string;
 };
 
-function minimalTemplate({ paperId, gradient, image, textColor, ...identity }: MinimalTemplate): EditorTemplateDefinition {
-  const base = paperId ? getPaperStyle(paperId).base : (gradient?.[0] ?? '#ffffff');
+function minimalTemplate({ paperId, gradient, image, imageBase, textColor, ...identity }: MinimalTemplate): EditorTemplateDefinition {
+  const base = paperId ? getPaperStyle(paperId).base : (imageBase ?? gradient?.[0] ?? '#ffffff');
   return {
     ...identity,
     seriesKey: 'templateSeriesClassic',
@@ -63,15 +64,15 @@ function minimalTemplate({ paperId, gradient, image, textColor, ...identity }: M
 export const minimalTemplates: EditorTemplateDefinition[] = [
   minimalTemplate({
     id: 'minimal-rice-paper', nameKey: 'templateMinimalRicePaper', descriptionKey: 'templateMinimalRicePaperDesc',
-    paperId: 'rice', image: { background: '/template-backgrounds/minimal-rice-paper.webp', preview: '/template-previews/minimal-rice-paper.2c439a21.webp' }, textColor: '#3d4038', accentFrom: '#f4ebd9', accentTo: '#a18864',
+    imageBase: '#F4EBD9', image: { background: '/template-backgrounds/minimal-rice-paper.webp', preview: '/template-previews/minimal-rice-paper.2c439a21.webp' }, textColor: '#3d4038', accentFrom: '#f4ebd9', accentTo: '#a18864',
   }),
   minimalTemplate({
     id: 'minimal-parchment', nameKey: 'templateMinimalParchment', descriptionKey: 'templateMinimalParchmentDesc',
-    paperId: 'parchment', image: { background: '/template-backgrounds/minimal-parchment.webp', preview: '/template-previews/minimal-parchment.726eaaf3.webp' }, textColor: '#513b2b', accentFrom: '#efe3ce', accentTo: '#a57952',
+    imageBase: '#EFE3CE', image: { background: '/template-backgrounds/minimal-parchment.webp', preview: '/template-previews/minimal-parchment.726eaaf3.webp' }, textColor: '#513b2b', accentFrom: '#efe3ce', accentTo: '#a57952',
   }),
   minimalTemplate({
     id: 'minimal-mist-cotton', nameKey: 'templateMinimalMistCotton', descriptionKey: 'templateMinimalMistCottonDesc',
-    paperId: 'mist-cotton', image: { background: '/template-backgrounds/minimal-mist-cotton.webp', preview: '/template-previews/minimal-mist-cotton.4d8d49f1.webp' }, textColor: '#304852', accentFrom: '#e7f0f2', accentTo: '#698e9d',
+    imageBase: '#E7F0F2', image: { background: '/template-backgrounds/minimal-mist-cotton.webp', preview: '/template-previews/minimal-mist-cotton.4d8d49f1.webp' }, textColor: '#304852', accentFrom: '#e7f0f2', accentTo: '#698e9d',
   }),
   minimalTemplate({
     id: 'minimal-grid-paper', nameKey: 'templateMinimalGridPaper', descriptionKey: 'templateMinimalGridPaperDesc',

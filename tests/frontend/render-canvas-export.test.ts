@@ -398,9 +398,9 @@ test('paper texture uses the preview tile and repeats it behind the poem', async
   const { paperTextureUrl } = await import('../../src/paperStyles');
   const base = makeScene();
   await renderCanvasExport(makeScene({
-    background: { ...base.background, backgroundType: 'paper', paperId: 'rice' },
+    background: { ...base.background, backgroundType: 'paper', paperId: 'textured' },
   }));
-  assert.ok(requestedImages.includes(paperTextureUrl('rice')), 'export must load the preview tile');
+  assert.ok(requestedImages.includes(paperTextureUrl('textured')), 'export must load the preview tile');
   const trace = mainTrace();
   const pattern = trace.findIndex((item) => item.op === 'createPattern');
   const poem = trace.findIndex((item) => item.op === 'fillText');

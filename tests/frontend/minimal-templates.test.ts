@@ -21,7 +21,7 @@ test('new minimal templates have editable, readable backgrounds and localized na
   const additions = minimal.items.filter(({ id }) => id.startsWith('minimal-'));
   assert.equal(additions.length, 7);
   assert.deepEqual(new Set(additions.map(({ background }) => background.paperId).filter(Boolean)),
-    new Set(['rice', 'parchment', 'mist-cotton', 'grid', 'dot', 'lined']));
+    new Set(['grid', 'dot', 'lined']));
 
   for (const template of additions) {
     const imageBacked = ['minimal-rice-paper', 'minimal-parchment', 'minimal-mist-cotton'].includes(template.id);
@@ -38,7 +38,9 @@ test('new minimal templates have editable, readable backgrounds and localized na
     assert.equal(template.decorations.showBorder, false);
     const colors = template.background.paperId
       ? [getPaperStyle(template.background.paperId).base]
-      : [template.background.gradientColor1, template.background.gradientColor2];
+      : template.background.backgroundType === 'image'
+        ? [template.background.backgroundColor]
+        : [template.background.gradientColor1, template.background.gradientColor2];
     for (const color of colors) {
       const light = luminance(color);
       const dark = luminance(template.typography.textColor);
