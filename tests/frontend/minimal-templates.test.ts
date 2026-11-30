@@ -21,23 +21,32 @@ test('new minimal templates have editable, readable backgrounds and localized na
   const additions = minimal.items.filter(({ id }) => id.startsWith('minimal-'));
   assert.equal(additions.length, 7);
   assert.deepEqual(new Set(additions.map(({ background }) => background.paperId).filter(Boolean)),
-    new Set(['rice', 'parchment', 'mist-cotton', 'grid', 'dot', 'lined']));
+    new Set(['grid', 'dot', 'lined']));
 
   for (const template of additions) {
-    assert.equal(template.usesBackgroundImage, undefined);
-    assert.equal(template.background.backgroundImage, undefined);
-    assert.ok(['paper', 'gradient'].includes(template.background.backgroundType));
+    const imageBacked = ['minimal-rice-paper', 'minimal-parchment', 'minimal-mist-cotton'].includes(template.id);
+    assert.equal(Boolean(template.usesBackgroundImage), imageBacked);
+    if (imageBacked) {
+      assert.equal(template.background.backgroundType, 'image');
+      assert.match(template.background.backgroundImage!, /^\/template-backgrounds\/minimal-.*\.webp$/);
+      assert.ok(template.previewImage);
+    } else {
+      assert.equal(template.background.backgroundImage, undefined);
+      assert.ok(['paper', 'gradient'].includes(template.background.backgroundType));
+    }
     assert.equal(template.decorations.showStamp, false);
     assert.equal(template.decorations.showBorder, false);
-    const colors = template.background.backgroundType === 'paper'
+    const colors = template.background.paperId
       ? [getPaperStyle(template.background.paperId).base]
-      : [template.background.gradientColor1, template.background.gradientColor2];
+      : template.background.backgroundType === 'image'
+        ? [template.background.backgroundColor]
+        : [template.background.gradientColor1, template.background.gradientColor2];
     for (const color of colors) {
       const light = luminance(color);
       const dark = luminance(template.typography.textColor);
       assert.ok((Math.max(light, dark) + 0.05) / (Math.min(light, dark) + 0.05) >= 4.5, template.id);
     }
-    assert.ok(getTemplatePreviewStyle(template).backgroundImage);
+    if (!imageBacked) assert.ok(getTemplatePreviewStyle(template).backgroundImage);
     for (const language of LANGUAGES) {
       const translations = await loadTranslations(language);
       assert.ok(translations[template.nameKey], `${language}: ${template.id} name`);
