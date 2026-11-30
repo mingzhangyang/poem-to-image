@@ -29,13 +29,17 @@ function PoweredByBadge({ name, description }: { name: string; description: stri
 }
 
 export function AboutPage() {
-  const { t } = useLang();
+  const { t, language } = useLang();
+  const title = language === 'en' ? 'About InkPoem – AI Poetry Art Generator' : t('about') + ' – InkPoem';
+  const description = language === 'en'
+    ? 'InkPoem turns your poems into beautiful visual art using AI. Learn about our features, technology, and how it works.'
+    : t('aboutDescription');
   usePageMetadata({
-    title: 'About InkPoem – AI Poetry Art Generator',
-    description: 'InkPoem turns your poems into beautiful visual art using AI. Learn about our features, technology, and how it works.',
+    title,
+    description,
     canonical: 'https://inkpoem.com/about',
-    ogTitle: 'About InkPoem – AI Poetry Art Generator',
-    ogDescription: 'InkPoem turns your poems into beautiful visual art using AI. Learn about our features, technology, and how it works.',
+    ogTitle: title,
+    ogDescription: description,
     ogUrl: 'https://inkpoem.com/about',
     robots: 'index, follow',
   });

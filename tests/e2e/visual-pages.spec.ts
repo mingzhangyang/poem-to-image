@@ -8,7 +8,8 @@ const artwork = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="63
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('poem-to-image.onboarding-dismissed', 'true');
-    localStorage.setItem('poem-to-image.language', 'en');
+    const language = navigator.language;
+    localStorage.setItem('poem-to-image.language', language === 'zh-CN' || language === 'zh-TW' ? language : 'en');
   });
   await page.route('**/api/billing/packages', route => route.fulfill({
     contentType: 'application/json', body: '{"packages":[]}',
@@ -90,6 +91,7 @@ for (const entry of [
     }
     if (entry.name === 'library') {
       await expect(main.getByText('No saved shares yet.', { exact: true })).toBeVisible();
+      await expect(main.getByText('Loaded 0 artworks', { exact: true })).toHaveCount(0);
     }
     // Capture comparable review images at the configured project viewport.
     await page.evaluate(() => document.fonts.ready);
@@ -205,6 +207,7 @@ for (const compact of [false, true]) {
     const main = page.getByRole('main');
     const item = main.locator('[data-library-artwork="' + id + '"]');
     await expect(item).toBeVisible();
+    await expect(main.getByText('Loaded 1 artworks', { exact: true })).toBeVisible();
     await expect(item).toHaveCSS('border-top-left-radius', '12px');
     await expect(item).toHaveCSS('background-color', 'rgb(255, 253, 248)');
     const thumb = item.locator('img');
@@ -237,3 +240,55 @@ for (const compact of [false, true]) {
     await expect(item).toBeFocused();
   });
 }
+
+test.describe('Simplified Chinese standalone page acceptance', () => {
+  test.use({ locale: 'zh-CN' });
+
+  test('policy and browser metadata follow the interface language', async ({ page }, testInfo) => {
+    await page.goto('/privacy', { waitUntil: 'domcontentloaded' });
+    const main = page.getByRole('main');
+    await expect(main).toHaveAttribute('lang', 'zh-CN');
+    await expect(page).toHaveTitle('隐私政策 – InkPoem');
+    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', '隐私政策 – InkPoem');
+    await expect(page.getByRole('banner').getByRole('link', { name: '返回编辑器' })).toBeVisible();
+    await expect(main.getByRole('heading', { name: '隐私政策', level: 1 })).toBeVisible();
+    await expect(main.getByText('生效日期：2026 年 10 月 28 日')).toBeVisible();
+    await expect(main.getByRole('heading', { level: 2 })).toHaveCount(8);
+    for (const name of ['概述', '我们收集的信息', '我们如何使用你的信息', '第三方服务', '数据保留', 'Cookie 与本地存储', '你的权利', '联系我们']) {
+      await expect(main.getByRole('heading', { name, exact: true })).toBeVisible();
+    }
+    await expect(main.getByText('账户信息', { exact: true })).toBeVisible();
+    await expect(main.getByText('防止发布滥用', { exact: true })).toBeVisible();
+    await expect(main.getByRole('link', { name: 'contact@inkpoem.com' })).toHaveAttribute('href', 'mailto:contact@inkpoem.com');
+    await expect(page.getByRole('contentinfo')).toContainText('版权所有。');
+    await expect(main).not.toContainText('Information We Collect');
+    await expectPageFits(page);
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: testInfo.outputPath('visual-privacy-zh-CN.png'), animations: 'disabled', fullPage: true });
+
+    await page.goto('/about', { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveTitle('关于 – InkPoem');
+    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', '关于 – InkPoem');
+    await expect(page.getByRole('banner').getByRole('link', { name: '返回编辑器' })).toBeVisible();
+    await page.goto('/account', { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveTitle('账户 – InkPoem');
+    await expect(page.getByRole('heading', { name: '账户', level: 1 })).toBeVisible();
+  });
+
+  test('empty library uses an empty-state message rather than a loaded count', async ({ page }, testInfo) => {
+    await page.goto('/library', { waitUntil: 'domcontentloaded' });
+    const main = page.getByRole('main');
+    await expect(main.getByRole('heading', { name: '我的作品', level: 1 })).toBeVisible();
+    await expect(main.getByText('还没有保存的分享记录。', { exact: true })).toBeVisible();
+    await expect(main.getByText('已加载 0 件作品', { exact: true })).toHaveCount(0);
+    const create = main.getByRole('link', { name: '创作我的作品' });
+    await expect(create).toHaveCSS('min-height', '44px');
+    await expect(create).toHaveCSS('font-size', '14px');
+    await expectPageFits(page);
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: testInfo.outputPath('visual-library-zh-CN.png'), animations: 'disabled', fullPage: true });
+    await page.setViewportSize({ width: 320, height: 700 });
+    await expectPageFits(page, true);
+    await expectInsideMain(create);
+  });
+});

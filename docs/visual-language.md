@@ -144,3 +144,25 @@ CI captures. Manual Safari/Firefox/iOS visual checks are still required.
   CI screenshot review artifacts. Reviewed pixel-diff baselines are follow-up.
 - Avoid adding new independent UI color palettes or touching artwork rendering to
   implement chrome changes.
+
+### Localized standalone page acceptance
+
+The About and Account document titles follow the selected interface language.
+Privacy uses a route-local policy copy for English, Simplified Chinese and
+Traditional Chinese, retaining the existing policy substance and effective
+date. Other languages use the complete English policy (marked with its
+language) until a complete translation is available; page navigation and
+footer use existing interface translations. Keep translated sections and
+contact information aligned when updating policy text.
+
+Account and Library share `PageSignInAction`: the same primary paint, 44px
+minimum height and 14px text. On narrow screens the sign-in banner can wrap.
+Do not show a loaded-count label for an empty collection; use the existing
+empty state instead. Keep nonzero loaded counts because a paginated
+collection is not necessarily complete.
+
+The visual pages spec adds Simplified Chinese metadata, policy and empty
+Library assertions and captures review screenshots in the existing desktop
+and mobile CI projects. Clerk is disabled in browser smoke fixtures, so
+the actual sign-in button still needs a manual check on an authenticated
+deployment with Clerk configured (signed-out view).
