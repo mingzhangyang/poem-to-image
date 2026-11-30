@@ -107,11 +107,14 @@ export function useAccountShares({ language, detailId, onAccountIds, disabled = 
     setShares(null);
     setUnclaimed([]);
     setLocalById(new Map());
-    void load();
+    // StrictMode replays setup/cleanup synchronously. Start the parallel
+    // reads only for the surviving setup, rather than issuing a stale GET.
+    let cancelled = false;
+    queueMicrotask(() => { if (!cancelled) void load(); });
     // Invalidate in-flight loads and prevent old-account mutations from reloading.
     const tickets = loadTicket;
     const lifetime = active;
-    return () => { lifetime.current = false; tickets.current++; };
+    return () => { cancelled = true; lifetime.current = false; tickets.current++; };
   }, [load]);
 
   // Keep the separately fetched item outside the paginated list, so loading

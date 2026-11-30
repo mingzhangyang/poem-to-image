@@ -119,6 +119,7 @@ test('account artworks render before slow local ownership reconciliation', async
     await expect(page.getByRole('button', { name: 'Add to my account' })).toHaveCount(0);
     finishOwned();
     await expect(list.getByRole('link', { name: /Spring View/ })).toBeVisible();
+    expect(state.listRequests).toEqual([null]);
   } finally {
     finishOwned();
   }

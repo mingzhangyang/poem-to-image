@@ -282,10 +282,12 @@ function LibraryLayout({ language, loading, collectionPending = false, detailUna
       positions.current.set(location.key, position);
     };
     window.addEventListener('scroll', save, { passive: true });
-    window.addEventListener('popstate', save);
+    // Capture before the router's popstate listener can replace the DOM.
+    // A scroll event may still be queued when history traversal begins.
+    window.addEventListener('popstate', save, true);
     return () => {
       window.removeEventListener('scroll', save);
-      window.removeEventListener('popstate', save);
+      window.removeEventListener('popstate', save, true);
     };
   }, [id, loading, collectionPending, location.key]);
 
