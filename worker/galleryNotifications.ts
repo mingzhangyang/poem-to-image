@@ -22,7 +22,7 @@ export async function notifyGalleryPublication(env: WorkerEnv, id: string): Prom
     // Fixed addresses, public URL only; never transmit owner keys or user emails.
     // `to` must equal `destination_address` of the send_email binding in
     // wrangler.jsonc, which rejects any other recipient.
-    await env.GALLERY_REVIEW_EMAIL.send({
+    const result = await env.GALLERY_REVIEW_EMAIL.send({
       from: 'gallery@inkpoem.com',
       to: 'contact@orangeky.xyz',
       subject: '[InkPoem] New public gallery artwork',
@@ -36,6 +36,14 @@ export async function notifyGalleryPublication(env: WorkerEnv, id: string): Prom
         'The creator may have withdrawn the artwork since publication.',
       ].join('\n'),
     });
+    // Provider acceptance is not final delivery. Keep the durable queue pending
+    // when the response does not confirm acceptance, even without an exception.
+    if (typeof result?.messageId !== 'string' || !result.messageId.trim()) {
+      logError('gallery.notification_failed', new Error('Missing email message ID'), {
+        shareId: id, reason: 'missing_message_id',
+      });
+      return;
+    }
     await env.DB.prepare(
       'UPDATE gallery_notifications SET sent_at = CURRENT_TIMESTAMP, lease_until = NULL, lease_token = NULL WHERE share_id = ? AND lease_token = ?',
     ).bind(id, lease).run();

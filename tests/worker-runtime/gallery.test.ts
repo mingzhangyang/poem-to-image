@@ -210,6 +210,31 @@ describe('public gallery', () => {
     expect(await count()).toBe(1);
   });
 
+  it.each([undefined, {}, { messageId: '' }, { messageId: '   ' }])(
+    'keeps notification pending when provider acceptance is missing (%j)',
+    async (response) => {
+      const share = await submitted('Missing acceptance');
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const send = vi.fn(async (_message: EmailMessageBuilder): Promise<unknown> => response);
+      const mailEnv = { ...env, GALLERY_REVIEW_EMAIL: { send } } as unknown as WorkerEnv;
+      const sentAt = async () => (await env.DB.prepare(
+        'SELECT sent_at FROM gallery_notifications WHERE share_id = ?',
+      ).bind(share.id).first<{ sent_at: string | null }>())?.sent_at;
+      await notifyGalleryPublication(mailEnv, share.id);
+      expect(await sentAt()).toBeNull();
+      expect(errors.mock.calls.some(([line]) => String(line).includes('missing_message_id'))).toBe(true);
+      expect((await listedIds()).ids).toEqual([share.id]);
+      await notifyGalleryPublication(mailEnv, share.id);
+      expect(send).toHaveBeenCalledTimes(1);
+      await env.DB.prepare("UPDATE gallery_notifications SET lease_until = datetime('now', '-1 minute')").run();
+      send.mockResolvedValue({ messageId: 'accepted-message' });
+      await drainGalleryNotifications(mailEnv);
+      expect(await sentAt()).toBeTruthy();
+      await drainGalleryNotifications(mailEnv);
+      expect(send).toHaveBeenCalledTimes(2);
+    },
+  );
+
   it.each([
     { queryPrefix: 'DELETE FROM rate_limits WHERE expires_at', event: 'ops.rate_limit_prune_failed', field: 'prunedRateLimits' },
     { queryPrefix: 'SELECT id, image_key, card_key FROM shared_artworks', event: 'ops.share_asset_prune_failed', field: 'cleanedShareAssets' },
