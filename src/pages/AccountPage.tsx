@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, CreditCard, Loader2, LogIn } from 'lucide-react';
-import { AuthSignInButton, AuthUserButton } from '../components/auth/ClerkUi';
+import { AuthUserButton, CLERK_CONFIGURED, SIGN_IN_AVAILABLE } from '../components/auth/ClerkUi';
+import { PageSignInAction } from './PageSignInAction';
 import { useAppAuth } from '../context/auth';
 import { useBalance } from '../hooks/useBalance';
 import { useBillingPackages } from '../hooks/useBillingPackages';
@@ -12,8 +13,6 @@ import { usePageMetadata } from '../hooks/usePageMetadata';
 import { PageHeader, PageBackLink } from './PageHeader';
 import { AccountShareList } from '../sharing/AccountShareList';
 import { galleryCopy } from '../sharing/galleryCopy';
-
-const CLERK_CONFIGURED = !!import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
 function formatDate(dateStr: string) {
   try {
@@ -32,7 +31,7 @@ export function AccountPage() {
   const [purchaseError, setPurchaseError] = useState<string | null>(null);
   const { t, language } = useLang();
   usePageMetadata({
-    title: 'Account – InkPoem',
+    title: t('account') + ' – InkPoem',
     robots: 'noindex, nofollow',
   });
 
@@ -89,15 +88,8 @@ export function AccountPage() {
               <p className="font-semibold text-(--app-ink)">{t('signInToManage')}</p>
               <p className="text-sm text-(--app-muted) mt-1">{t('signInForCredits')}</p>
             </div>
-            {CLERK_CONFIGURED ? (
-              <AuthSignInButton mode="modal">
-                <button
-                  type="button"
-                  className="app-button-primary inline-flex min-h-11 items-center gap-2 px-5 py-2.5 text-sm font-medium"
-                >
-                  <LogIn className="w-4 h-4" /> {t('signIn')}
-                </button>
-              </AuthSignInButton>
+            {SIGN_IN_AVAILABLE ? (
+              <PageSignInAction>{t('signIn')}</PageSignInAction>
             ) : (
               <p className="text-xs text-(--app-muted)">{t('authNotConfigured')}</p>
             )}

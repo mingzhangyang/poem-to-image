@@ -37,7 +37,7 @@ export function LibraryLayout({ language, loading, collectionPending = false, de
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 tabIndex={-1} className="library-heading app-page-title">{gallery.accountTitle}</h1>
-            {!loading ? <p aria-hidden={collectionPending || undefined} className={'library-muted mt-1.5 text-sm' + (collectionPending ? ' invisible' : '')}>{gallery.libraryLoaded.replace('{count}', all.length.toLocaleString(language))}</p> : null}
+            {!loading && all.length > 0 ? <p aria-hidden={collectionPending || undefined} className={'library-muted mt-1.5 text-sm' + (collectionPending ? ' invisible' : '')}>{gallery.libraryLoaded.replace('{count}', all.length.toLocaleString(language))}</p> : null}
           </div>
           <Link to="/" className="library-primary inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold">
             <Plus size={17} aria-hidden="true" />{gallery.create}

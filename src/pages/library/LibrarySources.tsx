@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { LogIn } from 'lucide-react';
-import { AuthSignInButton } from '../../components/auth/ClerkUi';
+import { PageSignInAction } from '../PageSignInAction';
 import { readOwnedElsewhere } from '../../sharing/accountSharesApi';
 import { shareCopy } from '../../sharing/copy';
 import { galleryCopy } from '../../sharing/galleryCopy';
@@ -28,12 +27,8 @@ export function AnonymousLibrary({ language, signInLabel }: { language: Language
       alerts={(
         <>
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-(--app-accent-200) bg-(--app-accent-50) p-3 text-sm text-(--app-accent-800)">
-            <p className="min-w-0 flex-1">{gallery.managerSignInHint}</p>
-            <AuthSignInButton mode="modal">
-              <button type="button" className="app-button-primary inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold">
-                <LogIn className="h-4 w-4" />{signInLabel}
-              </button>
-            </AuthSignInButton>
+            <p className="min-w-0 flex-1 basis-48">{gallery.managerSignInHint}</p>
+            <PageSignInAction>{signInLabel}</PageSignInAction>
           </div>
           {local.error ? <p role="alert" className="text-sm text-red-700">{local.error}</p> : null}
         </>
