@@ -12,6 +12,12 @@ export { ALL_EDITOR_TEMPLATES } from './definitions';
 // Gallery entries only. Legacy templates remain in ALL_EDITOR_TEMPLATES so
 // drafts and saved active-template markers can still be restored.
 const CURATED_EDITOR_TEMPLATE_IDS: EditorTemplateId[] = [
+  // The compact background recommendations use these first four distinct materials.
+  'graceful-whitespace',
+  'modern-minimal',
+  'song-floral',
+  'illuminated-manuscript',
+
   'kraft-fiber',
   'linen-fabric',
   'ink-dyed-paper',
@@ -24,10 +30,6 @@ const CURATED_EDITOR_TEMPLATE_IDS: EditorTemplateId[] = [
   'green-lined-paper',
   'golden-silk',
 
-  'graceful-whitespace',
-  'modern-minimal',
-  'song-floral',
-  'illuminated-manuscript',
   'bluebird-manuscript',
   'blue-meadow-manuscript',
   'blue-butterfly-manuscript',
