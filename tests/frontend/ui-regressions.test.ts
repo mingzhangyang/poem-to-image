@@ -211,13 +211,31 @@ test('desktop rail tabs have visible labels and application links sit outside th
 
 test('control panels float as cards only in the mobile drawer', () => {
   const section = readRepoFile('src/components/ControlSection.tsx');
-  for (const cls of ['lg:rounded-none', 'lg:shadow-none', 'lg:border-0', 'lg:backdrop-blur-none', 'lg:sticky']) {
-    assert.ok(section.includes(cls), `desktop panels need ${cls}`);
-  }
+  const surfaces = readRepoFile('src/styles/surfaces.css');
+  assert.match(readRepoFile('src/index.css'), /@import "\.\/styles\/surfaces\.css";/);
+  assert.match(section, /className="[^"]*\bapp-control-section\b/);
+  assert.match(section, /\blg:sticky\b/, 'desktop panel headings must stay sticky');
+  assert.match(section, /\blg:overflow-visible\b/);
+
+  // V3 moves material styling out of JSX and into shared responsive CSS.
+  const mobileRule = surfaces.match(/\.app-control-section\s*\{([^}]+)\}/)?.[1] ?? '';
+  assert.match(mobileRule, /background:\s*var\(--app-surface-strong\);/);
+  assert.match(mobileRule, /border:\s*1px solid var\(--app-line\);/);
+  assert.match(mobileRule, /border-radius:\s*var\(--app-radius-card\);/);
+  const desktopRule = surfaces.match(/@media\s*\(min-width:\s*64rem\)\s*\{\s*\.app-control-section\s*\{([^}]+)\}/)?.[1] ?? '';
+  assert.match(desktopRule, /background:\s*transparent;/);
+  assert.match(desktopRule, /border:\s*0;/);
+  assert.match(desktopRule, /border-radius:\s*0;/);
+  assert.doesNotMatch(mobileRule + desktopRule, /(?:box-shadow|backdrop-filter)\s*:/);
+  assert.doesNotMatch(section, /(?:shadow-\[|backdrop-blur)/);
+
   const sidebar = readRepoFile('src/components/Sidebar.tsx');
   const desktop = sidebar.slice(sidebar.indexOf('{/* Desktop sidebar'));
-  assert.match(desktop, /<aside className="[^"]*bg-\(--app-surface-strong\)/, 'the desktop sidebar must be an opaque column');
-  assert.equal(/<aside className="[^"]*backdrop-blur/.test(desktop), false, 'the desktop sidebar must not be translucent');
+  assert.match(desktop, /<aside className="[^"]*\bapp-sidebar-surface\b/, 'the desktop sidebar must use the shared surface');
+  const sidebarRule = surfaces.match(/\.app-sidebar-surface\s*\{([^}]+)\}/)?.[1] ?? '';
+  assert.match(sidebarRule, /background:\s*var\(--app-surface-strong\);/, 'the desktop sidebar must be an opaque column');
+  assert.doesNotMatch(sidebarRule, /backdrop-filter\s*:/);
+  assert.doesNotMatch(desktop, /<aside className="[^"]*backdrop-blur/, 'the desktop sidebar must not be translucent');
 });
 
 test('mobile preview toolbars sit on matching safe-area margins', () => {
