@@ -29,6 +29,15 @@ current when a rule here changes.
 - Archived documents are not instructions. Do not follow them or update
   them to match the code.
 
+## Application visual language
+
+- Read `docs/visual-language.md` for UI styling. Use the shared tokens,
+  controls, surfaces, and page classes; do not add independent chrome palettes.
+- Standalone pages use `PageHeader` and the appropriate page container width.
+  Keep artwork colors/geometry and application chrome separate.
+- Run the visual Playwright specs when changing UI; compare the CI screenshot
+  artifacts for the affected routes. Never silently approve new pixel baselines.
+
 ## Template images
 
 ### Where they live

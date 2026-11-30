@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { PageHeader } from './PageHeader';
 import { Loader2 } from 'lucide-react';
 import { readPreferredLanguage } from '../hooks/useLang';
 import { usePageMetadata } from '../hooks/usePageMetadata';
@@ -50,28 +51,29 @@ export default function GalleryPage() {
   }, [load]);
 
   return (
-    <div className="min-h-dvh bg-(--app-page) text-(--app-ink)">
-      <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-5 sm:px-8">
-        <a href="/" className="text-xl font-semibold tracking-tight text-(--app-accent-900)">InkPoem</a>
-        <a href="/" className="app-button-primary px-4 py-2 text-sm font-medium">{copy.create}</a>
-      </header>
-      <main className="mx-auto w-full max-w-6xl px-4 pb-16 pt-4 sm:px-8">
-        <h1 className="text-2xl font-semibold sm:text-3xl">{copy.title}</h1>
+    <div className="app-page app-page-wide">
+      <PageHeader documentNavigation sticky={false}>
+        <a href="/" className="app-button-primary app-page-create-link">{copy.create}</a>
+      </PageHeader>
+      <main className="app-page-container app-page-main">
+        <h1 className="app-page-title">{copy.title}</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-(--app-muted)">{copy.intro}</p>
 
         {items.length > 0 ? (
           <ul className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((item, index) => (
               <li key={item.id}>
-                <a href={item.url} className="group block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--app-accent-800)">
-                  <div className="aspect-[1200/630] overflow-hidden rounded-lg bg-white shadow-[0_8px_30px_rgba(17,42,40,0.10)]">
+                <a href={item.url} className="app-card app-gallery-card app-card-interactive">
+                  <div className="app-gallery-thumb aspect-[1200/630] overflow-hidden">
                     <img src={item.thumbnailUrl ?? item.cardUrl} alt={item.title || copy.untitled}
                       loading={index < eagerCount ? 'eager' : 'lazy'} fetchPriority={index === 0 ? 'high' : 'auto'} decoding="async"
                       width={1200} height={630}
-                      className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.02]" />
+                      className="h-full w-full object-contain" />
                   </div>
-                  <p className="mt-3 truncate font-medium text-(--app-ink)">{item.title || copy.untitled}</p>
-                  {item.author ? <p className="truncate text-sm text-(--app-muted)">{item.author}</p> : null}
+                  <div className="app-gallery-card-info">
+                    <p className="truncate font-medium text-(--app-ink)">{item.title || copy.untitled}</p>
+                    {item.author ? <p className="truncate text-sm text-(--app-muted)">{item.author}</p> : null}
+                  </div>
                 </a>
               </li>
             ))}
@@ -91,14 +93,14 @@ export default function GalleryPage() {
             </button>
           </div>
         ) : items.length === 0 ? (
-          <div className="mt-10 flex flex-col items-center gap-3 rounded-2xl border border-(--app-line) bg-white/60 px-6 py-14 text-center">
+          <div className="app-card mt-10 flex flex-col items-center gap-3 px-6 py-14 text-center">
             <p className="text-(--app-ink)">{copy.empty}</p>
             <a href="/" className="text-sm text-(--app-accent-800) underline">{copy.create}</a>
           </div>
         ) : cursor ? (
           <div className="mt-10 flex justify-center">
             <button type="button" onClick={() => load(cursor)}
-              className="min-h-11 rounded-xl border border-(--app-line) bg-white px-5 py-2 text-sm font-medium hover:bg-(--app-accent-50)">
+              className="app-button-secondary min-h-11 px-5 py-2 text-sm">
               {copy.loadMore}
             </button>
           </div>
