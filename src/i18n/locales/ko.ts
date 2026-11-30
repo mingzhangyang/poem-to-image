@@ -326,7 +326,7 @@ const ko: TranslationMessages = {
     fontHistoricalCoverageHint: "고문자 글꼴에는 일부 글리프가 없을 수 있습니다. 카드 텍스트는 대체 글꼴로 표시하며 인장은 별도 검증합니다.",
     fontSize: "글꼴 크기",
     baseFontSize: "시 전체 기준 글자 크기",
-    baseFontSizeHint: "제목, 본문, 저자, 주석의 크기를 함께 바꿉니다. 시 편집기에서 각 부분의 상대 크기를 조절할 수 있으며, 사용자 텍스트와 서명은 별도입니다.",
+    baseFontSizeHint: "제목, 본문, 저자, 주석의 크기를 함께 바꿉니다. 타이포그래피에서 각 부분의 상대 크기를 조절할 수 있으며, 사용자 텍스트와 서명은 별도입니다.",
     textColor: "텍스트 색상",
     alignment: "정렬",
     alignLeft: "왼쪽",

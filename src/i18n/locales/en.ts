@@ -335,7 +335,7 @@ const en = {
     fontHistoricalCoverageHint: "Historical Chinese scripts may not contain every character, punctuation mark or Latin letter. Missing card-text glyphs use the normal fallback; seals are checked separately.",
     fontSize: "Font Size",
     baseFontSize: "Base Font Size",
-    baseFontSizeHint: "Changes title, body, author and notes together. Fine-tune each section in the poem editor; custom text and signatures have separate sizes.",
+    baseFontSizeHint: "Changes title, body, author and notes together. Fine-tune each section’s relative size in Typography; custom text and signatures have separate sizes.",
     textColor: "Text Color",
     alignment: "Alignment",
     alignLeft: "Left",

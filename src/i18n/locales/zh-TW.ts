@@ -326,7 +326,7 @@ const zhTW: TranslationMessages = {
     fontHistoricalCoverageHint: "歷史文字字體可能不含所有漢字、標點或拉丁字母。卡片正文缺字使用常規備援字體；印章另行嚴格核驗。",
     fontSize: "字號",
     baseFontSize: "全篇基礎字號",
-    baseFontSizeHint: "同時影響標題、正文、作者和附註。可在詩歌編輯器中分別微調相對字號；自訂文字和簽名使用獨立字號。",
+    baseFontSizeHint: "同時影響標題、正文、作者和附註。可在排版面板中分別微調各區塊的相對字號；自訂文字和簽名使用獨立字號。",
     textColor: "文字顏色",
     alignment: "對齊方式",
     alignLeft: "左對齊",

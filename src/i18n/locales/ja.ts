@@ -326,7 +326,7 @@ const ja: TranslationMessages = {
     fontHistoricalCoverageHint: "歴史的な書体にはすべての漢字や記号が含まれない場合があります。本文は代替書体を使用し、印章は個別に検証します。",
     fontSize: "フォントサイズ",
     baseFontSize: "全体の基準文字サイズ",
-    baseFontSizeHint: "題名・本文・作者・注記のサイズをまとめて変えます。各項目の相対サイズは詩のエディターで調整できます。カスタムテキストと署名は別設定です。",
+    baseFontSizeHint: "題名・本文・作者・注記のサイズをまとめて変えます。各項目の相対サイズは「タイポグラフィ」で調整できます。カスタムテキストと署名は別設定です。",
     textColor: "テキストの色",
     alignment: "配置",
     alignLeft: "左揃え",

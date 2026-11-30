@@ -326,7 +326,7 @@ const es: TranslationMessages = {
     fontHistoricalCoverageHint: "Estas fuentes históricas pueden carecer de algunos caracteres. El texto de la tarjeta puede usar una fuente alternativa; el sello se verifica por separado.",
     fontSize: "Tamaño de fuente",
     baseFontSize: "Tamaño base del poema",
-    baseFontSizeHint: "Cambia a la vez el título, el cuerpo, el autor y la nota. Ajusta cada sección en el editor; los textos personalizados y firmas tienen tamaños propios.",
+    baseFontSizeHint: "Cambia a la vez el título, el cuerpo, el autor y la nota. Ajusta el tamaño relativo de cada sección en Tipografía; los textos personalizados y firmas tienen tamaños propios.",
     textColor: "Color del texto",
     alignment: "Alineación",
     alignLeft: "Izquierda",

@@ -326,7 +326,7 @@ const fr: TranslationMessages = {
     fontHistoricalCoverageHint: "Ces polices historiques peuvent manquer de caractères. Le texte utilise une police de secours ; le sceau est vérifié séparément.",
     fontSize: "Taille de police",
     baseFontSize: "Taille de base du poème",
-    baseFontSizeHint: "Modifie ensemble le titre, le corps, l’auteur et la note. Ajustez chaque partie dans l’éditeur ; les textes personnalisés et signatures ont leur propre taille.",
+    baseFontSizeHint: "Modifie ensemble le titre, le corps, l’auteur et la note. Ajustez la taille relative de chaque partie dans Typographie ; les textes personnalisés et signatures ont leur propre taille.",
     textColor: "Couleur du texte",
     alignment: "Alignement",
     alignLeft: "Gauche",

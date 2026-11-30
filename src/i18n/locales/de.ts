@@ -326,7 +326,7 @@ const de: TranslationMessages = {
     fontHistoricalCoverageHint: "Historische Schriftarten enthalten nicht jedes Zeichen. Kartentext kann Ersatzglyphen nutzen; Siegel werden separat geprüft.",
     fontSize: "Schriftgröße",
     baseFontSize: "Grundschriftgröße des Gedichts",
-    baseFontSizeHint: "Ändert Titel, Text, Autor und Notiz gemeinsam. Die relative Größe jeder Ebene kann im Editor angepasst werden; eigene Texte und Signaturen haben getrennte Größen.",
+    baseFontSizeHint: "Ändert Titel, Text, Autor und Notiz gemeinsam. Die relative Größe jeder Ebene kann unter Typografie angepasst werden; eigene Texte und Signaturen haben getrennte Größen.",
     textColor: "Textfarbe",
     alignment: "Ausrichtung",
     alignLeft: "Links",

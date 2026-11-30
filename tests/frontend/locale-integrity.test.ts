@@ -97,3 +97,10 @@ test('poem notes use a single concise label in all locales', () => {
     assert.doesNotMatch(messages.poemSource, /[\s/]/u);
   }
 });
+
+test('base font size help points to the typography panel in all locales', () => {
+  for (const [localeName, messages] of Object.entries({ en, ...locales })) {
+    assert.ok(messages.baseFontSizeHint.includes(messages.typography),
+      `${localeName}: base font size help must name the typography panel`);
+  }
+});

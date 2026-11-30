@@ -326,7 +326,7 @@ const zhCN: TranslationMessages = {
     fontHistoricalCoverageHint: "历史文字字体可能不含全部汉字、标点或拉丁字母。卡片正文缺字采用常规回退字体；印章使用独立严格校验。",
     fontSize: "字号",
     baseFontSize: "全篇基础字号",
-    baseFontSizeHint: "同时影响标题、正文、作者和附注。可在诗歌编辑器中分别微调相对字号；自定义文字和签名使用独立字号。",
+    baseFontSizeHint: "同时影响标题、正文、作者和附注。可在排版面板中分别微调各区块的相对字号；自定义文字和签名使用独立字号。",
     textColor: "文字颜色",
     alignment: "对齐方式",
     alignLeft: "左对齐",
