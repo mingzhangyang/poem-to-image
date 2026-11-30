@@ -1,5 +1,5 @@
 import { SELF, env } from 'cloudflare:test';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runOperationalChecks } from '../../worker/maintenance';
 import {
   GALLERY_REPORT_HIDE_THRESHOLD, REPORT_RETENTION_DAYS, reportShare, reporterHash, reporterNetwork,
@@ -117,6 +117,10 @@ function report(id: string, reason: string, ip: string) {
 }
 
 describe('public gallery', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   beforeEach(async () => {
     await env.DB.batch([
       env.DB.prepare('DELETE FROM rate_limits'),
@@ -165,6 +169,8 @@ describe('public gallery', () => {
     let fails = true;
     const mailEnv = {
       ...env,
+      GALLERY_EMAIL_FROM: 'sender@example.com',
+      GALLERY_EMAIL_TO: 'reviewer@example.com',
       GALLERY_REVIEW_EMAIL: { send: async (message: EmailMessageBuilder) => {
         messages.push(message);
         if (fails) throw new Error('mail unavailable');
@@ -175,7 +181,7 @@ describe('public gallery', () => {
     expect((await listedIds()).ids).toEqual([share.id]);
     expect(messages).toHaveLength(1);
     expect(messages[0]).toMatchObject({
-      from: 'gallery@inkpoem.com', to: 'contact@orangeky.xyz',
+      from: 'sender@example.com', to: 'reviewer@example.com',
       text: expect.stringContaining('https://inkpoem.com/s/' + share.id),
     });
     expect(JSON.stringify(messages[0])).not.toContain(share.deleteToken);
@@ -204,6 +210,96 @@ describe('public gallery', () => {
     await drainGalleryNotifications(mailEnv);
     expect(messages).toHaveLength(2);
     expect(await count()).toBe(1);
+  });
+
+  it.each(['GALLERY_EMAIL_FROM', 'GALLERY_EMAIL_TO'] as const)('keeps notification pending without %s', async (key) => {
+    const share = await submitted('Missing address');
+    const send = vi.fn(async () => ({ messageId: 'accepted' }));
+    const mailEnv = { ...env, GALLERY_REVIEW_EMAIL: { send }, [key]: ' ' } as unknown as WorkerEnv;
+    await notifyGalleryPublication(mailEnv, share.id);
+    expect(send).not.toHaveBeenCalled();
+    const row = await env.DB.prepare('SELECT sent_at, lease_until FROM gallery_notifications WHERE share_id = ?')
+      .bind(share.id).first<{ sent_at: string | null; lease_until: string | null }>();
+    expect(row).toMatchObject({ sent_at: null, lease_until: null });
+    expect((await listedIds()).ids).toEqual([share.id]);
+  });
+
+  it.each([undefined, {}, { messageId: '' }, { messageId: '   ' }])(
+    'keeps notification pending when provider acceptance is missing (%j)',
+    async (response) => {
+      const share = await submitted('Missing acceptance');
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const send = vi.fn(async (_message: EmailMessageBuilder): Promise<unknown> => response);
+      const mailEnv = { ...env, GALLERY_REVIEW_EMAIL: { send } } as unknown as WorkerEnv;
+      const sentAt = async () => (await env.DB.prepare(
+        'SELECT sent_at FROM gallery_notifications WHERE share_id = ?',
+      ).bind(share.id).first<{ sent_at: string | null }>())?.sent_at;
+      await notifyGalleryPublication(mailEnv, share.id);
+      expect(await sentAt()).toBeNull();
+      expect(errors.mock.calls.some(([line]) => String(line).includes('missing_message_id'))).toBe(true);
+      expect((await listedIds()).ids).toEqual([share.id]);
+      await notifyGalleryPublication(mailEnv, share.id);
+      expect(send).toHaveBeenCalledTimes(1);
+      await env.DB.prepare("UPDATE gallery_notifications SET lease_until = datetime('now', '-1 minute')").run();
+      send.mockResolvedValue({ messageId: 'accepted-message' });
+      await drainGalleryNotifications(mailEnv);
+      expect(await sentAt()).toBeTruthy();
+      await drainGalleryNotifications(mailEnv);
+      expect(send).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it.each([
+    { queryPrefix: 'DELETE FROM rate_limits WHERE expires_at', event: 'ops.rate_limit_prune_failed', field: 'prunedRateLimits' },
+    { queryPrefix: 'SELECT id, image_key, card_key FROM shared_artworks', event: 'ops.share_asset_prune_failed', field: 'cleanedShareAssets' },
+    { queryPrefix: 'SELECT attempt_id, share_id, image_key, card_key', event: 'ops.orphaned_attempt_prune_failed', field: 'cleanedOrphanedAttempts' },
+  ])('alerts on stuck review emails despite maintenance failures ($event)', async ({ queryPrefix, event, field }) => {
+    const share = await submitted('Stuck alert');
+    await env.DB.prepare("UPDATE gallery_notifications SET created_at = datetime('now', '-3 hours')").run();
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const events = () => errors.mock.calls.map(([line]) => String(line));
+    const sent: EmailMessageBuilder[] = [];
+    let fails = true;
+    const mail = { send: async (message: EmailMessageBuilder) => {
+      if (fails) throw new Error('destination not verified');
+      sent.push(message);
+      return { messageId: 'test-message' };
+    } };
+    // Fail both share expiry and one later cleanup; the drain and health report still run.
+    const failStatement = () => Promise.reject(new Error('d1 unavailable'));
+    const db = new Proxy(env.DB, {
+      get(target, key) {
+        if (key !== 'prepare') return Reflect.get(target, key, target);
+        return (query: string) => {
+          if (query.startsWith('UPDATE shared_artworks SET revoked_at')) return { run: failStatement };
+          if (query.startsWith(queryPrefix)) return { bind: () => ({ run: failStatement, all: failStatement }) };
+          return target.prepare(query);
+        };
+      },
+    });
+    const opsEnv = { ...env, DB: db, GALLERY_REVIEW_EMAIL: mail } as unknown as WorkerEnv;
+
+    await runOperationalChecks(opsEnv);
+    expect(events().some((line) => line.includes('ops.share_expiry_failed'))).toBe(true);
+    expect(events().some((line) => line.includes('gallery.notification_failed'))).toBe(true);
+    expect(events().some((line) => line.includes(event))).toBe(true);
+    const alert = events().find((line) => line.includes('ops.reconciliation_alert'));
+    expect(alert).toContain('"staleGalleryNotifications":1');
+    expect(alert).toContain(`"${field}":null`);
+
+    errors.mockClear();
+    fails = false;
+    await env.DB.prepare("UPDATE gallery_notifications SET lease_until = datetime('now', '-1 minute')").run();
+    await runOperationalChecks(opsEnv);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text).toContain(share.id);
+    expect(events().some((line) => line.includes('ops.reconciliation_alert'))).toBe(false);
+
+    // Without the binding (e.g. staging), unsent mail is expected, not an alert.
+    await env.DB.prepare('UPDATE gallery_notifications SET sent_at = NULL, lease_until = NULL').run();
+    errors.mockClear();
+    await runOperationalChecks({ ...env, GALLERY_REVIEW_EMAIL: undefined } as unknown as WorkerEnv);
+    expect(events().some((line) => line.includes('ops.reconciliation_alert'))).toBe(false);
   });
 
   it('reconciles old Worker writes after migration without bypassing moderation', async () => {

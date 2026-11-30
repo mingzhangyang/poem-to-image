@@ -9,6 +9,14 @@ export async function notifyGalleryPublication(env: WorkerEnv, id: string): Prom
       logInfo('gallery.notification_unconfigured', { shareId: id });
       return;
     }
+    const from = env.GALLERY_EMAIL_FROM?.trim();
+    const to = env.GALLERY_EMAIL_TO?.trim();
+    if (!from || !to) {
+      logError('gallery.notification_failed', new Error('Missing email address configuration'), {
+        shareId: id, reason: 'missing_email_configuration',
+      });
+      return;
+    }
     const lease = crypto.randomUUID();
     const row = await env.DB.prepare(
       `UPDATE gallery_notifications SET lease_until = datetime('now', '+5 minutes'), lease_token = ?
@@ -20,9 +28,11 @@ export async function notifyGalleryPublication(env: WorkerEnv, id: string): Prom
     ).bind(lease, id).first<{ share_id: string }>();
     if (!row) return;
     // Fixed addresses, public URL only; never transmit owner keys or user emails.
-    await env.GALLERY_REVIEW_EMAIL.send({
-      from: 'gallery@inkpoem.com',
-      to: 'contact@orangeky.xyz',
+    // `to` must equal `destination_address` of the send_email binding in
+    // wrangler.jsonc, which rejects any other recipient.
+    const result = await env.GALLERY_REVIEW_EMAIL.send({
+      from,
+      to,
       subject: '[InkPoem] New public gallery artwork',
       text: [
         'A creator published an artwork to the public gallery. Please review it:',
@@ -34,6 +44,14 @@ export async function notifyGalleryPublication(env: WorkerEnv, id: string): Prom
         'The creator may have withdrawn the artwork since publication.',
       ].join('\n'),
     });
+    // Provider acceptance is not final delivery. Keep the durable queue pending
+    // when the response does not confirm acceptance, even without an exception.
+    if (typeof result?.messageId !== 'string' || !result.messageId.trim()) {
+      logError('gallery.notification_failed', new Error('Missing email message ID'), {
+        shareId: id, reason: 'missing_message_id',
+      });
+      return;
+    }
     await env.DB.prepare(
       'UPDATE gallery_notifications SET sent_at = CURRENT_TIMESTAMP, lease_until = NULL, lease_token = NULL WHERE share_id = ? AND lease_token = ?',
     ).bind(id, lease).run();

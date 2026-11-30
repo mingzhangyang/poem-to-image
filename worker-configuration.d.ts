@@ -6,6 +6,8 @@ interface __BaseEnv_Env {
 	ARTWORKS: R2Bucket;
 	DB: D1Database;
 	ASSETS: Fetcher;
+	GALLERY_EMAIL_FROM: string;
+	GALLERY_EMAIL_TO: string;
 	CLERK_JWT_ISSUER: string;
 	CLERK_ALLOWED_AUTHORIZED_PARTIES: string;
 }
@@ -20,7 +22,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "CLERK_JWT_ISSUER" | "CLERK_ALLOWED_AUTHORIZED_PARTIES">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "GALLERY_EMAIL_FROM" | "GALLERY_EMAIL_TO" | "CLERK_JWT_ISSUER" | "CLERK_ALLOWED_AUTHORIZED_PARTIES">> {}
 }
 declare module "*.txt" {
 	const value: string;
