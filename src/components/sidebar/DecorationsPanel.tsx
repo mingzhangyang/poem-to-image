@@ -1,3 +1,5 @@
+import { useContext, useEffect, useRef } from 'react';
+import { ElementSelectionContext } from '../../elementSelection';
 import { Stamp } from 'lucide-react';
 import type { DecorationsSectionProps, TranslateFn } from '../../types';
 import { ControlSection } from '../ControlSection';
@@ -14,6 +16,22 @@ interface DecorationsPanelProps {
 }
 
 export function DecorationsPanel({ t, decorations }: DecorationsPanelProps) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const { selection, revision, editRequest } = useContext(ElementSelectionContext);
+  useEffect(() => {
+    if (!selection) return;
+    const frame = window.requestAnimationFrame(() => {
+      const panel = panelRef.current;
+      const target = Array.from(panel?.querySelectorAll<HTMLElement>('[data-element-kind]') ?? [])
+        .find(item => item.dataset.elementKind === selection.kind && item.dataset.elementId === selection.id);
+      const scroller = panel?.closest<HTMLElement>('.app-sidebar-scrollbar');
+      if (target && scroller) {
+        const offset = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+        scroller.scrollTop += offset - 72;
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [selection, revision, editRequest]);
   const ornamentCount = decorations.logos.filter(item => item.ornamentId).length;
   const summaryParts = [
     decorations.showStamp && decorations.stampSupported ? t('showStamp') : null,
@@ -30,7 +48,7 @@ export function DecorationsPanel({ t, decorations }: DecorationsPanelProps) {
       tint="var(--app-cat-decorations)"
       summary={summaryParts.join(' · ')}
     >
-      <div className="space-y-4">
+      <div ref={panelRef} className="space-y-4">
         <AddElementActions t={t} decorations={decorations} />
         <section aria-label={t('elementLibrary')} className="space-y-2">
           <h4 className="text-xs font-medium text-(--app-accent-500)">{t('elementLibrary')}</h4>
@@ -42,7 +60,7 @@ export function DecorationsPanel({ t, decorations }: DecorationsPanelProps) {
             <p className="text-xs text-(--app-accent-500)">{t('noPlacedElements')}</p>
           )}
           {/* Keep the editor mounted so hiding the seal does not reset its disclosure. */}
-          <div hidden={!(decorations.showStamp && decorations.stampSupported)} className="app-soft-surface p-3 rounded-lg space-y-3">
+          <div data-element-kind="stamp" data-element-id="stamp" hidden={!(decorations.showStamp && decorations.stampSupported)} className="app-soft-surface p-3 rounded-lg space-y-3">
             <SealControls t={t} decorations={decorations} />
           </div>
           <PlacedOrnamentControls t={t} decorations={decorations} />

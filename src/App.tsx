@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { OrnamentSelection } from './ornaments/selection';
+import { ElementSelectionContext, type ElementSelection } from './elementSelection';
 import { useAppAuth } from './context/auth';
 import { useToast } from './components/ToastProvider';
 import { getPlainPoemText, isSamePoemContent } from './poemContent';
@@ -146,14 +146,18 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
 
   const previewRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const [selectedOrnamentId, setSelectedOrnamentId] = useState('');
-  // Selecting an ornament (on the canvas or in the library) reveals its
-  // controls, switching the desktop rail to Elements when needed.
-  const selectOrnament = useCallback((id: string) => {
-    setSelectedOrnamentId(id);
-    if (id) showPanel('elements');
+  const [selectedElement, setSelectedElement] = useState<ElementSelection | null>(null);
+  const [selectionRevision, setSelectionRevision] = useState(0);
+  const [elementEditRequest, setElementEditRequest] = useState(0);
+  const selectElement = useCallback((selection: ElementSelection | null) => {
+    setSelectedElement(selection);
+    setSelectionRevision(revision => revision + 1);
+    if (selection && selection.kind !== 'poem') showPanel('elements');
   }, [showPanel]);
-  const ornamentSelection = useMemo(() => [selectedOrnamentId, selectOrnament] as const, [selectedOrnamentId, selectOrnament]);
+  const editElement = useCallback(() => setElementEditRequest(request => request + 1), []);
+  const elementSelection = useMemo(() => ({ selection: selectedElement, revision: selectionRevision,
+    editRequest: elementEditRequest, select: selectElement, edit: editElement }),
+  [selectedElement, selectionRevision, elementEditRequest, selectElement, editElement]);
   const poemFrameRef = useRef<HTMLDivElement>(null);
   const poemTextRef = useRef<HTMLDivElement>(null);
 
@@ -213,6 +217,19 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
   // Keep the seal opt-in with the actual artwork, including custom templates.
   // This shared capability gates preview, export, controls and font preload.
   const stampSupported = isStampSupportedForEditor(language);
+
+  // Selection is transient and must not survive deletion, undo, template
+  // replacement, or a language change that hides the seal.
+  useEffect(() => {
+    setSelectedElement(current => {
+      if (!current || current.kind === 'poem') return current;
+      const exists = current.kind === 'stamp' ? decorations.showStamp && stampSupported
+        : current.kind === 'text' ? decorations.customTexts.some(item => item.id === current.id)
+        : current.kind === 'signature' ? decorations.signatures.some(item => item.id === current.id)
+        : decorations.logos.some(item => item.id === current.id && Boolean(item.ornamentId) === (current.kind === 'ornament'));
+      return exists ? current : null;
+    });
+  }, [decorations.customTexts, decorations.signatures, decorations.logos, decorations.showStamp, stampSupported]);
 
   // Load Google Fonts on demand: the currently selected poem font, and the stamp
   // font when a stamp is shown. Other families are never fetched.
@@ -667,7 +684,7 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
   });
 
   return (
-    <OrnamentSelection.Provider value={ornamentSelection}>
+    <ElementSelectionContext.Provider value={elementSelection}>
     <div className="min-h-dvh bg-transparent flex flex-col lg:flex-row font-sans text-(--app-ink)">
       <Sidebar
         {...sidebarProps}
@@ -703,7 +720,7 @@ function EditorApp({ initialState, initialRevision, promoteInitial }: EditorAppP
         />
       </Suspense>
     </div>
-    </OrnamentSelection.Provider>
+    </ElementSelectionContext.Provider>
   );
 }
 

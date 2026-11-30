@@ -1,5 +1,5 @@
+import { ElementSelectionContext } from '../../elementSelection';
 import { getOrnamentContentBox } from '../../ornaments/contentBox';
-import { OrnamentSelection } from '../../ornaments/selection';
 import { useContext, useEffect, useRef, useState } from 'react';
 import type {
   CSSProperties,
@@ -31,8 +31,8 @@ interface LogoOverlayProps {
 export const LogoOverlay: FC<LogoOverlayProps> = ({ ariaLabel, sizeLabel, effectiveScale, frameRef, logo, onLogoChange, onInteractionStart, onInteractionEnd }) => {
   const [livePosition, setLivePosition] = useState({ positionX: logo.positionX, positionY: logo.positionY });
   const [resizingTo, setResizingTo] = useState<number | null>(null);
-  const [selectedOrnamentId, selectOrnament] = useContext(OrnamentSelection);
-  const isSelected = Boolean(logo.ornamentId) && selectedOrnamentId === logo.id;
+  const { selection, select: selectElement } = useContext(ElementSelectionContext);
+  const isSelected = selection?.kind === 'ornament' && selection.id === logo.id;
   const isDraggingRef = useRef(false);
   const beginPointerInteraction = usePreviewPointerInteraction(onInteractionStart, onInteractionEnd);
   const logoRef = useRef<HTMLDivElement>(null);
@@ -68,7 +68,7 @@ export const LogoOverlay: FC<LogoOverlayProps> = ({ ariaLabel, sizeLabel, effect
 
     event.preventDefault();
     event.stopPropagation();
-    if (logo.ornamentId) selectOrnament(logo.id);
+    selectElement({ kind: logo.ornamentId ? 'ornament' : 'logo', id: logo.id });
     const startPosition = livePosition;
     const startX = event.clientX;
     const startY = event.clientY;
@@ -99,6 +99,7 @@ export const LogoOverlay: FC<LogoOverlayProps> = ({ ariaLabel, sizeLabel, effect
     if (!isArrowDirection(key)) return;
     event.preventDefault();
     event.stopPropagation();
+    selectElement({ kind: logo.ornamentId ? 'ornament' : 'logo', id: logo.id });
 
     const boxRect = logoRef.current?.getBoundingClientRect();
     const bounds = frameRef.current && boxRect
@@ -114,7 +115,7 @@ export const LogoOverlay: FC<LogoOverlayProps> = ({ ariaLabel, sizeLabel, effect
     if (!logoRef.current || event.button !== 0) return;
     event.stopPropagation();
     event.preventDefault();
-    selectOrnament(logo.id);
+    selectElement({ kind: logo.ornamentId ? 'ornament' : 'logo', id: logo.id });
     // Size scales about the image centre, which is the ornament's position.
     const frameRect = frameRef.current ? getPreviewPositioningRect(frameRef.current) : null;
     const rect = logoRef.current.getBoundingClientRect();
@@ -191,7 +192,7 @@ export const LogoOverlay: FC<LogoOverlayProps> = ({ ariaLabel, sizeLabel, effect
       style={style}
       onPointerDown={handlePointerDown}
       onKeyDown={handleKeyboardMove}
-      onFocus={() => { if (logo.ornamentId) selectOrnament(logo.id); }}
+      onFocus={() => selectElement({ kind: logo.ornamentId ? 'ornament' : 'logo', id: logo.id })}
       tabIndex={0}
       aria-label={ariaLabel}
       className="group absolute touch-none select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(20, 169, 155,0.45)]"
@@ -223,6 +224,7 @@ export const LogoOverlay: FC<LogoOverlayProps> = ({ ariaLabel, sizeLabel, effect
           if (!isArrowDirection(event.key)) return;
           event.preventDefault();
           event.stopPropagation();
+          selectElement({ kind: logo.ornamentId ? 'ornament' : 'logo', id: logo.id });
           const direction = event.key === 'ArrowUp' || event.key === 'ArrowRight' ? 1 : -1;
           onLogoChange({ size: Math.max(12, logo.size + direction * (event.shiftKey ? 10 : 1)) });
         }}

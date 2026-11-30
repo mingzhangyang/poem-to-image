@@ -15,7 +15,7 @@ export function LogoList({ t, decorations }: LogoListProps) {
     <div className="space-y-3">
       <div className="text-xs font-medium text-(--app-accent-500) uppercase tracking-wider">{t('logos')}</div>
       {logos.map((logo) => (
-        <div key={logo.id} className="app-soft-surface p-3 rounded-lg space-y-2">
+        <div key={logo.id} data-element-kind="logo" data-element-id={logo.id} className="app-soft-surface p-3 rounded-lg space-y-2">
           <div className="flex items-center gap-2">
             <img
               src={logo.imageUrl}

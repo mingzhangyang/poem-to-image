@@ -376,6 +376,7 @@ const ja: TranslationMessages = {
     addTextShort: "文字",
     imageShort: "画像",
     elementLibrary: "素材ライブラリ",
+    editSelectedElement: "選択した要素を編集",
     placedElements: "追加済みの要素",
     noPlacedElements: "要素はまだありません",
     addElements: "要素を追加",

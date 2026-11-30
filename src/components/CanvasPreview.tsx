@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ElementSelectionContext } from '../elementSelection';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Download, Maximize2, Minus, Plus, Undo2, Redo2, X } from 'lucide-react';
 import type { CanvasPreviewProps } from '../types';
@@ -89,6 +90,14 @@ export function CanvasPreview({
   onUndo,
   onRedo,
 }: CanvasPreviewProps) {
+  const { selection, select, edit } = useContext(ElementSelectionContext);
+  const hasSelectedElement = selection && (
+    selection.kind === 'poem' ? false :
+    selection.kind === 'stamp' ? showStamp :
+    selection.kind === 'text' ? customTexts.some(item => item.id === selection.id) :
+    selection.kind === 'signature' ? signatures.some(item => item.id === selection.id) :
+    logos.some(item => item.id === selection.id && Boolean(item.ornamentId) === (selection.kind === 'ornament'))
+  );
   const reduceMotion = useReducedMotion();
   const viewportRef = useRef<HTMLDivElement>(null);
   const dragStartRef = useRef({ x: 0, y: 0 });
@@ -344,6 +353,12 @@ export function CanvasPreview({
       className="order-1 flex items-center justify-center bg-[radial-gradient(circle_at_top,rgba(191,214,213,0.34),transparent_34%),linear-gradient(180deg,rgba(255,250,242,0.6),rgba(246,243,236,0.92))] overflow-hidden relative h-dvh min-h-105 p-4 pt-6 pb-24 sm:p-6 lg:order-2 lg:flex-1 lg:h-screen lg:min-h-screen lg:max-h-screen lg:px-8 lg:pb-8 lg:pt-24"
     >
       <TransparentGrid visible={backgroundType === 'transparent'} />
+      {hasSelectedElement && (
+        <button type="button" onClick={edit}
+          className="absolute z-20 right-4 top-[calc(4.5rem+env(safe-area-inset-top))] min-h-11 rounded-full border border-(--app-accent-300) bg-white px-4 text-sm text-(--app-accent-800) shadow-md lg:hidden">
+          {t('editSelectedElement')}
+        </button>
+      )}
 
       <div className="flex absolute left-[calc(1rem+env(safe-area-inset-left))] top-[calc(1rem+env(safe-area-inset-top))] z-20 items-center gap-1 rounded-full border border-[rgba(20,169,155,0.16)] bg-[rgba(255,253,249,0.72)] px-1.5 py-1 text-xs text-(--app-accent-700) shadow-[0_10px_24px_var(--app-accent-shadow)] backdrop-blur-sm opacity-80 transition-opacity duration-200 hover:opacity-100 focus-within:opacity-100 lg:left-6 lg:top-6">
         <button
@@ -545,6 +560,7 @@ export function CanvasPreview({
               <div
                 ref={previewRef}
                 data-artwork-canvas
+                onPointerDown={() => select(null)}
                 className="w-full h-full flex items-center justify-center relative overflow-hidden"
                 style={{
                   width: `${canvasWidth}px`,

@@ -467,5 +467,8 @@ test.describe('mobile dock and More menu', () => {
     await expect(drawer).toBeHidden();
     await page.locator('[data-artwork-canvas] div[tabindex="0"][aria-label="Chrysanthemum"]').first().click();
     await expect(drawer).toBeHidden();
+    await page.getByRole('button', { name: 'Edit selected element' }).click();
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByRole('combobox', { name: 'Placed ornaments' })).toBeVisible();
   });
 });
