@@ -1,5 +1,7 @@
 # InkPoem public, read-only artwork links
 
+For current source module boundaries, see [Sharing modules (R5)](sharing-modules.md).
+
 Users may publish an immutable rendered snapshot at `https://inkpoem.com/s/<id>`. Publication is anonymous and does not spend AI credits, upload the editor project or make an editable document public.
 
 ## Reader and creator flow

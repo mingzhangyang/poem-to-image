@@ -168,3 +168,20 @@ test('recovery shows the result at once and reports a claim that fails after sta
   await closeButtons.last().click();
   await expect(done).toBeHidden();
 });
+
+test('recovery cannot close before the removal key is backed up', async ({ page }) => {
+  const recovery = await openRecovery(page);
+  const closeButtons = recovery.getByRole('button', { name: 'Close', exact: true });
+  await expect(closeButtons.first()).toBeDisabled();
+  await expect(closeButtons.last()).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(recovery).toBeVisible();
+
+  const key = recovery.getByRole('textbox', { name: /Private removal key/ });
+  await expect(key).toHaveValue(/^[a-f0-9]{64}$/);
+  await recovery.getByRole('checkbox', { name: 'I have securely saved the private removal key' }).check();
+  await expect(closeButtons.first()).toBeEnabled();
+  await expect(closeButtons.last()).toBeEnabled();
+  await closeButtons.last().click();
+  await expect(recovery).toBeHidden();
+});
