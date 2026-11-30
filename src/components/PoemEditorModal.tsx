@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { BookOpenText, SlidersHorizontal, X } from 'lucide-react';
+import { BookOpenText, X } from 'lucide-react';
 import type { ContentSectionProps, TranslateFn } from '../types';
 import { useDialogA11y } from '../hooks/useDialogA11y';
-import { PoemLayerControls } from './PoemLayerControls';
 import { PoemAutofillNotice } from './PoemAutofillNotice';
 
 interface PoemEditorModalProps {
@@ -16,12 +15,7 @@ interface PoemEditorModalProps {
 
 export function PoemEditorModal({ isOpen, onClose, t, content }: PoemEditorModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
-  const [activeMobileTab, setActiveMobileTab] = useState<'text' | 'styles'>('text');
   useDialogA11y({ isOpen, dialogRef, onClose });
-
-  useEffect(() => {
-    if (isOpen) setActiveMobileTab('text');
-  }, [isOpen]);
 
   if (!isOpen) {
     return null;
@@ -71,46 +65,8 @@ export function PoemEditorModal({ isOpen, onClose, t, content }: PoemEditorModal
             </button>
           </div>
 
-          <div
-            className="app-segment mx-5 mt-4 grid grid-cols-2 rounded-xl p-1 sm:mx-7 lg:hidden"
-            role="tablist"
-            aria-label={t('poemEditorTitle')}
-          >
-            <button
-              type="button"
-              role="tab"
-              id="poem-editor-text-tab"
-              aria-selected={activeMobileTab === 'text'}
-              aria-controls="poem-editor-text-panel"
-              onClick={() => setActiveMobileTab('text')}
-              className={`min-h-11 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-                activeMobileTab === 'text' ? 'app-segment-button-active' : 'text-(--app-accent-700)'
-              }`}
-            >
-              {t('poemEditorTextSection')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              id="poem-editor-styles-tab"
-              aria-selected={activeMobileTab === 'styles'}
-              aria-controls="poem-editor-styles-panel"
-              onClick={() => setActiveMobileTab('styles')}
-              className={`min-h-11 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-                activeMobileTab === 'styles' ? 'app-segment-button-active' : 'text-(--app-accent-700)'
-              }`}
-            >
-              {t('poemLayerStyles')}
-            </button>
-          </div>
-
-          <div className="grid flex-1 gap-0 overflow-hidden lg:grid-cols-[minmax(0,1.55fr)_minmax(360px,0.95fr)]">
-            <div
-              id="poem-editor-text-panel"
-              role="tabpanel"
-              aria-labelledby="poem-editor-text-tab"
-              className={`${activeMobileTab === 'text' ? 'block' : 'hidden'} min-h-0 overflow-y-auto px-5 py-5 sm:px-7 lg:block lg:px-10`}
-            >
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-7 lg:px-10">
+            <div className="mx-auto max-w-4xl">
               <div className="mb-5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-(--app-accent-500)">
                 <BookOpenText className="h-4 w-4" />
                 <span>{t('poemEditorTextSection')}</span>
@@ -167,23 +123,6 @@ export function PoemEditorModal({ isOpen, onClose, t, content }: PoemEditorModal
               </div>
             </div>
 
-            <div
-              id="poem-editor-styles-panel"
-              role="tabpanel"
-              aria-labelledby="poem-editor-styles-tab"
-              className={`${activeMobileTab === 'styles' ? 'block' : 'hidden'} min-h-0 overflow-y-auto border-t border-[rgba(34,48,52,0.06)] bg-[rgba(245,241,232,0.52)] px-5 py-5 sm:px-7 lg:block lg:border-l lg:border-t-0 lg:px-8`}
-            >
-              <div className="mb-5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-(--app-accent-500)">
-                <SlidersHorizontal className="h-4 w-4" />
-                <span>{t('poemLayerStyles')}</span>
-              </div>
-
-              <p className="mb-4 text-xs leading-5 text-(--app-accent-500)">
-                {t('relativeFontSizeHint')}
-              </p>
-
-              <PoemLayerControls t={t} content={content} />
-            </div>
           </div>
 
           <div className="flex justify-end border-t border-[rgba(34,48,52,0.06)] px-5 py-4 sm:px-7">

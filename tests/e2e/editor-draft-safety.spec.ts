@@ -105,6 +105,9 @@ test('a stale tab cannot overwrite the more recently saved editor revision', asy
   const staleTab = await page.context().newPage();
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await staleTab.goto('/', { waitUntil: 'domcontentloaded' });
+  // Both tabs must finish loading their initial revision before either writes.
+  await expect(page.getByRole('button', { name: 'Open Editor' })).toBeVisible();
+  await expect(staleTab.getByRole('button', { name: 'Open Editor' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Open Editor' }).click();
   await page.getByPlaceholder('Title').fill('Saved by first tab');

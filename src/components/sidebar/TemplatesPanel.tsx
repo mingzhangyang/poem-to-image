@@ -64,36 +64,24 @@ function BuiltInTemplateCard({ t, template, isActive, onApply, variant = 'compac
         key={template.id}
         onClick={() => onApply(template.id)}
         aria-pressed={isActive}
-        className={`group relative flex h-[380px] w-full flex-col overflow-hidden rounded-2xl border bg-[#fdfbf7] text-left transition-all sm:h-[420px] ${
+        aria-label={t(template.nameKey)}
+        title={t(template.nameKey)}
+        className={`group relative aspect-[3/4] w-full overflow-hidden rounded-2xl border bg-[#fdfbf7] text-left transition-all ${
           isActive
             ? 'border-(--app-accent-300) shadow-[0_16px_36px_var(--app-accent-shadow)]'
             : 'border-[rgba(34,48,52,0.08)] hover:border-(--app-accent-200)'
         }`}
       >
-        {/* Keep the background artwork above the translated caption. */}
         <div
           data-testid={template.id === 'graceful-whitespace' ? 'graceful-gallery-artwork' : 'template-gallery-artwork'}
-          className="relative min-h-0 flex-1 overflow-hidden"
+          className="absolute inset-0 overflow-hidden"
         >
           <BackgroundThumbnail template={template} className="absolute inset-0" />
 
-          <span className="absolute left-2 top-2 max-w-[calc(100%-1rem)] truncate rounded-full border border-[rgba(255,255,255,0.35)] bg-[rgba(255,255,255,0.9)] px-2 py-1 text-[10px] font-semibold text-(--app-accent-700) sm:left-3 sm:top-3 sm:text-xs" title={t(template.seriesKey)}>
+          <span className={`absolute left-2 top-2 truncate rounded-full border border-[rgba(255,255,255,0.35)] bg-[rgba(255,255,255,0.9)] px-2 py-1 text-[10px] font-semibold text-(--app-accent-700) sm:left-3 sm:top-3 sm:text-xs ${isActive ? 'max-w-[45%]' : 'max-w-[calc(100%-1rem)]'}`} title={t(template.seriesKey)}>
             {t(template.seriesKey)}
           </span>
-        </div>
-
-        <div
-          data-testid={template.id === 'graceful-whitespace' ? 'graceful-gallery-caption' : 'template-gallery-caption'}
-          className="relative z-10 mx-2 mb-2 min-h-[104px] shrink-0 rounded-xl border border-[rgba(34,48,52,0.08)] bg-[rgba(255,253,249,0.92)] px-2.5 py-2.5 shadow-[0_10px_24px_rgba(26,44,46,0.1)] sm:mx-3 sm:mb-3 sm:px-3"
-        >
-          <div className="flex items-start justify-between gap-2">
-            <div className="line-clamp-2 min-w-0 break-words text-sm font-semibold leading-5 text-(--app-ink)" title={t(template.nameKey)}>{t(template.nameKey)}</div>
-            {isActive && (
-              <span className="shrink-0 rounded-full bg-(--app-accent-700) px-2 py-1 text-[10px] font-semibold text-white">
-                {t('backgroundPresetApplied')}
-              </span>
-            )}
-          </div>
+          {isActive && <span className="absolute right-2 top-2 max-w-[45%] truncate rounded-full bg-(--app-accent-700) px-2 py-1 text-[10px] font-semibold text-white sm:right-3 sm:top-3" title={t('backgroundPresetApplied')}>{t('backgroundPresetApplied')}</span>}
         </div>
       </button>
     );

@@ -35,7 +35,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test('the gallery shows every new artwork without covering it with its caption', async ({ page }) => {
+test('the gallery shows artwork without a separate caption area', async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   const library = await openLibrary(page);
@@ -44,10 +44,11 @@ test('the gallery shows every new artwork without covering it with its caption',
     await expect(card).toHaveCount(1);
     await card.scrollIntoViewIfNeeded();
     const art = await card.getByTestId('template-gallery-artwork').boundingBox();
-    const caption = await card.getByTestId('template-gallery-caption').boundingBox();
-    expect(art && caption).toBeTruthy();
-    expect(art!.height).toBeGreaterThan(200);
-    expect(art!.y + art!.height).toBeLessThanOrEqual(caption!.y + 1);
+    const cardBox = await card.boundingBox();
+    expect(art && cardBox).toBeTruthy();
+    expect(art!.height).toBeGreaterThan(150);
+    expect(Math.abs(art!.height - cardBox!.height)).toBeLessThan(3);
+    await expect(card.getByTestId('template-gallery-caption')).toHaveCount(0);
   }
 });
 

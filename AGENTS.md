@@ -6,7 +6,7 @@ current when a rule here changes.
 ## Verify before committing
 
 - Run `npm run verify` before committing. It regenerates Worker types, then
-  runs typecheck, lint, unit and Worker tests, the build and
+  runs typecheck, lint, the build, unit and Worker tests, and
   `verify:build`. Commits tagged `[skip ci]` skip CI, so a local `verify` is
   the only check they get.
 - After changing `wrangler.jsonc` (bindings, R2 buckets, D1 databases), run
