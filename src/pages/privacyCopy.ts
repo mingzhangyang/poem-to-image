@@ -46,7 +46,7 @@ const en: PrivacyCopy = {
         },
         {
           label: "Editor and AI content",
-          text: "Poem text sent for AI image generation is shared with the chosen provider (Google Gemini or OpenAI). Your ordinary unpublished editor drafts remain in this browser; we do not intentionally persist submitted poem text for AI generation."
+          text: "When you request AI image generation, a bounded excerpt of the poem, your optional visual prompt and text layout (position, direction, width and color) are sent to the chosen provider (Google Gemini or OpenAI). This applies even when you enter a custom visual prompt. Your ordinary unpublished editor drafts remain in this browser; we do not intentionally persist submitted poem text for AI generation."
         },
         {
           label: "Artwork you choose to publish",
@@ -193,7 +193,7 @@ const zhCN: PrivacyCopy = {
         },
         {
           label: "编辑器与 AI 内容",
-          text: "用于 AI 图片生成的诗词文本会发送给所选服务提供商（Google Gemini 或 OpenAI）。普通的未发布编辑器草稿保存在当前浏览器中；我们不会有意持久保存为 AI 生成提交的诗词文本。"
+          text: "请求 AI 图片生成时，限长的诗词摘录、可选的画面提示词及文字布局（位置、方向、宽度和颜色）会发送给所选服务提供商（Google Gemini 或 OpenAI）。即使填写了自定义提示词，也会发送这些上下文。普通的未发布编辑器草稿保存在当前浏览器中；我们不会有意持久保存为 AI 生成提交的诗词文本。"
         },
         {
           label: "你选择发布的作品",
@@ -340,7 +340,7 @@ const zhTW: PrivacyCopy = {
         },
         {
           label: "編輯器與 AI 內容",
-          text: "用於 AI 圖片生成的詩詞文字會傳送給所選服務供應商（Google Gemini 或 OpenAI）。一般未發佈的編輯器草稿保留在目前的瀏覽器中；我們不會刻意持久儲存為 AI 生成而提交的詩詞文字。"
+          text: "要求 AI 圖片生成時，限長的詩詞摘錄、可選的畫面提示詞及文字布局（位置、方向、寬度和顏色）會傳送給所選服務供應商（Google Gemini 或 OpenAI）。即使填寫自訂提示詞，也會傳送這些上下文。一般未發佈的編輯器草稿保留在目前的瀏覽器中；我們不會刻意持久儲存為 AI 生成而提交的詩詞文字。"
         },
         {
           label: "你選擇發佈的作品",

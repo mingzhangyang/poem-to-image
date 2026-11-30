@@ -121,8 +121,22 @@ for (const supersede of [false, true]) {
     image = await fixture(page, 'png');
     await openPanel(page, 'Background');
     await page.getByRole('button', { name: 'AI', exact: true }).click();
-    await page.getByRole('textbox', { name: /Optional: Describe the background/ }).fill('red test artwork');
-    await page.getByRole('button', { name: /Generate AI Background/ }).click();
+    const provider = supersede ? 'Gemini' : 'OpenAI';
+    await page.getByRole('button', { name: supersede ? /^Gemini\b/ : /^OpenAI\b/ }).click();
+    const prompt = page.getByRole('textbox', { name: 'AI background prompt', exact: true });
+    const disclosureText = `When generating, we send your prompt, up to 800 characters of poem content (which may include the title, author and source note), and text layout to ${provider}, a third-party AI service. This also applies to custom and preset prompts.`;
+    const disclosure = page.getByText(disclosureText, { exact: true }).filter({ visible: true });
+    await prompt.fill('red test artwork');
+    await expect(disclosure).toBeVisible();
+    if (supersede) {
+      await page.getByRole('button', { name: /Prompt suggestions/ }).click();
+      await page.getByRole('button', { name: 'misty ink wash', exact: true }).click();
+      await expect(prompt).toHaveValue('misty ink wash');
+      await expect(disclosure).toBeVisible();
+    }
+    const generate = page.getByRole('button', { name: /Generate AI Background/ });
+    await expect(generate).toHaveAccessibleDescription(disclosureText);
+    await generate.click();
     await expect.poll(() => requested).toBe(true);
     let before: number;
     try {
