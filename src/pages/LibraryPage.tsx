@@ -33,7 +33,7 @@ export function LibraryPage() {
       </PageHeader>
       <main className="app-page-container app-page-main">
         {isLoaded && isSignedIn && userId && !id ? (
-          <nav aria-label={gallery.managerAll} className="mb-5 flex flex-wrap gap-2 border-b border-(--app-line) pb-3">
+          <nav aria-label={gallery.accountTitle} className="mb-5 flex flex-wrap gap-2 border-b border-(--app-line) pb-3">
             <Link to="/library?tab=private" aria-current={privateTab ? 'page' : undefined}
               className={(privateTab ? 'library-primary' : 'library-secondary') + ' inline-flex min-h-11 items-center rounded-lg px-4 py-2 text-sm font-medium'}>{privateCopy.private}</Link>
             <Link to="/library" aria-current={!privateTab ? 'page' : undefined}

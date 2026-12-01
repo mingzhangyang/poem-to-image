@@ -91,9 +91,6 @@ async function verifyImage(blob: Blob, signal: AbortSignal): Promise<void> {
   }
 }
 
-/** An abort also bounds token lookup, decoding and optional render work.
- * Attach a rejection handler to the underlying operation even after abort.
- */
 /** Apply the same required-image and canvas validation to save and open.
  * The optional thumbnail is never a required document asset.
  */

@@ -15,6 +15,9 @@ let pending: OpenIntent | null = null;
 export function prepareCloudOpen(accountId: string, project: CloudProject): string {
   const nonce = crypto.randomUUID();
   pending = { nonce, accountId, project: { ...project }, expiresAt: Date.now() + 120_000 };
+  if (typeof window !== 'undefined') window.setTimeout(() => {
+    if (pending?.nonce === nonce) pending = null;
+  }, 120_000);
   return nonce;
 }
 

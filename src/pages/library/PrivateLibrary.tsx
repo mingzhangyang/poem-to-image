@@ -143,7 +143,7 @@ export function PrivateLibrary({ language, accountId }: { language: Language; ac
                       onConfirm={() => void remove(project)}
                       triggerClassName="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-red-200 px-3 py-2 text-sm text-red-800 disabled:opacity-50"
                       trigger={<><Trash2 size={15} aria-hidden="true"/>{copy.delete}</>}
-                      message={copy.confirmDelete} confirmLabel={copy.delete} cancelLabel={shareCopy[language].cancel} />
+                      message={copy.confirmDelete} confirmLabel={libraryDeletionCopy[language].deleteAction} cancelLabel={shareCopy[language].cancel} />
                   </div>
                 )}
               </li>
