@@ -56,7 +56,8 @@ async function signIn(page: Page) {
 }
 
 async function mockProjects(page: Page) {
-  const bytes = await encodeProjectSnapshot(fixture(), 'Quiet project', new Map([[ASSET, new Blob([new Uint8Array(PNG)], { type: 'image/png' })]]));
+  const image = new Blob([new Uint8Array(PNG)], { type: 'image/png' });
+  const bytes = await encodeProjectSnapshot(fixture(), 'Quiet project', new Map([[ASSET, image]]), image);
   const projects: CloudProject[] = [{
     id: ID, title: 'Quiet project', revision: 7, byteSize: bytes.length,
     createdAt: now, updatedAt: now, hasThumbnail: true,
@@ -150,7 +151,7 @@ test('private Library displays over-limit usage, authenticated previews, shared 
   await expect(list).toHaveAttribute('data-view', 'list');
   await page.screenshot({ path: testInfo.outputPath('visual-private-library-list.png'), animations: 'disabled', fullPage: true });
 
-  const row = list.getByRole('listitem').filter({ has: list.getByRole('button', { name: 'Continue editing: Other private project 1', exact: true }) });
+  const row = list.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Continue editing: Other private project 1', exact: true }) });
   const showDelete = async () => {
     await row.getByRole('button', { name: 'Artwork actions: Other private project 1' }).click();
     await row.getByRole('button', { name: 'Delete cloud project', exact: true }).click();
