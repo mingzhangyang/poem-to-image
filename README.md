@@ -158,3 +158,5 @@ Worker tests run inside the Cloudflare Workers runtime against a real local D1 b
 - Operations: structured request/billing logs, a 15-minute reconciliation schedule, and read-only diagnostic queries in `worker/queries/`.
 
 R3-C2 presents private and public storage independently in Account and Library, uses authenticated publication and server-reported share entitlements, and places Creator storage/sharing benefits before AI credit packages on Pricing. See [staged sharing rollout](docs/shareable-artwork-links.md#r3-c2-quota-aware-client).
+
+R3-C3 adds configurable site-wide and anonymous public share admission budgets, a pause switch, keyed IPv6-aware network limits and hourly capacity telemetry. Apply additive migration 0014 before Worker rollout; no production caps or email/inventory settings are changed automatically. See the [operations runbook](docs/operations-runbook.md#r3-c3-public-share-capacity-and-abuse-controls).

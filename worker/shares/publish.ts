@@ -1,7 +1,10 @@
 import { consumeRateLimit } from '../db';
 import { bodyErrorResponse, jsonResponse, methodNotAllowed, readBoundedBytes } from '../http';
 import type { WorkerEnv } from '../env';
-import { logError } from '../observability';
+import { logError, logInfo } from '../observability';
+import { reportSecret } from '../reportSecret';
+import { publicationNetworkHash } from './network';
+import { budgetRejection, budgetResponse, readBudgetUsage, readShareBudgets, type ShareBudgets } from './budgets';
 import { validJpegDimensions } from '../jpeg';
 import { available, hasAllowedOrigin, isShareId, tokenHash, artworkUrl, type ShareExpiry } from './common';
 import { findShareById, type ExistingShare } from './records';
@@ -9,15 +12,17 @@ import { MAX_SHARE_REQUEST_BYTES, MAX_THUMBNAIL_BYTES, TITLE_LIMIT, AUTHOR_LIMIT
 import { deleteShareObjects, thumbnailKey } from './cleanup';
 import { defaultShareExpiry, finalizeShare, quotaFailure, quotasEnabled, reserveShareAttempt } from './quotas';
 
-async function publishLimit(request: Request, db: D1Database): Promise<Response | null> {
+async function publishLimit(request: Request, env: WorkerEnv, budget: ShareBudgets): Promise<Response | null> {
   // On Cloudflare, CF-Connecting-IP is set by the platform. Do not persist raw IPs.
   const address = request.headers.get('CF-Connecting-IP') || 'unknown';
-  const hash = await tokenHash('inkpoem-share:' + address);
+  const secret = reportSecret(env);
+  if (!secret) return budgetResponse('SHARE_BUDGET_UNAVAILABLE');
+  const hash = await publicationNetworkHash(secret, address, 'publish');
   for (const [key, max, period] of [
-    ['publish:hour:' + hash, 5, 3600],
-    ['publish:day:' + hash, 20, 86400],
+    ['publish:hour:' + hash, budget.networkHourly, 3600],
+    ['publish:day:' + hash, budget.networkDaily, 86400],
   ] as const) {
-    const result = await consumeRateLimit(db, key, max, period);
+    const result = await consumeRateLimit(env.DB, key, max, period);
     if (!result.allowed) {
       const response = jsonResponse({ error: 'Too many published artworks. Please try later.', code: 'RATE_LIMITED' }, 429);
       response.headers.set('Retry-After', String(result.retryAfterSeconds));
@@ -54,6 +59,22 @@ function successfulPublication(request: Request, id: string, deleteToken: string
  */
 // userId is supplied only by the authenticated router, never from form data.
 export async function publishShare(request: Request, env: WorkerEnv, userId: string | null = null): Promise<Response> {
+  // One privacy-safe outcome per POST, no raw address, token, artwork or account ID.
+  try {
+    const response = await publishShareInternal(request, env, userId);
+    if (request.method === 'POST') {
+      const body = !response.ok ? await response.clone().json().catch(() => null) as { code?: unknown } | null : null;
+      const code = typeof body?.code === 'string' && /^[A-Z_]{1,64}$/.test(body.code) ? body.code : undefined;
+      logInfo('share.publish_outcome', { status: response.status, code, anonymous: userId === null });
+    }
+    return response;
+  } catch (error) {
+    logError('share.publish_outcome', error, { status: 500, anonymous: userId === null });
+    throw error;
+  }
+}
+
+async function publishShareInternal(request: Request, env: WorkerEnv, userId: string | null): Promise<Response> {
   if (!available(env)) return jsonResponse({ error: 'Sharing is not configured.' }, 503);
   if (request.method !== 'POST') return methodNotAllowed(['POST']);
   if (!hasAllowedOrigin(request)) return jsonResponse({ error: 'Invalid origin.' }, 403);
@@ -117,15 +138,7 @@ export async function publishShare(request: Request, env: WorkerEnv, userId: str
     if (enforced && userId === null && expiry !== '7d') {
       return jsonResponse({ error: 'Sign in for longer public shares.', code: 'SHARE_EXPIRY_NOT_ALLOWED' }, 403);
     }
-    const limited = await publishLimit(request, env.DB);
-    if (limited) return limited;
-    // The legacy rollout path keeps its original reservation protocol.
-    // Strict admission creates the ID together with the attempt below.
-    if (!enforced) {
-      await env.DB.prepare(
-        `INSERT OR IGNORE INTO shared_artworks (id, title, author, delete_token_hash, content_fingerprint, expiry_policy, expires_at, owner_user_id, share_policy_version) VALUES (?, ?, ?, ?, ?, ?, CASE ? WHEN '7d' THEN datetime('now', '+7 days') WHEN '30d' THEN datetime('now', '+30 days') ELSE NULL END, ?, 0)`,
-      ).bind(id, title, author, deleteHash, fingerprint, expiry, expiry, userId).run();
-    }
+
   }
 
   const checkReservation = (row: ExistingShare): Response | null => {
@@ -146,9 +159,14 @@ export async function publishShare(request: Request, env: WorkerEnv, userId: str
   if (reservation) {
     const response = checkReservation(reservation);
     if (response) return response;
-  } else if (!enforced) {
-    return jsonResponse({ error: 'Reservation unavailable.', code: 'PUBLISH_UNCERTAIN' }, 503);
   }
+  // Published replays and existing revocations were handled above. The pause
+  // never prevents a creator from recovering an already-published link.
+  let budgets: ShareBudgets;
+  try { budgets = readShareBudgets(env); } catch { return budgetResponse('SHARE_BUDGET_UNAVAILABLE'); }
+  if (budgets.paused) return budgetResponse('SHARE_PUBLISH_PAUSED');
+  const limited = await publishLimit(request, env, budgets);
+  if (limited) return limited;
 
   // Two concurrent requests may share a reservation but must never write to
   // the same R2 key. Finalization is a conditional, single-row D1 UPDATE.
@@ -163,13 +181,16 @@ export async function publishShare(request: Request, env: WorkerEnv, userId: str
   // with no durable cleanup record.
   const bytes = artworkBytes.byteLength + cardBytes.byteLength + (thumbnailBytes?.byteLength ?? 0);
   const candidate = { id, attempt, imageKey, cardKey, bytes, userId };
-  if (!await reserveShareAttempt(env.DB, candidate, enforced, { title, author, deleteHash, fingerprint, expiry }, !reservation)) {
+  if (!await reserveShareAttempt(env.DB, candidate, enforced, { title, author, deleteHash, fingerprint, expiry }, !reservation, budgets)) {
     const winner = await findShareById(env.DB, id);
     if (winner) {
       const response = checkReservation(winner);
       if (response) return response;
     }
-    return (await quotaFailure(env.DB, userId, id, bytes))
+    // Diagnostic only: the SQL admission already enforced both budgets.
+    const rejection = budgetRejection(budgets, await readBudgetUsage(env.DB), userId === null, bytes);
+    if (rejection) return budgetResponse(rejection);
+    return (enforced ? await quotaFailure(env.DB, userId, id, bytes) : null)
       ?? jsonResponse({ code: 'PUBLISH_UNCERTAIN', error: 'Publication is already in progress. Retry later.' }, 409);
   }
 
@@ -224,7 +245,7 @@ export async function publishShare(request: Request, env: WorkerEnv, userId: str
           // A failed optional PUT can still have written data. During the
           // transition preserve the old success semantics but mark size unknown.
           // Strict publications cannot finalize with unmeasured bytes.
-          if (enforced) throw measurementError;
+          if (enforced || budgets.storageBytes !== null) throw measurementError;
           actualBytes = null;
         }
       }

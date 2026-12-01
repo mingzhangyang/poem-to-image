@@ -2,6 +2,7 @@ import { jsonResponse, methodNotAllowed } from '../http';
 import type { WorkerEnv } from '../env';
 import { logError } from '../observability';
 import { reportsConfigured } from '../reportSecret';
+import { readBudgetUsage, readShareBudgets } from './budgets';
 
 /**
  * Read-only production sharing preflight. Avoid returning database exceptions,
@@ -35,9 +36,10 @@ export async function getShareReadiness(request: Request, env: WorkerEnv): Promi
       'SELECT share_id, created_at, sent_at, lease_until, lease_token FROM gallery_notifications LIMIT 1',
     ).all();
     await env.DB.prepare(
-      `SELECT attempt_id, share_id, image_key, card_key, created_at, reserved_bytes, released_at
+      `SELECT attempt_id, share_id, image_key, card_key, created_at, reserved_bytes, released_at, anonymous_upload
        FROM shared_artwork_upload_attempts LIMIT 1`,
     ).all();
+    await readBudgetUsage(env.DB);
     // Both first-time publish and cancellation of an unknown ID consume a
     // rate-limit bucket. A missing 0002 table can break both while /s/:id
     // still responds with a normal "Artwork unavailable" 404.
@@ -57,5 +59,8 @@ export async function getShareReadiness(request: Request, env: WorkerEnv): Promi
   }
   // Visitor reports need the HMAC secret; without it they fail with 503.
   if (!reportsConfigured(env)) return jsonResponse({ ready: false, code: 'SHARE_REPORTS_UNCONFIGURED' }, 503);
+  try { readShareBudgets(env); } catch {
+    return jsonResponse({ ready: false, code: 'SHARE_BUDGET_UNAVAILABLE' }, 503);
+  }
   return jsonResponse({ ready: true });
 }

@@ -1,7 +1,9 @@
 import type { Language } from '../translations';
 
-export const quotaCopy: Record<Language, Record<"heading" | "count" | "bytes" | "expiry" | "week" | "month" | "permanent" | "anonymousHint" | "loadFailed" | "retry" | "full" | "unknown" | "rollout" | "reserved" | "manage" | "compare" | "auth" | "changed" | "expiryDenied" | "claimRejected", string>> = {
+export const quotaCopy: Record<Language, Record<"heading" | "count" | "bytes" | "expiry" | "week" | "month" | "permanent" | "anonymousHint" | "loadFailed" | "retry" | "full" | "unknown" | "rollout" | "reserved" | "manage" | "compare" | "auth" | "changed" | "expiryDenied" | "claimRejected" | "sitePaused" | "siteDaily", string>> = {
   "en": {
+    "sitePaused": "New public links are temporarily unavailable. Existing links, private works and image exports are unaffected. Keep your key and try again later.",
+    "siteDaily": "The daily public sharing budget is temporarily exhausted or warming up. Try again after the next UTC day. Existing links and image exports are unaffected.",
     "heading": "Public sharing space",
     "count": "Active links",
     "bytes": "Storage used",
@@ -24,6 +26,8 @@ export const quotaCopy: Record<Language, Record<"heading" | "count" | "bytes" | 
     "claimRejected": "Some links could not be added because of the sharing quota or pending measurement."
   },
   "zh-CN": {
+    "sitePaused": "暂时无法创建新的公开链接。已有链接、私人作品和图片导出不受影响。请保留删除凭证，稍后重试。",
+    "siteDaily": "今日公开分享预算暂时用尽或正在初始化，请在下一个 UTC 日期重试。已有链接和图片导出不受影响。",
     "heading": "公开分享空间",
     "count": "有效分享链接",
     "bytes": "已用存储",
@@ -46,6 +50,8 @@ export const quotaCopy: Record<Language, Record<"heading" | "count" | "bytes" | 
     "claimRejected": "部分链接因分享配额或历史用量待统计而无法认领。"
   },
   "zh-TW": {
+    "sitePaused": "暫時無法建立新的公開連結。既有連結、私人作品和圖片匯出不受影響。請保留刪除憑證，稍後重試。",
+    "siteDaily": "今日公開分享預算暫時用盡或正在初始化，請在下一個 UTC 日期重試。既有連結和圖片匯出不受影響。",
     "heading": "公開分享空間",
     "count": "有效分享連結",
     "bytes": "已用儲存",
@@ -68,6 +74,8 @@ export const quotaCopy: Record<Language, Record<"heading" | "count" | "bytes" | 
     "claimRejected": "部分連結因分享配額或歷史用量待統計而無法認領。"
   },
   "ja": {
+    "sitePaused": "新しい公開リンクは一時的に利用できません。既存リンク、非公開作品、画像の保存には影響しません。キーを保持して後で再試行してください。",
+    "siteDaily": "本日の公開共有枠に達したか、初期化中です。次の UTC 日付になってから再試行してください。既存リンクと画像保存には影響しません。",
     "heading": "公開共有スペース",
     "count": "有効なリンク",
     "bytes": "使用済み容量",
@@ -90,6 +98,8 @@ export const quotaCopy: Record<Language, Record<"heading" | "count" | "bytes" | 
     "claimRejected": "容量制限または計測待ちのため、一部のリンクを追加できませんでした。"
   },
   "ko": {
+    "sitePaused": "새 공개 링크를 일시적으로 만들 수 없습니다. 기존 링크, 비공개 작품 및 이미지 내보내기는 영향을 받지 않습니다. 키를 보관하고 나중에 다시 시도하세요.",
+    "siteDaily": "오늘의 공개 공유 한도에 도달했거나 초기화 중입니다. 다음 UTC 날짜에 다시 시도하세요. 기존 링크와 이미지 내보내기는 영향을 받지 않습니다.",
     "heading": "공개 공유 공간",
     "count": "활성 링크",
     "bytes": "사용한 저장 공간",
@@ -112,6 +122,8 @@ export const quotaCopy: Record<Language, Record<"heading" | "count" | "bytes" | 
     "claimRejected": "공유 한도 또는 측정 대기로 일부 링크를 추가하지 못했습니다."
   },
   "es": {
+    "sitePaused": "Los nuevos enlaces públicos no están disponibles temporalmente. Tus enlaces, obras privadas y exportaciones existentes no se ven afectados. Conserva la clave y reintenta más tarde.",
+    "siteDaily": "El límite diario de publicación se ha alcanzado o se está inicializando. Reintenta el próximo día UTC. Los enlaces existentes y la exportación no se ven afectados.",
     "heading": "Espacio de enlaces públicos",
     "count": "Enlaces activos",
     "bytes": "Almacenamiento usado",
@@ -134,6 +146,8 @@ export const quotaCopy: Record<Language, Record<"heading" | "count" | "bytes" | 
     "claimRejected": "No se pudieron añadir algunos enlaces por el límite o porque su tamaño está pendiente."
   },
   "fr": {
+    "sitePaused": "Les nouveaux liens publics sont temporairement indisponibles. Les liens existants, œuvres privées et exports restent accessibles. Conservez la clé et réessayez plus tard.",
+    "siteDaily": "Le quota public quotidien est atteint ou en cours d’initialisation. Réessayez le jour UTC suivant. Les liens existants et les exports restent accessibles.",
     "heading": "Espace de partage public",
     "count": "Liens actifs",
     "bytes": "Stockage utilisé",
@@ -156,6 +170,8 @@ export const quotaCopy: Record<Language, Record<"heading" | "count" | "bytes" | 
     "claimRejected": "Certains liens n’ont pas pu être ajoutés en raison du quota ou d’une mesure en attente."
   },
   "de": {
+    "sitePaused": "Neue öffentliche Links sind vorübergehend nicht verfügbar. Bestehende Links, private Werke und Bildexporte bleiben verfügbar. Behalte den Schlüssel und versuche es später erneut.",
+    "siteDaily": "Das tägliche Freigabebudget ist ausgeschöpft oder wird initialisiert. Versuche es am nächsten UTC-Tag erneut. Bestehende Links und Bildexporte bleiben verfügbar.",
     "heading": "Öffentlicher Freigabespeicher",
     "count": "Aktive Links",
     "bytes": "Belegter Speicher",

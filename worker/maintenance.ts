@@ -6,6 +6,7 @@ import { REPORT_RETENTION_DAYS } from './gallery';
 import { drainGalleryNotifications } from './galleryNotifications';
 import { maintainPrivateProjects } from './privateProjects/cleanup';
 import { measureLegacyShareBytes } from './shares/measure';
+import { maintainShareBudgets } from './shares/budgetHealth';
 
 // A failed cleanup has an unknown count, not a successful count of zero.
 async function cleanupCount(event: string, task: () => Promise<number>): Promise<number | null> {
@@ -39,6 +40,8 @@ export async function runOperationalChecks(env: WorkerEnv): Promise<void> {
     env.PRIVATE_PROJECTS ? cleanupCount('ops.private_project_prune_failed', () => maintainPrivateProjects(env.DB, env.PRIVATE_PROJECTS!)) : Promise.resolve(null),
     cleanupCount('ops.share_measurement_failed', () => measureLegacyShareBytes(env)),
   ]);
+  // A budget/optional inventory failure cannot suppress billing reconciliation.
+  await maintainShareBudgets(env).catch(error => logError('share.budget_health_failed', error));
   const fields = { ...health, prunedRateLimits, cleanedShareAssets, cleanedOrphanedAttempts, cleanedPrivateProjectObjects, measuredLegacyShares };
   const hasAlert = health.paidPendingOrders > 0
     || health.reviewItems > 0

@@ -1,0 +1,190 @@
+import type { WorkerEnv } from '../env';
+import { CREATOR_EXPIRY_SQL } from '../db/creatorEntitlements';
+import { logError, logInfo } from '../observability';
+import { readBudgetUsage, readShareBudgets, type ShareBudgets } from './budgets';
+import { available } from './common';
+
+interface ShareHealth {
+  anonymousLive: number; freeLive: number; creatorLive: number;
+  temporaryLive: number; permanentLive: number;
+  liveMeasuredBytes: number; liveUnknown: number;
+  cleanupBytes: number; cleanupUnknown: number; cleanupCount: number;
+  reservedBytes: number; reservedUnknown: number; reservedCount: number;
+  staleCleanupCount: number; staleAttemptCount: number; canonicalAttemptCount: number;
+  ledgerMismatch: number;
+}
+
+/** Only hourly reporting scans the share tables, never admission. Compute
+ * the independent ledger audit in one statement/snapshot to avoid races. */
+export async function readShareHealth(db: D1Database, cleanupHours: number): Promise<ShareHealth> {
+  const row = await db.prepare(`
+    WITH live AS (
+      SELECT * FROM shared_artworks WHERE published_at IS NOT NULL AND revoked_at IS NULL
+        AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)
+    ), owners AS (
+      SELECT DISTINCT owner_user_id FROM live WHERE owner_user_id IS NOT NULL
+    ), tiers AS (
+      SELECT x.owner_user_id, CASE WHEN (${CREATOR_EXPIRY_SQL.replace('?', 'x.owner_user_id')}) > CURRENT_TIMESTAMP
+        THEN 1 ELSE 0 END AS creator FROM owners x
+    ), physical AS (
+      SELECT * FROM shared_artworks WHERE published_at IS NOT NULL AND assets_deleted_at IS NULL
+    ), attempts AS (
+      SELECT a.*,
+        CASE WHEN s.image_key = a.image_key OR s.card_key = a.card_key THEN 1 ELSE 0 END AS canonical,
+        CASE WHEN s.id IS NOT NULL AND s.revoked_at IS NULL AND s.published_at IS NULL
+          AND (s.expires_at IS NULL OR s.expires_at > CURRENT_TIMESTAMP)
+          AND a.released_at IS NULL AND a.created_at > datetime('now', '-60 minutes') THEN 1 ELSE 0 END AS active
+      FROM shared_artwork_upload_attempts a LEFT JOIN shared_artworks s ON s.id = a.share_id
+    ), cleanup AS (
+      SELECT storage_bytes AS bytes, COALESCE(revoked_at, expires_at, created_at) AS since FROM physical
+        WHERE revoked_at IS NOT NULL OR expires_at <= CURRENT_TIMESTAMP
+      UNION ALL
+      SELECT reserved_bytes, COALESCE(released_at, created_at) FROM attempts WHERE canonical = 0 AND active = 0
+    )
+    SELECT
+      (SELECT COUNT(*) FROM live WHERE owner_user_id IS NULL) AS anonymousLive,
+      (SELECT COUNT(*) FROM live s JOIN tiers t ON t.owner_user_id = s.owner_user_id WHERE t.creator = 0) AS freeLive,
+      (SELECT COUNT(*) FROM live s JOIN tiers t ON t.owner_user_id = s.owner_user_id WHERE t.creator = 1) AS creatorLive,
+      (SELECT COUNT(*) FROM live WHERE expires_at IS NOT NULL) AS temporaryLive,
+      (SELECT COUNT(*) FROM live WHERE expires_at IS NULL) AS permanentLive,
+      (SELECT COALESCE(SUM(storage_bytes), 0) FROM live) AS liveMeasuredBytes,
+      (SELECT COUNT(*) FROM live WHERE storage_bytes IS NULL) AS liveUnknown,
+      (SELECT COALESCE(SUM(bytes), 0) FROM cleanup) AS cleanupBytes,
+      (SELECT COUNT(*) FROM cleanup WHERE bytes IS NULL) AS cleanupUnknown,
+      (SELECT COUNT(*) FROM cleanup) AS cleanupCount,
+      (SELECT COALESCE(SUM(reserved_bytes), 0) FROM attempts WHERE active = 1 AND canonical = 0) AS reservedBytes,
+      (SELECT COUNT(*) FROM attempts WHERE active = 1 AND canonical = 0 AND reserved_bytes IS NULL) AS reservedUnknown,
+      (SELECT COUNT(*) FROM attempts WHERE active = 1 AND canonical = 0) AS reservedCount,
+      (SELECT COUNT(*) FROM cleanup WHERE since <= datetime('now', '-' || ?1 || ' hours')) AS staleCleanupCount,
+      (SELECT COUNT(*) FROM attempts WHERE created_at <= datetime('now', '-' || ?1 || ' hours')) AS staleAttemptCount,
+      (SELECT COUNT(*) FROM attempts WHERE canonical = 1) AS canonicalAttemptCount,
+      CASE WHEN s.published_bytes <> (SELECT COALESCE(SUM(storage_bytes), 0) FROM physical)
+        OR s.published_unknown <> (SELECT COUNT(*) FROM physical WHERE storage_bytes IS NULL)
+        OR s.attempt_bytes <> (SELECT COALESCE(SUM(reserved_bytes), 0) FROM attempts)
+        OR s.attempt_unknown <> (SELECT COUNT(*) FROM attempts WHERE reserved_bytes IS NULL)
+        THEN 1 ELSE 0 END AS ledgerMismatch
+    FROM share_storage_budget s WHERE s.id = 1
+  `).bind(cleanupHours).first<ShareHealth>();
+  if (!row) throw new Error('Share budget health unavailable');
+  return row;
+}
+
+interface InventoryState {
+  inventory_revision: number; inventory_cursor: string | null; inventory_started_at: string | null;
+  inventory_bytes: number; inventory_objects: number; inventory_completed_at: string | null;
+  inventory_completed_bytes: number | null; inventory_completed_objects: number | null;
+  inventory_previous_at: string | null; inventory_previous_bytes: number | null;
+}
+
+/** Optional read-only R2 inventory: one bounded LIST page per cron, with a
+ * revision CAS to prevent duplicate cron deliveries double-counting a page.
+ * This is an observed sweep, not an atomic snapshot or provider billing data. */
+export async function advanceShareInventory(env: WorkerEnv): Promise<void> {
+  if (!available(env)) return;
+  const state = await env.DB.prepare(`
+    SELECT inventory_revision, inventory_cursor, inventory_started_at, inventory_bytes,
+      inventory_objects, inventory_completed_at, inventory_completed_bytes, inventory_completed_objects,
+      inventory_previous_at, inventory_previous_bytes FROM share_storage_budget WHERE id = 1
+  `).first<InventoryState>();
+  if (!state) throw new Error('Share inventory state unavailable');
+  const today = new Date().toISOString().slice(0, 10);
+  if (!state.inventory_started_at && state.inventory_completed_at?.slice(0, 10) === today) return;
+  const page = await env.ARTWORKS.list({ prefix: 'shares/', limit: 1000, cursor: state.inventory_cursor ?? undefined });
+  const bytes = state.inventory_bytes + page.objects.reduce((sum, object) => sum + object.size, 0);
+  const count = state.inventory_objects + page.objects.length;
+  const start = state.inventory_started_at ?? new Date().toISOString();
+  if (page.truncated) {
+    if (!page.cursor || page.cursor === state.inventory_cursor) throw new Error('Invalid share inventory cursor');
+    await env.DB.prepare(`
+      UPDATE share_storage_budget SET inventory_revision = inventory_revision + 1,
+        inventory_cursor = ?, inventory_started_at = ?, inventory_bytes = ?, inventory_objects = ?
+      WHERE id = 1 AND inventory_revision = ?
+    `).bind(page.cursor, start, bytes, count, state.inventory_revision).run();
+  } else {
+    const changed = await env.DB.prepare(`
+      UPDATE share_storage_budget SET inventory_revision = inventory_revision + 1,
+        inventory_cursor = NULL, inventory_started_at = NULL, inventory_bytes = 0, inventory_objects = 0,
+        inventory_previous_at = inventory_completed_at, inventory_previous_bytes = inventory_completed_bytes,
+        inventory_completed_at = CURRENT_TIMESTAMP, inventory_completed_bytes = ?, inventory_completed_objects = ?
+      WHERE id = 1 AND inventory_revision = ?
+    `).bind(bytes, count, state.inventory_revision).run();
+    if (changed.meta.changes === 1) logInfo('share.inventory_completed', {
+      bytes, objects: count, sweepStartedAt: start,
+      previousBytes: state.inventory_completed_bytes, previousCompletedAt: state.inventory_completed_at,
+      changeBytes: state.inventory_completed_bytes === null ? null : bytes - state.inventory_completed_bytes,
+    });
+  }
+}
+
+function percentage(used: number, max: number | null): number | null {
+  return max === null ? null : max === 0 ? 100 : Math.round(100 * (used / max));
+}
+
+/** Fixed existing email binding, one accepted message per UTC day. A short
+ * lease permits retry after failure; a provider-success/D1-failure race may
+ * duplicate mail. Neither message nor logs contain any user identifiers. */
+async function sendShareBudgetAlert(env: WorkerEnv, budget: ShareBudgets, day: string, reasons: string[]): Promise<void> {
+  if (!budget.alertEmail || !env.GALLERY_REVIEW_EMAIL) return;
+  const from = env.GALLERY_EMAIL_FROM?.trim(), to = env.GALLERY_EMAIL_TO?.trim();
+  if (!from || !to) { logError('share.budget_email_unconfigured', new Error('Missing email configuration')); return; }
+  const lease = crypto.randomUUID();
+  await env.DB.prepare('INSERT OR IGNORE INTO share_budget_days(day) VALUES (?)').bind(day).run();
+  const row = await env.DB.prepare(`
+    UPDATE share_budget_days SET alert_lease_token = ?, alert_lease_until = datetime('now', '+10 minutes')
+    WHERE day = ? AND alert_sent_at IS NULL AND (alert_lease_until IS NULL OR alert_lease_until <= CURRENT_TIMESTAMP)
+    RETURNING day
+  `).bind(lease, day).first();
+  if (!row) return;
+  try {
+    const result = await env.GALLERY_REVIEW_EMAIL.send({
+      from, to, subject: '[InkPoem] Public sharing budget alert',
+      text: 'UTC day: ' + day + '\n' + reasons.join('\n') + '\nReview share.budget_health in Workers Logs and the operations runbook. These are internal usage indicators, not provider invoices.',
+    });
+    if (!result?.messageId?.trim()) throw new Error('Missing email message ID');
+    await env.DB.prepare(`
+      UPDATE share_budget_days SET alert_sent_at = CURRENT_TIMESTAMP, alert_lease_until = NULL, alert_lease_token = NULL
+      WHERE day = ? AND alert_lease_token = ?
+    `).bind(day, lease).run();
+  } catch (error) {
+    logError('share.budget_email_failed', error);
+  }
+}
+
+export async function maintainShareBudgets(env: WorkerEnv): Promise<void> {
+  const config = readShareBudgets(env);
+  const [u, health] = await Promise.all([readBudgetUsage(env.DB), readShareHealth(env.DB, config.cleanupHours)]);
+  const physicalKnownUpper = u.published_bytes + u.attempt_bytes;
+  const usagePercent = {
+    dailyCountPercent: percentage(u.upload_attempts, config.dailyCount),
+    dailyBytesPercent: percentage(u.upload_bytes, config.dailyBytes),
+    anonymousCountPercent: percentage(u.anonymous_attempts, config.anonymousCount),
+    anonymousBytesPercent: percentage(u.anonymous_bytes, config.anonymousBytes),
+    storagePercent: percentage(physicalKnownUpper, config.storageBytes),
+  };
+  const previous = await env.DB.prepare(`
+    SELECT measured_storage_snapshot FROM share_budget_days
+    WHERE day < ? AND measured_storage_snapshot IS NOT NULL ORDER BY day DESC LIMIT 1
+  `).bind(u.day).first<{ measured_storage_snapshot: number }>();
+  await env.DB.prepare(`
+    INSERT INTO share_budget_days(day, measured_storage_snapshot, snapshot_at) VALUES (?, ?, CURRENT_TIMESTAMP)
+    ON CONFLICT(day) DO UPDATE SET measured_storage_snapshot = excluded.measured_storage_snapshot, snapshot_at = excluded.snapshot_at
+  `).bind(u.day, u.published_bytes).run();
+  const reasons = Object.entries(usagePercent).filter(([, value]) => value !== null && value >= config.alertPercent).map(([name]) => name);
+  if (health.staleCleanupCount || health.staleAttemptCount) reasons.push('staleCleanup');
+  if (health.ledgerMismatch) reasons.push('ledgerMismatch');
+  if (config.storageBytes !== null && (u.published_unknown || u.attempt_unknown)) reasons.push('unknownPhysicalBytes');
+  if (u.unknown_uploads && config.dailyBytes !== null || u.unknown_anonymous_uploads && config.anonymousBytes !== null) reasons.push('unknownDailyBytes');
+  const fields = {
+    ...u, ...health, ...usagePercent, physicalKnownUpper, paused: config.paused,
+    measuredPublishedChangeBytes: previous ? u.published_bytes - previous.measured_storage_snapshot : null,
+    alert: reasons.length > 0,
+  };
+  logInfo('share.budget_health', fields);
+  if (reasons.length) {
+    logError('share.budget_alert', new Error('Public sharing budget requires attention'), { reasons: reasons.join(',') });
+    await sendShareBudgetAlert(env, config, u.day, reasons);
+  }
+  // Aggregate rows only; existing IDs and tombstones are never pruned here.
+  await env.DB.prepare("DELETE FROM share_budget_days WHERE day < date('now', '-90 days')").run();
+  if (config.inventory) await advanceShareInventory(env);
+}

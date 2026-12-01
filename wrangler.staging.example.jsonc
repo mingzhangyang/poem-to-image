@@ -5,6 +5,16 @@
   "compatibility_date": "2026-07-20",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
+  // Example exercise only; do not copy these limits into production. Apply
+  // migration 0014 before enabling, then wait for the next UTC day.
+  // "vars": {
+  //   "SHARE_DAILY_SHARE_LIMIT": "20",
+  //   "SHARE_DAILY_UPLOAD_BYTES": "50000000",
+  //   "SHARE_ANONYMOUS_DAILY_LIMIT": "5",
+  //   "SHARE_ANONYMOUS_DAILY_BYTES": "10000000",
+  //   "SHARE_TOTAL_STORAGE_BYTES": "100000000",
+  //   "SHARE_PUBLISH_PAUSED": "false"
+  // },
   "triggers": {
     "crons": ["*/15 * * * *"]
   },

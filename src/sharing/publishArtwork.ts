@@ -19,7 +19,9 @@ export interface PublishedShare {
   failureDetail?: string;
   /** A different canvas cannot safely replay the previous snapshot. */
   pendingChanged?: boolean;
-  failureCode?: 'SHARE_QUOTA_EXCEEDED' | 'SHARE_USAGE_PENDING' | 'SHARE_EXPIRY_NOT_ALLOWED' | 'SHARE_POLICY_CHANGED' | 'SHARE_AUTH_REQUIRED';
+  failureCode?: 'SHARE_QUOTA_EXCEEDED' | 'SHARE_USAGE_PENDING' | 'SHARE_EXPIRY_NOT_ALLOWED' | 'SHARE_POLICY_CHANGED' | 'SHARE_AUTH_REQUIRED'
+    | 'SHARE_PUBLISH_PAUSED' | 'SHARE_DAILY_BUDGET_EXCEEDED' | 'SHARE_STORAGE_BUDGET_EXCEEDED'
+    | 'SHARE_BUDGET_UNAVAILABLE' | 'SHARE_BUDGET_WARMING_UP';
 }
 
 type ShareExpiry = '7d' | '30d' | 'never';
@@ -164,7 +166,10 @@ export async function publishArtwork(
     }
     const failureCode = response.status === 401 ? 'SHARE_AUTH_REQUIRED' : body.code;
     if (failureCode === 'SHARE_QUOTA_EXCEEDED' || failureCode === 'SHARE_USAGE_PENDING'
-      || failureCode === 'SHARE_EXPIRY_NOT_ALLOWED' || failureCode === 'SHARE_POLICY_CHANGED' || failureCode === 'SHARE_AUTH_REQUIRED') {
+      || failureCode === 'SHARE_EXPIRY_NOT_ALLOWED' || failureCode === 'SHARE_POLICY_CHANGED' || failureCode === 'SHARE_AUTH_REQUIRED'
+      || failureCode === 'SHARE_PUBLISH_PAUSED' || failureCode === 'SHARE_DAILY_BUDGET_EXCEEDED'
+      || failureCode === 'SHARE_STORAGE_BUDGET_EXCEEDED' || failureCode === 'SHARE_BUDGET_UNAVAILABLE'
+      || failureCode === 'SHARE_BUDGET_WARMING_UP') {
       if (await confirmPublished()) return await confirmed();
       return { ...unknown('HTTP ' + response.status + ' · ' + failureCode), failureCode };
     }

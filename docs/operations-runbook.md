@@ -105,3 +105,120 @@ Refund and dispute events are not automatically converted into credit reversals.
 ## Alert ownership
 
 Configure Cloudflare log alerts for `ops.reconciliation_alert`, sustained `api.request_failed`, and repeated `ai.generation_failed`. The on-call owner should review reconciliation at least daily and immediately during a release window. Alert destinations are account-level operational state and must be configured in Cloudflare before production sign-off.
+
+
+## R3-C3: public share capacity and abuse controls
+
+Migration 0014 is additive. Apply after 0013 (authorized operator only), then
+deploy the Worker. The migration scans D1 metadata once to initialize the
+physical reservation ledger; it never reads, rewrites or deletes R2 content.
+Existing URLs, removal keys, expiry and private project data are unchanged.
+No production vars are set by this change. All numbers below are **decimal
+bytes or counts**, not commercial promises or Cloudflare billing amounts.
+
+| Worker runtime variable | Default if unset | Purpose |
+| --- | --- | --- |
+| SHARE_PUBLISH_PAUSED | false | Refuse new upload attempts; existing matching published replays, reads and revokes continue |
+| SHARE_DAILY_SHARE_LIMIT | unset | Site-wide UTC daily admitted upload attempts (upper bound on new shares) |
+| SHARE_DAILY_UPLOAD_BYTES | unset | Site-wide daily reserved upload bytes |
+| SHARE_ANONYMOUS_DAILY_LIMIT | unset | Anonymous subset of daily admitted attempts |
+| SHARE_ANONYMOUS_DAILY_BYTES | unset | Anonymous subset of daily reserved bytes |
+| SHARE_TOTAL_STORAGE_BYTES | unset | Conservative physical reservation ceiling |
+| SHARE_NETWORK_HOURLY_LIMIT | 5 | Actual upload attempts per IPv4 or IPv6 /64, including signed-in requests |
+| SHARE_NETWORK_DAILY_LIMIT | 20 | Same network, UTC day |
+| SHARE_BUDGET_ALERT_PERCENT | 80 | Alert at or above configured capacity percentage |
+| SHARE_CLEANUP_ALERT_HOURS | 24 | Alert on older cleanup/attempt records |
+| SHARE_BUDGET_ALERT_EMAIL | false | Send capacity alerts via existing fixed gallery email binding |
+| SHARE_INVENTORY_ENABLED | false | Optional read-only bounded R2 inventory sweep |
+
+Only exact true/false flags and non-negative safe decimal integer limits
+are accepted (network and health thresholds must be positive). A cap of
+zero blocks new admissions in that category. Missing optional caps are
+unlimited; malformed configuration fails closed for new publication and is
+reported by readiness, without touching existing shares. Keep the
+SHARE_REPORT_SECRET configured (at least 32 characters); the publish and
+unknown-cancel buckets now use domain-separated HMAC instead of reversible
+plain IP hashes. Existing known-share revocation does not require this key.
+
+Choose values after measuring real volume and storage, not based on an
+unverified price estimate. An example **staging-only exercise**, not a
+production recommendation, is a site limit of 20 attempts/50,000,000 bytes
+per UTC day, anonymous 5 attempts/10,000,000 bytes, and 100,000,000 bytes
+physical ceiling. Set the staged values in a separate staging config and
+verify 429/503 behavior. Because pre-migration failed uploads cannot be
+reconstructed, configured daily budgets fail closed on the migration UTC
+day (429 SHARE_BUDGET_WARMING_UP); they are fully usable from the next UTC
+day. Allow old Worker traffic to finish before relying on enforcement:
+old code writes are accounted for by triggers but cannot enforce new
+limits. Independent SHARE_QUOTAS_ENABLED remains the C1/C2 rollout switch.
+
+The admission statement checks the account and site caps before R2 PUT.
+D1 triggers atomically charge reservations on insertion, without a table
+scan per publication. A real retry/failed upload consumes daily attempt
+and byte budget; deletion never refunds historical daily traffic. A matching
+published replay uses no new reservation. Counts refer to UTC admission
+day; an already-admitted upload may commit across midnight. Actual successful
+new publications are also counted on their commit day.
+
+Physical accounting deliberately includes all undeleted canonical snapshots
+(including expired/revoked cleanup debt) and all tracked attempts, including
+released and stale records. A canonical attempt can transiently be counted
+twice until its durable attempt record is removed; this may block admission
+early but cannot grant extra capacity. Unknown physical bytes fail closed
+if a total ceiling is configured; run the legacy HEAD backfill and cleanup
+before enabling it. Never assume missing sizes are zero or delete a legacy
+link to clear a metric. Failed R2 deletion does not free the physical
+reservation. An admitted upload is allowed to finish; pause is not an
+in-flight kill switch. Account usage, Gallery and private projects are not
+modified by these site caps.
+
+Hourly cron emits share.budget_health: current anonymous/free/Creator live
+counts; temporary/permanent counts; measured live and undeleted canonical
+bytes; reservation, cleanup and unknown counts/bytes; stale cleanup and
+attempts; daily attempted and successful counts; bytes and percent for each
+configured cap; measured canonical change since the last previous-day
+snapshot; independent D1 ledger consistency check. The share.publish_outcome
+event contains only status, safe error code and anonymous flag. Compute
+publish failures (5xx / all POSTs), site/account quota rejection rates
+(code / all POSTs), and new publication/replay rates (201/200) from these
+events; do not treat rejected invalid requests as successful uploads.
+Authentication failures rejected before the publish handler remain in the
+existing api.request_completed log. Query logs over a consistent sample;
+avoid interpreting sampled counts as exact. Aggregate daily rows are retained
+for 90 days. No per-user content, keys, raw IP or tokens are included.
+Alert on share.budget_alert, share.budget_health_failed and inventory
+failures, in addition to existing billing alerts. Optional email uses the
+same configured sender/recipient, one accepted alert/day with a retry lease;
+logs remain the source of detail.
+
+Optional R2 inventory LISTs at most 1,000 keys under shares/ per cron. A
+durable cursor and revision CAS prevent overlapping cron runs from counting
+a page twice. A completed sweep logs observed bytes/object count, sweep
+start and change since the previous completed sweep. Large buckets take
+multiple hours; this is not a point-in-time snapshot, not a billing
+measurement, and is never used to delete or admit objects. No R2 GET of
+image contents. For real billing, inspect Cloudflare R2 storage metrics
+and Class A/B operations, Workers requests/CPU, D1 rows read/written and
+storage, log ingestion/sampling, and Clerk monthly retained users (MRU)
+in the respective provider dashboards. R2 tracked reservations cannot
+account for manually uploaded or untracked objects; use inventory/provider
+metrics to detect that discrepancy. Budget caps constrain application
+admissions, not a hard cap on provider bills, reads, WAF traffic or auth.
+
+Cloudflare edge WAF/rate rules on POST /api/shares should remain the first
+line for malformed or unauthenticated flood traffic (do not restrict
+GET /s/*, DELETE of existing links or private APIs). Review actual ingress,
+D1 write amplification, and Clerk abuse before changing sampling or
+introducing Turnstile. No additional service, dashboard, WAF changes or
+Turnstile is automatically enabled here. Unknown-ID cancellation tombstones
+still use bounded per-network limits; highly distributed attacks can still
+consume D1 rows and require edge protection. Do not bulk-prune tombstones
+without a separately approved retention protocol.
+
+Rollback: prefer SHARE_PUBLISH_PAUSED=true if write admission is unsafe.
+Unset or adjust individual caps only after reviewing telemetry. Rolling
+back Worker code disables the new gates, even though migration triggers
+continue bookkeeping. Do not roll back schema or delete public objects.
+If share_storage_budget is missing or the independent audit reports a
+mismatch, pause new shares, investigate and reconcile metadata in a reviewed
+maintenance window; do not overwrite live counters concurrently.

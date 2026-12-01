@@ -4,6 +4,8 @@ import type { WorkerEnv } from './env';
 import { hasAllowedOrigin, imagePath, isShareId } from './shares';
 import { decodeCursor, encodeCursor, parseLimit } from './cursor';
 import { reportSecret } from './reportSecret';
+import { networkHmac, reporterNetwork } from './shares/network';
+export { reporterNetwork } from './shares/network';
 
 /**
  * Public gallery of shared artworks.
@@ -83,40 +85,6 @@ export async function listGallery(request: Request, env: WorkerEnv): Promise<Res
     nextCursor: results.length > limit
       ? encodeCursor(page[page.length - 1]!.gallery_listed_at, page[page.length - 1]!.id) : null,
   });
-}
-
-/**
- * The network a report comes from. IPv4 addresses count individually; an
- * IPv6 address counts as its /64, because one subscriber is routinely given a
- * whole /64 and can pick a fresh address in it at will.
- */
-export function reporterNetwork(address: string): string {
-  const value = address.trim().toLowerCase();
-  if (!value.includes(':')) return value;
-  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(value);
-  if (mapped) return mapped[1]!;
-  const halves = value.split('::');
-  if (halves.length > 2) return value;
-  const head = halves[0] ? halves[0].split(':') : [];
-  const tail = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
-  const missing = 8 - head.length - tail.length;
-  if (![...head, ...tail].every((group) => /^[0-9a-f]{1,4}$/.test(group))
-    || (halves.length === 1 ? missing !== 0 : missing < 1)) return value;
-  const groups = [...head, ...Array<string>(missing).fill('0'), ...tail];
-  return groups.slice(0, 4).map((group) => parseInt(group, 16).toString(16)).join(':') + '::/64';
-}
-
-/**
- * Keyed hash of a visitor's network. An unkeyed hash of an address can be
- * reversed by trying every IPv4 address, so stored identifiers use HMAC with
- * the Worker secret `SHARE_REPORT_SECRET`.
- */
-async function networkHmac(secret: string, message: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    'raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'],
-  );
-  const digest = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(message));
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 /** The stored reporter identifier: one per network and share. */

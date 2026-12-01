@@ -11,7 +11,10 @@ export function PublishRecovery({ language, result, recoveryKeyRef, recoveryBusy
   const copy = shareCopy[language];
   const quota = quotaCopy[language];
   const reason = result.failureCode && ({ SHARE_QUOTA_EXCEEDED: quota.full, SHARE_USAGE_PENDING: quota.unknown,
-    SHARE_EXPIRY_NOT_ALLOWED: quota.expiryDenied, SHARE_POLICY_CHANGED: quota.changed, SHARE_AUTH_REQUIRED: quota.auth })[result.failureCode];
+    SHARE_EXPIRY_NOT_ALLOWED: quota.expiryDenied, SHARE_POLICY_CHANGED: quota.changed, SHARE_AUTH_REQUIRED: quota.auth,
+    SHARE_PUBLISH_PAUSED: quota.sitePaused, SHARE_DAILY_BUDGET_EXCEEDED: quota.siteDaily,
+    SHARE_STORAGE_BUDGET_EXCEEDED: quota.sitePaused, SHARE_BUDGET_UNAVAILABLE: quota.sitePaused,
+    SHARE_BUDGET_WARMING_UP: quota.siteDaily })[result.failureCode];
   return (
     <div className="space-y-4">
       <p role="alert" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">
