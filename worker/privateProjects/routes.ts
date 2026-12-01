@@ -147,17 +147,27 @@ async function readSnapshot(request: Request, db: D1Database, bucket: R2Bucket, 
 async function restoreVersion(request: Request, db: D1Database, bucket: R2Bucket, userId: string, id: string, version: number): Promise<Response> {
   const base = revision(request.headers.get('X-Project-Revision'));
   if (base === null || version >= base) return invalid();
-  const head = await getProject(db, userId, id);
-  if (!head || head.deleted_at) return notFound();
-  // The selected source may have been evicted by the successful restore itself.
-  if (head.revision === base + 1 && head.restored_from_revision === version) {
-    return jsonResponse({ project: projectMetadata(head), replayed: true });
-  }
-  if (head.revision !== base) return conflict();
+  const checkHead = async (): Promise<Response | null> => {
+    const head = await getProject(db, userId, id);
+    if (!head || head.deleted_at) return notFound();
+    // The selected source may have been evicted by the successful restore itself.
+    if (head.revision === base + 1 && head.restored_from_revision === version) {
+      return jsonResponse({ project: projectMetadata(head), replayed: true });
+    }
+    return head.revision !== base ? conflict() : null;
+  };
+  const initial = await checkHead();
+  if (initial) return initial;
   const source = await getProjectVersion(db, userId, id, version);
-  if (!source || source.is_current || !source.snapshot_id || !source.digest) return notFound();
+  if (!source || source.is_current || !source.snapshot_id || !source.digest) {
+    return (await checkHead()) ?? notFound();
+  }
   const object = await bucket.get(snapshotKey(source.snapshot_id));
-  if (!object) return await getProjectVersion(db, userId, id, version) ? unavailable() : notFound();
+  if (!object) {
+    // Read the source first, then the head: cleanup may have followed a concurrent restore.
+    const retained = await getProjectVersion(db, userId, id, version);
+    return (await checkHead()) ?? (retained ? unavailable() : notFound());
+  }
   if (object.size !== source.byte_size || object.size > MAX_PROJECT_BYTES) {
     await object.body.cancel();
     return unavailable();

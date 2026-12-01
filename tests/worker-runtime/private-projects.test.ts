@@ -286,6 +286,81 @@ describe('private projects against D1 and R2', () => {
     expect((await env.PRIVATE_PROJECTS.list()).objects).toHaveLength(0);
   });
 
+  it.each([
+    { stage: 'metadata', winningVersion: 2 },
+    { stage: 'object', winningVersion: 2 },
+    { stage: 'metadata', winningVersion: 3 },
+    { stage: 'object', winningVersion: 3 },
+  ])('rechecks restore after $stage eviction by restore of version $winningVersion', async ({ stage, winningVersion }) => {
+    await upgrade();
+    const path = '/' + PROJECT;
+    const versions = path + '/versions';
+    const saved = Array.from({ length: 6 }, (_, i) => bundle('Version ' + (i + 1)));
+    for (let i = 0; i < saved.length; i++) {
+      expect((await req(path, 'PUT', saved[i], i)).status).toBe(i ? 200 : 201);
+    }
+    let wins = 0;
+    const win = async () => {
+      expect(++wins).toBe(1);
+      const winner = await req(versions + '/' + winningVersion + '/restore', 'POST', undefined, 6);
+      expect(winner.status).toBe(200);
+      expect(await winner.json()).toMatchObject({ replayed: false, project: { revision: 7 } });
+      expect((await req(versions + '/2/snapshot')).status).toBe(404);
+    };
+    const racingDb = {
+      prepare(sql: string) {
+        const statement = env.DB.prepare(sql);
+        if (stage !== 'metadata' || !sql.includes('AND o.base_revision = ? - 1')) return statement;
+        return { bind(...values: unknown[]) {
+          const bound = statement.bind(...values);
+          return { async first<T>() {
+            await win();
+            return bound.first<T>();
+          } };
+        } };
+      },
+      batch: env.DB.batch.bind(env.DB),
+    } as unknown as D1Database;
+    const racingBucket = {
+      async get(key: string) {
+        await win();
+        return env.PRIVATE_PROJECTS.get(key);
+      },
+    } as unknown as R2Bucket;
+    const loser = await req(versions + '/2/restore', 'POST', undefined, 6, A,
+      stage === 'object' ? racingBucket : env.PRIVATE_PROJECTS, racingDb);
+    expect(wins).toBe(1);
+    if (winningVersion === 2) {
+      expect(loser.status).toBe(200);
+      expect(await loser.json()).toMatchObject({ replayed: true, project: { revision: 7 } });
+    } else {
+      expect(loser.status).toBe(409);
+      expect(await loser.json()).toMatchObject({ code: 'PROJECT_CONFLICT' });
+    }
+    expect(new Uint8Array(await (await req(path + '/snapshot?revision=7')).arrayBuffer())).toEqual(saved[winningVersion - 1]);
+    expect(await getProjectUsage(env.DB, A)).toMatchObject({ versionCount: 5, reservedBytes: 0, cleanupBytes: 0 });
+    expect((await env.PRIVATE_PROJECTS.list()).objects).toHaveLength(5);
+  });
+
+  it('distinguishes missing history and missing storage while the head is unchanged', async () => {
+    await upgrade();
+    const path = '/' + PROJECT;
+    const versions = path + '/versions';
+    expect((await req(path, 'PUT', bundle(), 0)).status).toBe(201);
+    expect((await req(path, 'PUT', bundle('Second'), 1)).status).toBe(200);
+    const source = await env.DB.prepare("SELECT id FROM private_project_objects WHERE user_id = ? AND project_id = ? AND state = 'history'")
+      .bind(A, PROJECT).first<{ id: string }>();
+    expect(source).not.toBeNull();
+    await env.PRIVATE_PROJECTS.delete(snapshotKey(source!.id));
+    const missingObject = await req(versions + '/1/restore', 'POST', undefined, 2);
+    expect(missingObject.status).toBe(503);
+    expect(await missingObject.json()).toMatchObject({ code: 'PROJECT_STORAGE_UNAVAILABLE' });
+    expect((await req(versions + '/1', 'DELETE', undefined, 2)).status).toBe(200);
+    const missingVersion = await req(versions + '/1/restore', 'POST', undefined, 2);
+    expect(missingVersion.status).toBe(404);
+    expect(await missingVersion.json()).toMatchObject({ code: 'PROJECT_NOT_FOUND' });
+  });
+
   it('preserves grandfathered history after expiry and permits owner-only deletion and non-growing restore', async () => {
     const order = await upgrade();
     const path = '/' + PROJECT;
