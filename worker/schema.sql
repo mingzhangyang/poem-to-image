@@ -284,7 +284,9 @@ CREATE TABLE IF NOT EXISTS share_budget_days (
   outcome_samples INTEGER NOT NULL DEFAULT 0,
   outcome_server_errors INTEGER NOT NULL DEFAULT 0,
   outcome_quota_rejections INTEGER NOT NULL DEFAULT 0,
-  outcome_rate_limits INTEGER NOT NULL DEFAULT 0
+  outcome_rate_limits INTEGER NOT NULL DEFAULT 0,
+  audit_stale_cleanup INTEGER NOT NULL DEFAULT 0 CHECK (audit_stale_cleanup IN (0, 1)),
+  audit_ledger_mismatch INTEGER NOT NULL DEFAULT 0 CHECK (audit_ledger_mismatch IN (0, 1))
 );
 CREATE TABLE IF NOT EXISTS share_storage_budget (
   id INTEGER PRIMARY KEY CHECK (id = 1),

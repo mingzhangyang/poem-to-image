@@ -109,7 +109,7 @@ Configure Cloudflare log alerts for `ops.reconciliation_alert`, sustained `api.r
 
 ## R3-C3: public share capacity and abuse controls
 
-Migrations 0014 and 0015 are additive. Apply in order after 0013 (authorized operator only), then
+Migrations 0014–0016 are additive. Apply in order after 0013 (authorized operator only), then
 deploy the Worker. The migration scans D1 metadata once to initialize the
 physical reservation ledger; it never reads, rewrites or deletes R2 content.
 Existing URLs, removal keys, expiry and private project data are unchanged.
@@ -178,15 +178,18 @@ retry, legacy size measurement, and a lightweight indexed two-row budget
 threshold check. The expensive complete share/Creator/cleanup scan and
 independent ledger audit run only once per UTC day, on the first successful
 invocation at or after 09:00 UTC. The daily snapshot suppresses further full
-scans that day; a failed scan retries next hour. Duplicate overlapping
-invocations may repeat the read-only scan, but email delivery is leased.
+scans that day; a failed scan or snapshot write retries next hour without
+blocking threshold alerts or inventory. Duplicate overlapping invocations
+may repeat the read-only scan, but email delivery is leased.
 The daily share.budget_health event includes current anonymous/free/Creator
 live counts; temporary/permanent counts; known live and undeleted canonical
 bytes; reservation, cleanup and unknown counts/bytes; stale cleanup and
 attempts; daily attempted and successful counts; bytes and percent for each
 configured cap; measured canonical change since the last previous-day
 snapshot; independent D1 ledger consistency check. Threshold alerts can
-still be raised hourly; detailed cleanup/ledger audit alerts are daily. The share.publish_outcome
+still be raised hourly; detailed cleanup/ledger audits are daily. The audit
+reasons are saved with the snapshot and retried hourly if alert email is
+pending, without another full scan. The share.publish_outcome
 event contains only status, safe error code and anonymous flag. Compute
 publish failures (5xx / all POSTs), site/account quota rejection rates
 (code / all POSTs), and new publication/replay rates (201/200) from these

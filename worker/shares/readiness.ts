@@ -41,7 +41,7 @@ export async function getShareReadiness(request: Request, env: WorkerEnv): Promi
     ).all();
     await readBudgetUsage(env.DB);
     await env.DB.prepare('SELECT week_start, sent_at, lease_until, lease_token FROM share_weekly_reports LIMIT 1').all();
-    await env.DB.prepare('SELECT outcome_samples, outcome_server_errors, outcome_quota_rejections, outcome_rate_limits FROM share_budget_days LIMIT 1').all();
+    await env.DB.prepare('SELECT outcome_samples, outcome_server_errors, outcome_quota_rejections, outcome_rate_limits, audit_stale_cleanup, audit_ledger_mismatch FROM share_budget_days LIMIT 1').all();
     // Both first-time publish and cancellation of an unknown ID consume a
     // rate-limit bucket. A missing 0002 table can break both while /s/:id
     // still responds with a normal "Artwork unavailable" 404.

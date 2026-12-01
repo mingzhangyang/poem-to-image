@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { WorkerEnv } from '../../worker/env';
 import { readBudgetUsage, readShareBudgets } from '../../worker/shares/budgets';
-import { readShareHealth } from '../../worker/shares/budgetHealth';
+import { maintainShareBudgets, readShareHealth } from '../../worker/shares/budgetHealth';
 import { completedWeek, sampleShareOutcome, sendWeeklyShareSummary, shouldRunDailyReport } from '../../worker/shares/weeklyReport';
 
 const weekStart = '2026-11-30';
@@ -99,5 +99,80 @@ describe('daily and weekly reporting cadence', () => {
     await sampleShareOutcome(config, 500, undefined, 0.99);
     await sampleShareOutcome({ ...config, SHARE_WEEKLY_SUMMARY_EMAIL: 'false' }, 500, undefined, 0.01);
     expect(await query()).toEqual({ samples: before.samples + 3, errors: before.errors + 1, quota: before.quota + 1, rate: before.rate + 1 });
+  });
+});
+
+describe('hourly budget alert resilience', () => {
+  async function currentDay() {
+    const row = await env.DB.prepare("SELECT date('now') AS day").first<{ day: string }>();
+    const day = row!.day;
+    await env.DB.prepare('DELETE FROM share_budget_days WHERE day = ?').bind(day).run();
+    return { day, at: (hour: string) => new Date(day + 'T' + hour + ':00:00Z') };
+  }
+
+  it('still alerts and advances inventory when the daily snapshot write fails, then retries the scan', async () => {
+    const { day, at } = await currentDay();
+    const messages: string[] = [];
+    const config = mailEnv(async message => { messages.push(message.text); return { messageId: 'accepted' }; }, {
+      SHARE_DAILY_SHARE_LIMIT: '10', SHARE_BUDGET_ALERT_EMAIL: 'true',
+      SHARE_WEEKLY_SUMMARY_EMAIL: 'false', SHARE_INVENTORY_ENABLED: 'true',
+    });
+    await env.DB.prepare('INSERT INTO share_budget_days(day, upload_attempts) VALUES (?, 10)').bind(day).run();
+    await env.DB.prepare('UPDATE share_storage_budget SET inventory_completed_at = NULL WHERE id = 1').run();
+    const inventory = () => env.DB.prepare('SELECT inventory_revision FROM share_storage_budget WHERE id = 1')
+      .first<{ inventory_revision: number }>();
+    const before = (await inventory())!.inventory_revision;
+    await env.DB.prepare(`CREATE TRIGGER test_fail_daily_snapshot BEFORE INSERT ON share_budget_days
+      WHEN NEW.snapshot_at IS NOT NULL BEGIN SELECT RAISE(ABORT, 'test snapshot failure'); END`).run();
+    try {
+      await maintainShareBudgets(config, at('09'));
+      expect(messages).toHaveLength(1);
+      expect(messages[0]).toContain('dailyCountPercent');
+      expect(await env.DB.prepare('SELECT snapshot_at, alert_sent_at FROM share_budget_days WHERE day = ?').bind(day).first())
+        .toMatchObject({ snapshot_at: null, alert_sent_at: expect.any(String) });
+      expect((await inventory())!.inventory_revision).toBe(before + 1);
+    } finally {
+      await env.DB.prepare('DROP TRIGGER test_fail_daily_snapshot').run();
+    }
+    await maintainShareBudgets(config, at('10'));
+    expect(await env.DB.prepare('SELECT snapshot_at FROM share_budget_days WHERE day = ?').bind(day).first())
+      .toMatchObject({ snapshot_at: expect.any(String) });
+    expect(messages).toHaveLength(1);
+  });
+
+  it('retries a daily-only ledger audit alert after lease expiry without another full scan', async () => {
+    const { day, at } = await currentDay();
+    const messages: string[] = [];
+    const config = mailEnv(async message => {
+      messages.push(message.text);
+      return { messageId: messages.length === 1 ? '' : 'accepted' };
+    }, {
+      SHARE_BUDGET_ALERT_EMAIL: 'true', SHARE_WEEKLY_SUMMARY_EMAIL: 'false',
+      SHARE_DAILY_SHARE_LIMIT: '', SHARE_DAILY_UPLOAD_BYTES: '', SHARE_ANONYMOUS_DAILY_LIMIT: '',
+      SHARE_ANONYMOUS_DAILY_BYTES: '', SHARE_TOTAL_STORAGE_BYTES: '', SHARE_INVENTORY_ENABLED: 'false',
+    });
+    const report = () => env.DB.prepare(`SELECT snapshot_at, audit_ledger_mismatch, alert_sent_at
+      FROM share_budget_days WHERE day = ?`).bind(day).first();
+    await env.DB.prepare('UPDATE share_storage_budget SET published_bytes = published_bytes + 1 WHERE id = 1').run();
+    try {
+      await maintainShareBudgets(config, at('09'));
+      expect(messages).toHaveLength(1);
+      expect(messages[0]).toContain('ledgerMismatch');
+      expect(await report()).toMatchObject({ snapshot_at: expect.any(String), audit_ledger_mismatch: 1, alert_sent_at: null });
+    } finally {
+      await env.DB.prepare('UPDATE share_storage_budget SET published_bytes = published_bytes - 1 WHERE id = 1').run();
+    }
+    expect((await readShareHealth(env.DB, 24)).ledgerMismatch).toBe(0);
+    await maintainShareBudgets(config, at('10'));
+    expect(messages).toHaveLength(1); // live lease prevents duplicate delivery
+    const snapshot = day + ' 09:00:00';
+    await env.DB.prepare("UPDATE share_budget_days SET snapshot_at = ?, alert_lease_until = datetime('now', '-1 minute') WHERE day = ?")
+      .bind(snapshot, day).run();
+    await maintainShareBudgets(config, at('11'));
+    expect(messages).toHaveLength(2);
+    expect(messages[1]).toContain('ledgerMismatch');
+    expect(await report()).toMatchObject({ snapshot_at: snapshot, audit_ledger_mismatch: 1, alert_sent_at: expect.any(String) });
+    await maintainShareBudgets(config, at('12'));
+    expect(messages).toHaveLength(2);
   });
 });

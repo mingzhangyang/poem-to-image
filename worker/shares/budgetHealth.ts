@@ -154,7 +154,7 @@ async function sendShareBudgetAlert(env: WorkerEnv, budget: ShareBudgets, day: s
   }
 }
 
-export async function maintainShareBudgets(env: WorkerEnv): Promise<void> {
+export async function maintainShareBudgets(env: WorkerEnv, now = new Date()): Promise<void> {
   const config = readShareBudgets(env);
   // Hourly: only two indexed ledger rows; no scan of individual artworks,
   // Creator orders or attempt history. Admission itself remains real-time.
@@ -171,39 +171,62 @@ export async function maintainShareBudgets(env: WorkerEnv): Promise<void> {
   if (config.storageBytes !== null && (u.published_unknown || u.attempt_unknown)) reasons.push('unknownPhysicalBytes');
   if (u.unknown_uploads && config.dailyBytes !== null || u.unknown_anonymous_uploads && config.anonymousBytes !== null) reasons.push('unknownDailyBytes');
 
-  // Full daily report, first successful hourly invocation at/after 09 UTC.
-  // Persist the snapshot only after the full scan succeeds, so a failed
-  // scan can retry next hour without postponing cleanup.
-  if (shouldRunDailyReport(u.day, u.snapshot_at)) {
-    const health = await readShareHealth(env.DB, config.cleanupHours);
-    const previous = await env.DB.prepare(`
-      SELECT measured_storage_snapshot FROM share_budget_days
-      WHERE day < ? AND measured_storage_snapshot IS NOT NULL ORDER BY day DESC LIMIT 1
-    `).bind(u.day).first<{ measured_storage_snapshot: number }>();
-    if (health.staleCleanupCount || health.staleAttemptCount) reasons.push('staleCleanup');
-    if (health.ledgerMismatch) reasons.push('ledgerMismatch');
-    const fields = {
-      ...u, ...health, ...usagePercent, physicalKnownUpper, paused: config.paused,
-      measuredPublishedChangeBytes: previous ? u.published_bytes - previous.measured_storage_snapshot : null,
-      alert: reasons.length > 0,
-    };
-    logInfo('share.budget_health', fields);
-    await env.DB.prepare(`
-      INSERT INTO share_budget_days(day, measured_storage_snapshot, snapshot_at) VALUES (?, ?, CURRENT_TIMESTAMP)
-      ON CONFLICT(day) DO UPDATE SET measured_storage_snapshot = excluded.measured_storage_snapshot, snapshot_at = excluded.snapshot_at
-    `).bind(u.day, u.published_bytes).run();
-    // Weekly delivery uses the existing daily health scan, not an additional
-    // hourly scan. Failed delivery is retried on the next daily report.
-    await sendWeeklyShareSummary(env, config, u, health).catch(error => logError('share.weekly_summary_failed', error));
-    // Aggregate rows only; existing IDs and tombstones are never pruned here.
-    await env.DB.batch([
-      env.DB.prepare("DELETE FROM share_budget_days WHERE day < date('now', '-90 days')"),
-      env.DB.prepare("DELETE FROM share_weekly_reports WHERE week_start < date('now', '-90 days')"),
-    ]).catch(error => logError('share.reporting_prune_failed', error));
+  // The daily scan and snapshot write are independent of the cheap hourly
+  // threshold check. Store the audit reasons atomically with the snapshot;
+  // retries after a failed delivery do not need to scan the share tables.
+  if (shouldRunDailyReport(u.day, u.snapshot_at, now)) {
+    try {
+      const health = await readShareHealth(env.DB, config.cleanupHours);
+      const staleCleanup = health.staleCleanupCount > 0 || health.staleAttemptCount > 0;
+      const ledgerMismatch = health.ledgerMismatch > 0;
+      if (staleCleanup) reasons.push('staleCleanup');
+      if (ledgerMismatch) reasons.push('ledgerMismatch');
+      const previous = await env.DB.prepare(`
+        SELECT measured_storage_snapshot FROM share_budget_days
+        WHERE day < ? AND measured_storage_snapshot IS NOT NULL ORDER BY day DESC LIMIT 1
+      `).bind(u.day).first<{ measured_storage_snapshot: number }>();
+      const fields = {
+        ...u, ...health, ...usagePercent, physicalKnownUpper, paused: config.paused,
+        measuredPublishedChangeBytes: previous ? u.published_bytes - previous.measured_storage_snapshot : null,
+        alert: reasons.length > 0,
+      };
+      logInfo('share.budget_health', fields);
+      await env.DB.prepare(`
+        INSERT INTO share_budget_days(day, measured_storage_snapshot, snapshot_at, audit_stale_cleanup, audit_ledger_mismatch)
+        VALUES (?, ?, CURRENT_TIMESTAMP, ?, ?)
+        ON CONFLICT(day) DO UPDATE SET measured_storage_snapshot = excluded.measured_storage_snapshot,
+          snapshot_at = excluded.snapshot_at,
+          audit_stale_cleanup = MAX(share_budget_days.audit_stale_cleanup, excluded.audit_stale_cleanup),
+          audit_ledger_mismatch = MAX(share_budget_days.audit_ledger_mismatch, excluded.audit_ledger_mismatch)
+      `).bind(u.day, u.published_bytes, Number(staleCleanup), Number(ledgerMismatch)).run();
+      // Weekly delivery uses the existing daily health scan, not an additional
+      // hourly scan. Failed delivery is retried on the next daily report.
+      await sendWeeklyShareSummary(env, config, u, health).catch(error => logError('share.weekly_summary_failed', error));
+      // Aggregate rows only; existing IDs and tombstones are never pruned here.
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM share_budget_days WHERE day < date('now', '-90 days')"),
+        env.DB.prepare("DELETE FROM share_weekly_reports WHERE week_start < date('now', '-90 days')"),
+      ]).catch(error => logError('share.reporting_prune_failed', error));
+    } catch (error) {
+      logError('share.budget_health_failed', error);
+    }
+  } else if (u.snapshot_at !== null && config.alertEmail && env.GALLERY_REVIEW_EMAIL) {
+    // A single indexed lookup, only for a completed daily audit with email
+    // enabled. Retain pending reasons until a message is accepted that day.
+    try {
+      const pending = await env.DB.prepare(`
+        SELECT audit_stale_cleanup, audit_ledger_mismatch FROM share_budget_days
+        WHERE day = ? AND alert_sent_at IS NULL
+      `).bind(u.day).first<{ audit_stale_cleanup: number; audit_ledger_mismatch: number }>();
+      if (pending?.audit_stale_cleanup) reasons.push('staleCleanup');
+      if (pending?.audit_ledger_mismatch) reasons.push('ledgerMismatch');
+    } catch (error) {
+      logError('share.budget_health_failed', error);
+    }
   }
   if (reasons.length) {
     logError('share.budget_alert', new Error('Public sharing budget requires attention'), { reasons: reasons.join(',') });
-    await sendShareBudgetAlert(env, config, u.day, reasons);
+    await sendShareBudgetAlert(env, config, u.day, reasons).catch(error => logError('share.budget_email_failed', error));
   }
   if (config.inventory) await advanceShareInventory(env);
 }
