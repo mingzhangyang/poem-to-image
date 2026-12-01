@@ -6,8 +6,9 @@ import type { CanvasExportScene } from '../export/renderCanvasExport';
 import { renderCanvasExport } from '../export/renderCanvasExport';
 import { prepareStoredScene, pinDraftAssetSnapshot, releaseDraftObjectUrls } from '../editorDraft/assetRegistry';
 import { abortable, decodeProjectSnapshot, encodeVerifiedProjectSnapshot } from './codec';
-import { listCloudProjects, putCloudProject, readCloudProject, requireCloudOwner, type CloudProject, type CloudRequestOwner, type PendingProjectSave } from './api';
+import { listCloudProjects, putCloudProject, readCloudProject, requireCloudOwner, type CloudProject, type CloudOpenProject, type CloudRequestOwner, type PendingProjectSave } from './api';
 import { cloudErrorText, cloudProjectCopy } from './copy';
+import { historyCopy } from './historyCopy';
 
 export interface CloudEditorProps {
   language: Language;
@@ -18,7 +19,7 @@ export interface CloudEditorProps {
 
 interface Props extends CloudEditorProps {
   isOpen: boolean;
-  initialProject?: CloudProject | null;
+  initialProject?: CloudOpenProject | null;
   onClose: () => void;
   getToken: () => Promise<string | null>;
   isAccountCurrent: () => boolean;
@@ -84,6 +85,7 @@ async function prepareSnapshot(doc: EditorDocument, scene: Props['exportScene'],
  */
 export function CloudProjectDialog({ language, editorDocument, exportScene, onRestore, isOpen, initialProject, onClose, getToken, isAccountCurrent }: Props) {
   const copy = cloudProjectCopy[language];
+  const history = historyCopy[language];
   const dialogRef = useRef<HTMLDialogElement>(null);
   const documentRef = useRef(editorDocument);
   documentRef.current = editorDocument;
@@ -176,7 +178,7 @@ export function CloudProjectDialog({ language, editorDocument, exportScene, onRe
     requireCloudOwner(owner);
     setProjects(next);
   }); };
-  const open = (project: CloudProject, confirmed = false) => {
+  const open = (project: CloudOpenProject, confirmed = false) => {
     if (operation.current || (!confirmed && !window.confirm(copy.confirmOpen))) return;
     const before = documentRef.current;
     void run(async owner => {
@@ -190,7 +192,8 @@ export function CloudProjectDialog({ language, editorDocument, exportScene, onRe
         if (documentRef.current !== before) throw new Error('PROJECT_EDITOR_CHANGED');
         onRestore(loaded.document);
         adopted = true;
-        setActive(project);
+        // A retained revision opens as a local copy, never a stale cloud update target.
+        setActive(project.historical ? null : project);
         setName(project.title);
         setPending(null);
         setSavedDocument(null);
@@ -219,7 +222,7 @@ export function CloudProjectDialog({ language, editorDocument, exportScene, onRe
         <button type="button" className="app-icon-button inline-flex h-11 w-11 shrink-0 items-center justify-center" aria-label={copy.close}
           onClick={() => { if (!operation.current) onClose(); }} disabled={busy}><X aria-hidden="true" size={20}/></button>
       </div>
-      <p id="cloud-project-description" className="mt-2 text-xs leading-relaxed text-(--app-muted)">{initialProject ? copy.confirmOpen : copy.description}</p>
+      <p id="cloud-project-description" className="mt-2 text-xs leading-relaxed text-(--app-muted)">{initialProject ? (initialProject.historical ? history.confirmOpen : copy.confirmOpen) : copy.description}</p>
       {initialProject ? (
         <div className="mt-4 space-y-3" aria-busy={busy}>
           <p className="break-words font-semibold">{initialProject.title}</p>
@@ -246,6 +249,7 @@ export function CloudProjectDialog({ language, editorDocument, exportScene, onRe
           {(active || pending) && <button type="button" className="app-button-secondary min-h-11 flex-1 px-3 text-sm" disabled={busy}
             onClick={() => save(true)}>{copy.copy}</button>}
         </div>
+        {active && <p className="text-xs leading-relaxed text-(--app-muted)">{history.policy}</p>}
         {busy && <p role="status" className="text-sm text-(--app-muted)">{copy.working}</p>}
         {!busy && error !== null && <p role="alert" className="text-sm text-red-700">{cloudErrorText(copy, error)}</p>}
         {!busy && pending && <p className="text-xs leading-relaxed text-(--app-muted)">{copy.pending}</p>}

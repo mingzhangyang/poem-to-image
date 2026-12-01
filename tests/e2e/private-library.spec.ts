@@ -68,6 +68,9 @@ async function mockProjects(page: Page) {
   }))];
   const calls: { method: string; path: string; revision: string | undefined }[] = [];
   let failDelete = true;
+  let failRestore = false;
+  let malformedHistoryAcknowledgement = false;
+  let history = [{ ...projects[0], revision: 5, isCurrent: false }, { ...projects[0], revision: 3, isCurrent: false }];
   let wrongSnapshot = false;
   let usageUnavailable = false;
   await page.route(/\/api\/me\/projects(?:\/|$)/, async route => {
@@ -80,7 +83,7 @@ async function mockProjects(page: Page) {
       if (usageUnavailable) return route.fulfill({ status: 503, json: {} });
       return route.fulfill({ json: { usage: {
         tier: 'free', projectCount: projects.length, projectLimit: 5,
-        usedBytes: projects.reduce((sum, p) => sum + p.byteSize, 0), byteLimit: 50_000_000,
+        usedBytes: projects.reduce((sum, p) => sum + p.byteSize, 0) + history.reduce((sum, v) => sum + v.byteSize, 0), byteLimit: 50_000_000,
         reservedBytes: 1_000, cleanupBytes: 2_000,
       } } });
     }
@@ -89,6 +92,39 @@ async function mockProjects(page: Page) {
     const index = projects.findIndex(project => project.id === id);
     const project = projects[index];
     if (!project) return route.fulfill({ status: 404, json: {} });
+    if (action === 'versions' && id === ID) {
+      const parts = path.split('/');
+      const versions = [{ ...project, isCurrent: true }, ...history];
+      if (parts.length === 3) return route.fulfill({ json: { versions } });
+      const version = versions.find(v => v.revision === Number(asset));
+      if (!version) return route.fulfill({ status: 404, json: {} });
+      if (parts[4] === 'snapshot') return route.fulfill({ body: Buffer.from(bytes), contentType: 'application/octet-stream',
+        headers: { 'X-Project-Revision': String(version.revision) } });
+      if (parts[4] === 'assets' && parts[5] === 'thumbnail') return route.fulfill({ body: PNG, contentType: 'image/png',
+        headers: { 'Content-Length': String(PNG.length), 'X-Project-Revision': String(version.revision) } });
+      expect(request.headers()['x-project-revision']).toBe(String(project.revision));
+      if (request.method() === 'POST' && parts[4] === 'restore') {
+        if (failRestore) { failRestore = false; project.revision++; return route.fulfill({ status: 409, json: { code: 'PROJECT_CONFLICT' } }); }
+        if (malformedHistoryAcknowledgement) {
+          malformedHistoryAcknowledgement = false;
+          history = [{ ...project, isCurrent: false }, ...history];
+          project.revision++;
+          project.title = version.title;
+          project.byteSize = version.byteSize;
+          return route.fulfill({ json: {} });
+        }
+        project.revision++;
+        return route.fulfill({ json: { project, replayed: false } });
+      }
+      if (request.method() === 'DELETE') {
+        history = history.filter(v => v.revision !== version.revision);
+        if (malformedHistoryAcknowledgement) {
+          malformedHistoryAcknowledgement = false;
+          return route.fulfill({ json: {} });
+        }
+        return route.fulfill({ json: { deleted: true } });
+      }
+    }
     if (request.method() === 'DELETE') {
       if (failDelete) {
         failDelete = false;
@@ -112,7 +148,12 @@ async function mockProjects(page: Page) {
     }
     return route.fulfill({ status: 404, json: {} });
   });
-  return { calls, setWrongSnapshot: (value: boolean) => { wrongSnapshot = value; },
+  return { calls, failNextRestore: () => { failRestore = true; }, failNextHistoryAcknowledgement: () => {
+    // Make the quota change visible at the displayed MB precision. This
+    // historical fixture is only used for metadata/mutation, not snapshot reads.
+    history[0] = { ...history[0], title: 'Earlier project', byteSize: 2_000_000 };
+    malformedHistoryAcknowledgement = true;
+  }, setWrongSnapshot: (value: boolean) => { wrongSnapshot = value; },
     setUsageUnavailable: (value: boolean) => { usageUnavailable = value; } };
 }
 
@@ -288,4 +329,120 @@ test('usage failure is not displayed as zero and can recover', async ({ page }) 
   server.setUsageUnavailable(false);
   await usage.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect(usage.getByText('6 / 5', { exact: true })).toBeVisible();
+});
+
+test('version history previews, conflicts, confirmed restoration and deletion refresh authoritative data', async ({ page }, testInfo) => {
+  await signIn(page);
+  const server = await mockProjects(page);
+  await page.goto('/library?tab=private');
+  await page.getByRole('button', { name: 'Artwork actions: Quiet project' }).click();
+  await page.getByRole('button', { name: 'Version history', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Version history' });
+  await expect(dialog).toBeVisible();
+  const rows = dialog.getByRole('listitem');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.first()).toContainText('Current');
+  await expect(rows.first().getByRole('button', { name: 'Delete version' })).toHaveCount(0);
+  await expect(rows.nth(1).locator('img')).toHaveAttribute('src', /^blob:/);
+  expect(server.calls.some(call => call.path.includes('/versions/5/assets/thumbnail'))).toBe(true);
+  expect(server.calls.some(call => call.path.includes('/snapshot'))).toBe(false);
+  await page.screenshot({ path: testInfo.outputPath('visual-private-version-history.png'), animations: 'disabled' });
+  page.once('dialog', confirmation => confirmation.dismiss());
+  await rows.nth(1).getByRole('button', { name: 'Restore this version' }).click();
+  expect(server.calls.filter(call => call.method === 'POST')).toHaveLength(0);
+  server.failNextRestore();
+  page.once('dialog', confirmation => confirmation.accept());
+  await rows.nth(1).getByRole('button', { name: 'Restore this version' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Refresh');
+  await expect(rows.nth(1).getByRole('button', { name: 'Restore this version' })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(rows.first()).toContainText('Revision 8');
+  page.once('dialog', confirmation => confirmation.accept());
+  await rows.nth(1).getByRole('button', { name: 'Restore this version' }).click();
+  await expect(dialog.getByText('Version restored.')).toBeVisible();
+  await expect(rows.first()).toContainText('Revision 9');
+  page.once('dialog', confirmation => confirmation.accept());
+  await rows.nth(2).getByRole('button', { name: 'Delete version' }).click();
+  await expect(dialog.getByText('Version deleted.')).toBeVisible();
+  await expect(rows).toHaveCount(2);
+  expect(server.calls.filter(call => call.method === 'POST' || call.method === 'DELETE').map(call => call.revision)).toEqual(['7', '8', '9']);
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(dialog).toBeHidden();
+});
+
+for (const action of ['restore', 'delete', 'conflict'] as const) {
+  test(`closing history after ${action} failure reconciles Library without manual refresh`, async ({ page }) => {
+    await signIn(page);
+    const server = await mockProjects(page);
+    if (action === 'conflict') server.failNextRestore();
+    else server.failNextHistoryAcknowledgement();
+    await page.goto('/library?tab=private');
+    const storage = page.getByRole('region', { name: 'Private cloud storage' });
+    const saved = storage.getByRole('progressbar', { name: 'Saved storage' });
+    await expect(saved).toBeVisible();
+    const oldUsage = await saved.getAttribute('aria-valuetext');
+    expect(oldUsage).not.toBeNull();
+    const reads = (path: string) => server.calls.filter(call => call.method === 'GET' && call.path === path).length;
+    const projectReads = reads('');
+    const usageReads = reads('/usage');
+    await page.getByRole('button', { name: 'Artwork actions: Quiet project' }).click();
+    await page.getByRole('button', { name: 'Version history', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Version history' });
+    const mutation = dialog.getByRole('listitem').nth(1).getByRole('button', {
+      name: action === 'delete' ? 'Delete version' : 'Restore this version',
+    });
+    page.once('dialog', confirmation => confirmation.accept());
+    await mutation.click();
+    await expect(dialog.getByRole('alert')).toContainText('Refresh');
+    await expect(mutation).toBeDisabled();
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    const title = action === 'restore' ? 'Earlier project' : 'Quiet project';
+    const edit = page.getByRole('button', { name: 'Continue editing: ' + title, exact: true });
+    await expect(edit.locator('img')).toHaveAttribute('src', /^blob:/);
+    await expect.poll(() => reads('')).toBeGreaterThan(projectReads);
+    await expect.poll(() => reads('/usage')).toBeGreaterThan(usageReads);
+    await expect(saved).toBeVisible();
+    if (action !== 'conflict') await expect(saved).not.toHaveAttribute('aria-valuetext', oldUsage ?? '');
+    expect(server.calls.filter(call => call.method === 'POST' || call.method === 'DELETE')).toHaveLength(1);
+  });
+}
+
+test('opening history requires draft confirmation and leaves a detached local copy', async ({ page }) => {
+  test.setTimeout(60_000);
+  await signIn(page);
+  const server = await mockProjects(page);
+  await page.goto('/');
+  await openPanel(page, 'Content');
+  await page.getByRole('button', { name: 'Open Editor' }).click();
+  await page.getByPlaceholder('Title').fill('Keep local draft');
+  await page.getByRole('button', { name: 'Done' }).click();
+  if (!isDesktopLayout(page)) {
+    const drawer = page.locator('#mobile-controls-drawer');
+    if (await drawer.isVisible()) await drawer.getByRole('button', { name: 'Close controls' }).click();
+  }
+  await expect.poll(async () => (await readDraft(page))?.scene.poem.title).toBe('Keep local draft');
+  await page.goto('/library?tab=private');
+  const openHistory = async () => {
+    await page.getByRole('button', { name: 'Artwork actions: Quiet project' }).click();
+    await page.getByRole('button', { name: 'Version history', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Version history' }).getByRole('listitem').nth(1)
+      .getByRole('button', { name: 'Open local copy' }).click();
+  };
+  await openHistory();
+  const cloud = page.getByRole('dialog', { name: 'Cloud projects', exact: true });
+  await expect(cloud).toContainText('does not change the cloud project');
+  expect(server.calls.filter(call => call.path.includes('/snapshot'))).toHaveLength(0);
+  await cloud.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect.poll(async () => (await readDraft(page))?.scene.poem.title).toBe('Keep local draft');
+  await page.goBack();
+  await openHistory();
+  await cloud.getByRole('button', { name: 'Open', exact: true }).click();
+  await expect(cloud).toBeHidden();
+  await expect.poll(async () => (await readDraft(page))?.scene.poem.title).toBe('Restored private poem');
+  await page.getByRole('button', { name: 'Cloud projects', exact: true }).click();
+  await expect(cloud.getByRole('button', { name: 'Save to cloud', exact: true })).toBeVisible();
+  await expect(cloud.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0);
+  expect(server.calls.filter(call => call.path.includes('/snapshot')).map(call => call.path)).toEqual(['/' + ID + '/versions/5/snapshot']);
+  expect(server.calls.filter(call => call.method !== 'GET')).toHaveLength(0);
 });

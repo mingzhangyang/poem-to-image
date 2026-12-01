@@ -48,6 +48,7 @@ export function CloudStorageUsage({ language, data, loading, error, retry }: {
           </div>
         </div>
       ))}
+      <p className="text-xs text-(--app-muted)">{copy.historyUsage}</p>
       {data.reservedBytes > 0 && <p className="text-xs text-(--app-muted)">{copy.reserved}: {formatCloudBytes(data.reservedBytes, language)}</p>}
       {data.cleanupBytes > 0 && <p className="text-xs text-(--app-muted)">{copy.cleanup}: {formatCloudBytes(data.cleanupBytes, language)}</p>}
       {over && <p role="status" className="text-xs leading-relaxed text-(--app-muted)">{copy.overLimit}</p>}

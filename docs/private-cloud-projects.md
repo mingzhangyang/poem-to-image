@@ -201,8 +201,7 @@ before release. No production provisioning is performed by this code change.
 ## R3-A version API and retention
 
 R3-A extends the existing private-project API without changing the R2 current
-revision contract. R3-B adds the history browser and confirmation UI; do not
-market history as a completed user-facing benefit until then.
+revision contract. R3-B adds the history browser and confirmation UI described below.
 
 | Method and path under /api/me/projects/:id | Contract |
 | --- | --- |
@@ -250,3 +249,38 @@ Garbage is terminal; existing cleanup and orphan sweep recognize tracked
 history rows and only remove garbage/untracked objects. Deleting a whole
 project retires both current and history in the same tombstone transaction.
 The private snapshot envelope and editor/local IndexedDB contracts are unchanged.
+
+## R3-B history experience
+
+Private Library's project action menu opens a lazy-loaded, account-bound
+version history dialog. The version list is validated (one current head,
+strict descending revisions, same project identity); previews reuse bounded
+authenticated raster range reads with ephemeral Blob URLs. Current and
+historical sizes are exact snapshot bytes. Account and Library continue using
+server-reported usedBytes including all retained versions, with separate
+reservation and cleanup debt.
+
+Opening the current revision uses the existing editor handoff. Opening a
+historical version carries an explicit detached-copy marker in the same
+account-bound one-shot in-memory intent. Router history contains only the
+nonce. The editor requires confirmation after local draft boot, loads the
+exact version endpoint, validates and hydrates the entire document/assets
+using R2-B, then clears the cloud update binding. A future explicit cloud
+save creates a new project rather than overwriting the original. No read
+or open mutates the cloud head; failed/cancelled reads preserve the draft.
+
+Restore and delete require explicit confirmation and the displayed current
+revision, with no automatic rebase or automatic retry. A failed or uncertain
+mutation disables further actions until the user refreshes and inspects the
+server state. Even without acknowledgement, the Library project list and
+usage are refreshed so closing the dialog does not leave stale metadata.
+Acknowledged mutations refresh version list, project list and usage.
+Restore updates cloud only, never the local editor draft. Current
+version deletion is unavailable. Retention rules are displayed both in the
+history dialog and before updating an existing cloud project. All added
+copy supports the eight existing languages.
+
+No new migration or storage binding is needed for R3-B; R3-A migration 0012
+must already be applied before enabling the updated Worker. Unit and
+desktop/mobile Playwright coverage exercise version validation, owner-scoped
+immutable reads, confirmation, conflicts, refresh and detached draft opening.

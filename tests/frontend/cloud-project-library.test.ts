@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   deleteCloudProject, getCloudProjectUsage, parseCloudProjectUsage, readCloudThumbnail,
+  listCloudVersions, parseCloudVersions, restoreCloudVersion, deleteCloudVersion, readCloudProject,
   type CloudProject, type CloudRequestOwner,
 } from '../../src/cloudProjects/api';
 import { MAX_PROJECT_THUMBNAIL_BYTES } from '../../src/cloudProjectBundle';
 import { cloudOpenNonce, pendingCloudOpenExpiry, prepareCloudOpen, takeCloudOpen, withoutCloudOpenNonce } from '../../src/cloudProjects/navigation';
+import { historyCopy } from '../../src/cloudProjects/historyCopy';
 import { privateLibraryCopy } from '../../src/cloudProjects/libraryCopy';
 import { LANGUAGES } from '../../src/translations';
 
@@ -155,5 +157,77 @@ test('private library and usage have all eight localized interfaces', () => {
   for (const language of LANGUAGES) {
     const copy = privateLibraryCopy[language];
     assert.ok(copy.private && copy.shared && copy.edit && copy.confirmDelete && copy.overLimit && copy.usageFailed);
+  }
+});
+
+test('version list is owner scoped and rejects mixed IDs, duplicate or unordered revisions, and false heads', async () => {
+  const head = { ...project, isCurrent: true };
+  const old = { ...project, revision: 3, isCurrent: false };
+  assert.deepEqual(parseCloudVersions([head, old], project.id), [head, old]);
+  for (const broken of [[], [old], [head, head], [head, { ...old, isCurrent: true }],
+    [head, { ...old, revision: 9 }], [head, { ...old, id: '00000000-0000-4000-8000-000000000002' }]]) {
+    assert.throws(() => parseCloudVersions(broken, project.id), /INVALID_PROJECT_RESPONSE/);
+  }
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = async (url, init) => {
+      assert.equal(url, '/api/me/projects/' + project.id + '/versions');
+      assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer test-token');
+      assert.equal(init?.cache, 'no-store');
+      return Response.json({ versions: [head, old] });
+    };
+    assert.deepEqual(await listCloudVersions(owner(), project.id), [head, old]);
+  } finally { globalThis.fetch = original; }
+});
+
+test('history mutations use displayed CAS and never rebase; restore validates acknowledgement', async () => {
+  const head = { ...project, isCurrent: true };
+  const old = { ...project, revision: 3, isCurrent: false };
+  const original = globalThis.fetch;
+  let count = 0;
+  try {
+    globalThis.fetch = async (url, init) => {
+      count++;
+      assert.equal(url, '/api/me/projects/' + project.id + '/versions/3/restore');
+      assert.equal(init?.method, 'POST');
+      assert.equal(new Headers(init?.headers).get('X-Project-Revision'), '7');
+      if (count === 1) return Response.json({ code: 'PROJECT_CONFLICT' }, { status: 409 });
+      if (count === 2) return Response.json({ project: { ...project, revision: 9 }, replayed: false });
+      return Response.json({ project: { ...project, revision: 8 }, replayed: true });
+    };
+    await assert.rejects(restoreCloudVersion(owner(), old, head), /PROJECT_CONFLICT/);
+    await assert.rejects(restoreCloudVersion(owner(), old, head), /INVALID_PROJECT_RESPONSE/);
+    assert.equal((await restoreCloudVersion(owner(), old, head)).revision, 8);
+    await assert.rejects(deleteCloudVersion(owner(), head, head), /INVALID_PROJECT_RESPONSE/);
+    assert.equal(count, 3);
+    globalThis.fetch = async (url, init) => {
+      assert.equal(url, '/api/me/projects/' + project.id + '/versions/3');
+      assert.equal(init?.method, 'DELETE');
+      assert.equal(new Headers(init?.headers).get('X-Project-Revision'), '7');
+      return Response.json({ deleted: true });
+    };
+    await deleteCloudVersion(owner(), old, head);
+  } finally { globalThis.fetch = original; }
+});
+
+test('historical open uses immutable history path, account-bound one-shot detached intent and bounded bytes', async () => {
+  const selection = { ...project, revision: 2, historical: true as const };
+  const nonce = prepareCloudOpen('owner-a', selection);
+  assert.deepEqual(takeCloudOpen(nonce, 'owner-a'), selection);
+  assert.equal(takeCloudOpen(nonce, 'owner-a'), null);
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = async (url, init) => {
+      assert.equal(url, '/api/me/projects/' + project.id + '/versions/2/snapshot');
+      assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer test-token');
+      return new Response(new Uint8Array(project.byteSize), { headers: {
+        'Content-Type': 'application/octet-stream', 'X-Project-Revision': '2',
+      } });
+    };
+    assert.equal((await readCloudProject(owner(), selection)).byteLength, project.byteSize);
+  } finally { globalThis.fetch = original; }
+  for (const language of LANGUAGES) {
+    assert.ok(Object.values(historyCopy[language]).every(Boolean));
+    assert.ok(privateLibraryCopy[language].historyUsage);
   }
 });
