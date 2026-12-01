@@ -54,7 +54,7 @@ const en: PrivacyCopy = {
         },
         {
           label: "Artwork you choose to publish",
-          text: "When you explicitly publish a shareable artwork link, we store a flattened image of your artwork, its social-preview image, the title and author you entered, and the creation time on Cloudflare R2/D1. This publication is publicly accessible to anyone with the link. Publishing does not upload your editable editor project."
+          text: "When you explicitly publish a shareable artwork link, we store a flattened image of your artwork, its social-preview image, the title and author you entered, and the creation time, selected expiry and measured storage size on Cloudflare R2/D1, including an optional thumbnail. This publication is publicly accessible to anyone with the link. Publishing does not upload your editable editor project."
         },
         {
           label: "Shares saved to your account",
@@ -97,7 +97,7 @@ const en: PrivacyCopy = {
           text: "To serve public artwork you deliberately publish and generate its share-preview metadata"
         },
         {
-          text: "To enforce temporary anonymous publication limits"
+          text: "To enforce publication rate, expiration and account storage limits"
         },
         {
           text: "To review gallery submissions and reports about published artwork"
@@ -141,7 +141,7 @@ const en: PrivacyCopy = {
           text: "We retain account and transaction records for account and billing operations. You can request access or deletion by contacting us, subject to applicable recordkeeping requirements."
         },
         {
-          text: "Published artworks remain available until you revoke their share, from your account if the share is linked to it, or otherwise using the private deletion capability saved in the publishing browser or independently backed up by you. Do not include that key in a publicly shared link. Revocation immediately removes public access and clears the stored title and author. We delete the corresponding artwork images from storage, retrying failed deletions during scheduled maintenance; a non-content revocation tombstone remains in the database. Copies already downloaded by visitors or cached by third-party social platforms cannot be recalled."
+          text: "Published artworks remain available until the selected expiry or until you revoke their share, from your account if the share is linked to it, or otherwise using the private deletion capability saved in the publishing browser or independently backed up by you. Do not include that key in a publicly shared link. Expiration or revocation removes public access; the title and author are cleared during revocation or scheduled expiry cleanup. We delete the corresponding artwork images from storage, retrying failed deletions during scheduled maintenance; a non-content revocation tombstone remains in the database. Copies already downloaded by visitors or cached by third-party social platforms cannot be recalled."
         }
       ]
     },
@@ -205,7 +205,7 @@ const zhCN: PrivacyCopy = {
         },
         {
           label: "你选择发布的作品",
-          text: "当你明确发布可分享的作品链接时，我们会在 Cloudflare R2/D1 中存储作品的合成图片、社交分享预览图、你输入的标题和作者，以及创建时间。任何拥有链接的人都可以访问该作品。发布操作不会上传你的可编辑项目。"
+          text: "当你明确发布可分享的作品链接时，我们会在 Cloudflare R2/D1 中存储作品的合成图片、社交分享预览图、你输入的标题和作者，以及创建时间、选定的有效期和实际存储大小（含可选缩略图）。任何拥有链接的人都可以访问该作品。发布操作不会上传你的可编辑项目。"
         },
         {
           label: "保存至账户的分享",
@@ -248,7 +248,7 @@ const zhCN: PrivacyCopy = {
           text: "提供你主动发布的公开作品并生成分享预览元数据"
         },
         {
-          text: "执行临时的匿名发布限制"
+          text: "执行发布频率、有效期和账户存储配额限制"
         },
         {
           text: "审核图库投稿和有关已发布作品的举报"
@@ -292,7 +292,7 @@ const zhCN: PrivacyCopy = {
           text: "我们保留账户和交易记录，以支持账户及计费业务。在适用的记录保存要求允许的范围内，你可以联系我们，申请访问或删除相关数据。"
         },
         {
-          text: "已发布作品会一直保持可访问，直到你撤销分享：如果分享已关联账户，可以从账户中撤销；否则，可使用发布时保存在浏览器中或由你自行备份的私有删除凭证。请勿将此密钥包含在公开分享的链接中。撤销操作会立即移除公开访问权限，并清除已存储的标题和作者。我们会从存储中删除相应的作品图片，并在定期维护时重试失败的删除操作；数据库中会保留不含作品内容的撤销标记。访客已经下载的副本或第三方社交平台已经缓存的副本无法收回。"
+          text: "已发布作品在选定的有效期内保持可访问，直至到期或你撤销分享：如果分享已关联账户，可以从账户中撤销；否则，可使用发布时保存在浏览器中或由你自行备份的私有删除凭证。请勿将此密钥包含在公开分享的链接中。到期或撤销会移除公开访问权限，并在撤销或定期到期清理时清除已存储的标题和作者。我们会从存储中删除相应的作品图片，并在定期维护时重试失败的删除操作；数据库中会保留不含作品内容的撤销标记。访客已经下载的副本或第三方社交平台已经缓存的副本无法收回。"
         }
       ]
     },
@@ -356,7 +356,7 @@ const zhTW: PrivacyCopy = {
         },
         {
           label: "你選擇發佈的作品",
-          text: "當你明確發佈可分享的作品連結時，我們會在 Cloudflare R2/D1 中儲存作品的合成圖片、社群分享預覽圖、你輸入的標題和作者，以及建立時間。任何擁有連結的人都可以存取該作品。發佈不會上傳你的可編輯專案。"
+          text: "當你明確發佈可分享的作品連結時，我們會在 Cloudflare R2/D1 中儲存作品的合成圖片、社群分享預覽圖、你輸入的標題和作者，以及建立時間、選定的有效期限和實際儲存大小（含選用縮圖）。任何擁有連結的人都可以存取該作品。發佈不會上傳你的可編輯專案。"
         },
         {
           label: "儲存至帳戶的分享",
@@ -399,7 +399,7 @@ const zhTW: PrivacyCopy = {
           text: "提供你主動發佈的公開作品並生成分享預覽中繼資料"
         },
         {
-          text: "執行暫時的匿名發佈限制"
+          text: "執行發佈頻率、有效期限和帳戶儲存配額限制"
         },
         {
           text: "審核圖庫投稿與有關已發佈作品的檢舉"
@@ -443,7 +443,7 @@ const zhTW: PrivacyCopy = {
           text: "我們保留帳戶和交易紀錄，以支援帳戶及計費業務。在適用的紀錄保存要求允許的範圍內，你可以聯絡我們，申請存取或刪除相關資料。"
         },
         {
-          text: "已發佈作品會一直保持可存取，直到你撤銷分享：如果分享已關聯帳戶，可以從帳戶中撤銷；否則，可使用發佈時儲存在瀏覽器中或由你自行備份的私有刪除憑證。請勿將此金鑰包含在公開分享的連結中。撤銷操作會立即移除公開存取權限，並清除已儲存的標題和作者。我們會從儲存空間刪除相應的作品圖片，並在定期維護時重試失敗的刪除操作；資料庫中會保留不含作品內容的撤銷標記。訪客已經下載的副本或第三方社群平台已快取的副本無法收回。"
+          text: "已發佈作品在選定的有效期限內保持可存取，直至到期或你撤銷分享：如果分享已關聯帳戶，可以從帳戶中撤銷；否則，可使用發佈時儲存在瀏覽器中或由你自行備份的私有刪除憑證。請勿將此金鑰包含在公開分享的連結中。到期或撤銷會移除公開存取權限，並在撤銷或定期到期清理時清除已儲存的標題和作者。我們會從儲存空間刪除相應的作品圖片，並在定期維護時重試失敗的刪除操作；資料庫中會保留不含作品內容的撤銷標記。訪客已經下載的副本或第三方社群平台已快取的副本無法收回。"
         }
       ]
     },

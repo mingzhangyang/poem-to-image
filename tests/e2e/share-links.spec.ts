@@ -49,6 +49,8 @@ test('anonymous editor pre-saves ID and token before publishing on mobile and de
   let ownerToken = '';
   await page.route('**/api/shares', async (route) => {
     expect(route.request().method()).toBe('POST');
+    expect(route.request().headers().authorization).toBeUndefined();
+    expect(multipartValue(route.request().postDataBuffer(), 'expiry')).toBe('7d');
     const bytes = route.request().postDataBuffer();
     expect(bytes).toBeTruthy();
     expect(bytes!.includes(Buffer.from('name="artwork"'))).toBe(true);
@@ -84,6 +86,8 @@ test('anonymous editor pre-saves ID and token before publishing on mobile and de
   await expect(exportDialog).toBeHidden();
   const dialog = page.getByRole('dialog', { name: 'Publish this artwork' });
   await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('combobox')).toHaveValue('7d');
+  await expect(dialog.getByRole('combobox').locator('option')).toHaveCount(1);
   await dialog.getByRole('button', { name: 'Publish artwork', exact: true }).click();
   const publishedDialog = page.getByRole('dialog', { name: 'Your artwork is published' });
   await expect(publishedDialog).toBeVisible({ timeout: 45_000 });
@@ -624,4 +628,40 @@ test('an actual missing share still renders the unavailable state', async ({ pag
   await page.goto('/s/' + shareId, { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: 'Artwork unavailable' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Try loading again' })).toHaveCount(0);
+});
+
+
+test('authenticated editor publishes directly with its bearer token and Creator default', async ({ page }, testInfo) => {
+  test.setTimeout(90_000);
+  await page.addInitScript(() => {
+    (window as Window & { __INKPOEM_DEV_TEST_ACCOUNT?: unknown }).__INKPOEM_DEV_TEST_ACCOUNT = { userId: 'share-owner', token: 'share-test-token' };
+  });
+  await page.route('**/api/shares/entitlements', route => {
+    expect(route.request().headers().authorization).toBe('Bearer share-test-token');
+    return route.fulfill({ json: { ...{ enforced: true, tier: 'free', countLimit: 10, byteLimit: 25_000_000, shareCount: 0,
+    usedBytes: 0, reservedCount: 0, reservedBytes: 0, unknownShareCount: 0, unknownAttemptCount: 0,
+    cleanupBytes: 0, unknownCleanupCount: 0, allowedExpiries: ['7d', '30d', 'never'], defaultExpiry: '30d', galleryEligible: true }, tier: 'creator', countLimit: 100, byteLimit: 250_000_000, defaultExpiry: 'never' } });
+  });
+  let publishedId = '';
+  await page.route('**/api/shares', async route => {
+    expect(route.request().headers().authorization).toBe('Bearer share-test-token');
+    const bytes = route.request().postDataBuffer();
+    expect(multipartValue(bytes, 'expiry')).toBe('never');
+    publishedId = multipartValue(bytes, 'id');
+    await route.fulfill({ status: 201, json: { id: publishedId, deleteToken: multipartValue(bytes, 'deleteToken'), url: root + '/s/' + publishedId } });
+  });
+  await page.route('**/api/me/shares/claim', route => route.fulfill({ json: { claimed: [publishedId], ownedElsewhere: [] } }));
+  await page.route('**/api/templates', route => route.fulfill({ json: { templates: [] } }));
+  await page.route('**/api/billing/balance', route => route.fulfill({ json: { balance: 0 } }));
+  await page.goto('/');
+  if (testInfo.project.name === 'chromium-mobile') await page.getByRole('button', { name: 'Export', exact: true }).click();
+  else await page.getByRole('button', { name: /Export Image/ }).click();
+  await page.getByRole('dialog', { name: /Export/ }).getByRole('button', { name: 'Publish shareable link' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Publish this artwork' });
+  await expect(dialog.getByRole('combobox')).toBeEnabled();
+  await expect(dialog.getByRole('combobox')).toHaveValue('never');
+  await expect(dialog.getByTestId('public-share-usage')).toContainText('250 MB');
+  await dialog.getByRole('button', { name: 'Publish artwork', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Your artwork is published' })).toBeVisible({ timeout: 45_000 });
+  expect(publishedId).toMatch(/^[A-Za-z0-9_-]{12}$/);
 });

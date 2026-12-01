@@ -613,7 +613,7 @@ const ko: TranslationMessages = {
     availableBalance: "사용 가능한 잔액",
     creditCostInfo: "Gemini는 2 크레딧 · OpenAI는 생성당 1 크레딧",
     pricing: "요금",
-    pricingIntro: "자유롭게 제작하고 AI 배경을 생성할 때만 결제하세요.",
+    pricingIntro: "자유롭게 창작하세요. 일회성 크레딧 구매로 12개월 Creator 혜택과 더 넓은 비공개 저장 공간, 공유 공간, 클라우드 템플릿을 이용할 수 있습니다.",
     pricingFreeTitle: "무료 제작 기능",
     pricingAiTitle: "AI 배경 생성",
     pricingOneTime: "Stripe로 크레딧을 일회성 결제합니다. 구독이나 자동 갱신은 없습니다. 구매 및 사용에는 로그인이 필요합니다.",

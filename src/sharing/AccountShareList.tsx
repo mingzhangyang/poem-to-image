@@ -13,6 +13,7 @@ interface Props {
   /** Disables actions while the caller is busy. */
   disabled?: boolean;
   headingClassName?: string;
+  onUsageChange?: () => void;
 }
 
 /**
@@ -26,7 +27,7 @@ export function AccountShareList(props: Props) {
 }
 
 function SignedInAccountShareList({
-  language, onAccountIds, disabled = false,
+  language, onAccountIds, onUsageChange, disabled = false,
   headingClassName = 'text-sm font-semibold text-(--app-accent-900)',
 }: Props) {
   const copy = shareCopy[language];
@@ -34,7 +35,7 @@ function SignedInAccountShareList({
   const {
     shares, nextCursor, loadingMore, unclaimed, loadFailed, loadDiagnostic, busy, error, notice, copiedId,
     confirmingId, setConfirmingId, load, loadMore, claimAll, revoke, toggleGallery, copyLink,
-  } = useAccountShares({ language, onAccountIds, disabled });
+  } = useAccountShares({ language, onAccountIds, disabled, onUsageChange });
 
   return (
     <section className="space-y-3" aria-labelledby="account-shares-title">

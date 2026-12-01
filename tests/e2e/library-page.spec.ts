@@ -57,6 +57,9 @@ async function mockAccount(page: Page, shares = [
     holdPage: null as (() => Promise<void>) | null,
     holdOwned: null as (() => Promise<void>) | null,
   };
+  await page.route('**/api/shares/entitlements', route => route.fulfill({ json: { ...{ enforced: true, tier: 'free', countLimit: 10, byteLimit: 25_000_000, shareCount: 0,
+    usedBytes: 0, reservedCount: 0, reservedBytes: 0, unknownShareCount: 0, unknownAttemptCount: 0,
+    cleanupBytes: 0, unknownCleanupCount: 0, allowedExpiries: ['7d', '30d', 'never'], defaultExpiry: '30d', galleryEligible: true }, shareCount: state.shares.length, usedBytes: state.shares.length * 100_000 } }));
   await page.route('**/api/me/shares**', async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -619,4 +622,13 @@ test('signed-in local detail removal returns to the collection when account load
   await expect(page.getByRole('link', { name: /Keep me/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /Offline artwork/ })).toHaveCount(0);
   expect(deletes).toEqual([]);
+});
+
+
+test('public Library shows account usage without truncating existing shares', async ({ page }) => {
+  await setUp(page, true);
+  await mockAccount(page, Array.from({ length: 12 }, (_, i) => accountShare('QUOTA' + String(i).padStart(7, '0'), 'Existing ' + i, 'none')));
+  await page.goto('/library');
+  await expect(page.getByTestId('public-share-usage')).toContainText('12 / 10');
+  await expect(page.getByText('Existing 11', { exact: true })).toBeVisible();
 });

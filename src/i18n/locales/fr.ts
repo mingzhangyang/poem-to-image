@@ -613,7 +613,7 @@ const fr: TranslationMessages = {
     availableBalance: "Solde disponible",
     creditCostInfo: "Gemini coûte 2 crédits · OpenAI coûte 1 crédit par génération",
     pricing: "Tarifs",
-    pricingIntro: "Créez librement. Payez uniquement lorsque vous générez un fond avec l’IA.",
+    pricingIntro: "Créez librement. Un achat ponctuel de crédits débloque 12 mois de Creator, avec plus d’espace privé, de partage et de modèles cloud.",
     pricingFreeTitle: "Outils de création gratuits",
     pricingAiTitle: "Génération de fonds par IA",
     pricingOneTime: "Achetez des crédits par paiement unique via Stripe. Sans abonnement ni renouvellement automatique. Connectez-vous pour acheter et utiliser des crédits.",

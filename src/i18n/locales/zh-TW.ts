@@ -613,7 +613,7 @@ const zhTW: TranslationMessages = {
     availableBalance: "可用餘額",
     creditCostInfo: "Gemini 消耗 2 積分 · OpenAI 每次生成消耗 1 積分",
     pricing: "定價",
-    pricingIntro: "自由創作，僅在使用 AI 生成背景時付費。",
+    pricingIntro: "自由創作。一次性點數儲值即可解鎖 12 個月 Creator 權益，取得更大的私人儲存、公開分享空間與雲端範本額度。",
     pricingFreeTitle: "免費創作功能",
     pricingAiTitle: "AI 背景生成",
     pricingOneTime: "透過 Stripe 一次性購買積分，無需訂閱，不會自動續訂。購買和使用積分需要登入。",

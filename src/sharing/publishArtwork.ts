@@ -19,6 +19,7 @@ export interface PublishedShare {
   failureDetail?: string;
   /** A different canvas cannot safely replay the previous snapshot. */
   pendingChanged?: boolean;
+  failureCode?: 'SHARE_QUOTA_EXCEEDED' | 'SHARE_USAGE_PENDING' | 'SHARE_EXPIRY_NOT_ALLOWED' | 'SHARE_POLICY_CHANGED' | 'SHARE_AUTH_REQUIRED';
 }
 
 type ShareExpiry = '7d' | '30d' | 'never';
@@ -34,7 +35,9 @@ interface ShareAssets {
 export async function publishArtwork(
   createShareAssets: () => Promise<ShareAssets>,
   poem: { title: string; author: string },
-  expiry: ShareExpiry = 'never',
+  expiry: ShareExpiry = '7d',
+  getAuthorization: () => Promise<string | null> = async () => null,
+  publicationUserId: string | null = null,
 ): Promise<PublishedShare> {
   const { artwork, card, thumbnail } = await createShareAssets();
   const title = poem.title.trim().slice(0, 120);
@@ -44,7 +47,7 @@ export async function publishArtwork(
 
   let credentials;
   try {
-    credentials = await prepareLocalShare(fingerprint, title, author, expiry);
+    credentials = await prepareLocalShare(fingerprint, title, author, expiry, publicationUserId);
   } catch (error) {
     if (error instanceof PendingShareConflict) {
       // Never silently replace credentials for a possibly public prior
@@ -124,9 +127,14 @@ export async function publishArtwork(
   form.append('author', author);
   form.append('expiry', expiry);
 
+  // Get the original account token immediately before upload, after durable
+  // local credential persistence. Never downgrade a signed-in failure.
+  const token = await getAuthorization();
+  if (publicationUserId === null ? token !== null : !token) throw new Error('SHARE_AUTH_REQUIRED');
   let response: Response;
   try {
-    response = await fetch('/api/shares', { method: 'POST', body: form });
+    response = await fetch('/api/shares', { method: 'POST', body: form,
+      headers: token ? { Authorization: 'Bearer ' + token } : undefined, redirect: 'error' });
   } catch {
     // Keep the pre-stored ID and token: a transport failure may follow a
     // successful server commit, which the read-only probe can detect.
@@ -153,6 +161,12 @@ export async function publishArtwork(
       // The server explicitly rejected this snapshot or creator capability.
       // A public artwork with the same ID must never override that conflict.
       return unknown('HTTP ' + response.status + ' · ' + body.code);
+    }
+    const failureCode = response.status === 401 ? 'SHARE_AUTH_REQUIRED' : body.code;
+    if (failureCode === 'SHARE_QUOTA_EXCEEDED' || failureCode === 'SHARE_USAGE_PENDING'
+      || failureCode === 'SHARE_EXPIRY_NOT_ALLOWED' || failureCode === 'SHARE_POLICY_CHANGED' || failureCode === 'SHARE_AUTH_REQUIRED') {
+      if (await confirmPublished()) return await confirmed();
+      return { ...unknown('HTTP ' + response.status + ' · ' + failureCode), failureCode };
     }
     // 4xx and 5xx responses must not be mislabeled as an interrupted
     // response. Keep the pending reservation until server-confirmed revoke.

@@ -1,5 +1,6 @@
 import { Check, Copy, Loader2, Trash2 } from 'lucide-react';
 import { shareCopy } from '../copy';
+import { quotaCopy } from '../quotaCopy';
 import type { PublishDialogController } from '../usePublishDialogController';
 
 type Props = Pick<PublishDialogController,
@@ -8,12 +9,19 @@ type Props = Pick<PublishDialogController,
 
 export function PublishRecovery({ language, result, recoveryKeyRef, recoveryBusy, recoveryCopied, error, publishing, backupConfirmed, setBackupConfirmed, close, canClose, handleCopyRecovery, handleRetrySave, handleRevoke }: Props) {
   const copy = shareCopy[language];
+  const quota = quotaCopy[language];
+  const reason = result.failureCode && ({ SHARE_QUOTA_EXCEEDED: quota.full, SHARE_USAGE_PENDING: quota.unknown,
+    SHARE_EXPIRY_NOT_ALLOWED: quota.expiryDenied, SHARE_POLICY_CHANGED: quota.changed, SHARE_AUTH_REQUIRED: quota.auth })[result.failureCode];
   return (
     <div className="space-y-4">
       <p role="alert" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">
-        {result.pendingChanged ? copy.pendingChangedWarning
-          : result.statusUnknown ? copy.pendingWarning : copy.recoveryWarning}
+        {reason ?? (result.pendingChanged ? copy.pendingChangedWarning
+          : result.statusUnknown ? copy.pendingWarning : copy.recoveryWarning)}
       </p>
+      {result.failureCode === 'SHARE_QUOTA_EXCEEDED' && <div className="flex flex-wrap gap-3 text-sm">
+        <a className="app-accent-link underline" href="/library" target="_blank" rel="noopener">{quota.manage}</a>
+        <a className="app-accent-link underline" href="/pricing" target="_blank" rel="noopener">{quota.compare}</a>
+      </div>}
       {result.failureDetail ? (
         <p role="status" className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-xs text-slate-700">
           {result.failureDetail}
@@ -33,7 +41,7 @@ export function PublishRecovery({ language, result, recoveryKeyRef, recoveryBusy
       </button>
       {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {!result.pendingChanged ? (
+        {!result.pendingChanged && result.failureCode !== 'SHARE_POLICY_CHANGED' && result.failureCode !== 'SHARE_EXPIRY_NOT_ALLOWED' ? (
           <button type="button" onClick={() => void handleRetrySave()} disabled={recoveryBusy || publishing}
             className="app-button-secondary rounded-xl px-4 py-3 text-sm font-semibold disabled:opacity-50">
             {publishing ? copy.publishing : result.statusUnknown ? copy.pendingRetry : copy.recoveryRetry}

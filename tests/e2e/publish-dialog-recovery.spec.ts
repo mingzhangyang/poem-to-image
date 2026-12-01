@@ -2,6 +2,12 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 
 const fixture = '/tests/e2e/fixtures/publish-dialog.html';
 
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/shares/entitlements', route => route.fulfill({ json: { ...{ enforced: true, tier: 'free', countLimit: 10, byteLimit: 25_000_000, shareCount: 0,
+    usedBytes: 0, reservedCount: 0, reservedBytes: 0, unknownShareCount: 0, unknownAttemptCount: 0,
+    cleanupBytes: 0, unknownCleanupCount: 0, allowedExpiries: ['7d', '30d', 'never'], defaultExpiry: '30d', galleryEligible: true }, tier: 'creator', countLimit: 100, byteLimit: 250_000_000, defaultExpiry: 'never' } }));
+});
+
 async function changeAccount(page: Page, userId: string | null) {
   await page.evaluate((id) => window.dispatchEvent(new CustomEvent('test-auth-change', { detail: id })), userId);
 }
@@ -184,4 +190,23 @@ test('recovery cannot close before the removal key is backed up', async ({ page 
   await expect(closeButtons.last()).toBeEnabled();
   await closeButtons.last().click();
   await expect(recovery).toBeHidden();
+});
+
+
+test('quota-aware dialog uses server defaults and keeps existing over-limit usage visible', async ({ page }) => {
+  await page.route('**/api/shares/entitlements', route => route.fulfill({ json: { ...{ enforced: true, tier: 'free', countLimit: 10, byteLimit: 25_000_000, shareCount: 0,
+    usedBytes: 0, reservedCount: 0, reservedBytes: 0, unknownShareCount: 0, unknownAttemptCount: 0,
+    cleanupBytes: 0, unknownCleanupCount: 0, allowedExpiries: ['7d', '30d', 'never'], defaultExpiry: '30d', galleryEligible: true }, shareCount: 12, usedBytes: 27_000_000, unknownShareCount: 1 } }));
+  await page.goto(fixture);
+  const dialog = page.getByRole('dialog', { name: 'Publish this artwork' });
+  await expect(dialog.getByRole('combobox')).toBeEnabled();
+  await expect(dialog.getByRole('combobox')).toHaveValue('30d');
+  await expect(dialog.getByTestId('public-share-usage')).toContainText('12 / 10');
+  await expect(dialog.getByTestId('public-share-usage')).toContainText('27 MB / 25 MB');
+  await expect(dialog.getByRole('link', { name: 'Manage shares' })).toHaveAttribute('href', '/library');
+  await expect(dialog.getByRole('link', { name: 'Compare plans' })).toHaveAttribute('href', '/pricing');
+  await changeAccount(page, null);
+  await expect(dialog.getByRole('combobox')).toHaveValue('7d');
+  await expect(dialog.getByRole('combobox').locator('option')).toHaveCount(1);
+  await expect(dialog.getByTestId('public-share-usage')).toHaveCount(0);
 });

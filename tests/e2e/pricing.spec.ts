@@ -11,12 +11,21 @@ const packages = [{ id: 'live', name: 'Live package', credits: 23, priceCents: 2
 test('public pricing uses the live package API, without account or checkout access', async ({ page }) => {
   let protectedRequests = 0;
   await page.route('**/api/**', route => {
-    if (new URL(route.request().url()).pathname === '/api/billing/packages') return route.fulfill({ json: { packages } });
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/api/billing/packages') return route.fulfill({ json: { packages } });
+    if (path === '/api/shares/entitlements') {
+      expect(route.request().headers().authorization).toBeUndefined();
+      return route.fulfill({ json: { tier: 'anonymous', enforced: true } });
+    }
     protectedRequests++;
     return route.fulfill({ status: 401, json: {} });
   });
   await page.goto('/pricing');
   await expect(page.getByRole('heading', { level: 1, name: 'Pricing' })).toBeVisible();
+  await expect(page.getByTestId('creator-comparison')).toBeVisible();
+  await expect(page.getByRole('row', { name: /Private cloud storage/ })).toContainText('500 MB');
+  await expect(page.getByRole('row', { name: /Public share storage/ })).toContainText('250 MB');
+  await expect(page.getByRole('row', { name: /Active public share links/ })).toContainText('100');
   await expect(page.getByText('Live package', { exact: true })).toBeVisible();
   await expect(page.getByText('$2.49', { exact: true })).toBeVisible();
   await expect(page.getByText('23 images', { exact: true })).toBeVisible();
@@ -71,6 +80,7 @@ test('simplified Chinese pricing is localized without changing USD checkout pric
   await expect(page.getByRole('heading', { level: 1, name: '定价' })).toBeVisible();
   await expect(page.getByText('$2.49', { exact: true })).toBeVisible();
   await expect(page.getByText('23 张', { exact: true })).toBeVisible();
-  await expect(page.getByText(/不自动续费/)).toBeVisible();
+  await expect(page.getByTestId('creator-comparison')).toContainText('公开分享存储');
+  await expect(page.getByText(/不自动续费/).first()).toBeVisible();
   await expect(page).toHaveTitle('定价 – InkPoem');
 });

@@ -40,6 +40,9 @@ export function PublishDialog(props: PublishDialogProps) {
               expiry={controller.expiry}
               setExpiry={controller.setExpiry}
               publishing={controller.publishing}
+              allowedExpiries={controller.allowedExpiries}
+              policy={controller.policy}
+              canPublish={controller.canPublish}
               submitToGallery={controller.submitToGallery}
               isSignedIn={controller.isSignedIn}
               setSubmitToGallery={controller.setSubmitToGallery}
@@ -99,7 +102,7 @@ export function PublishDialog(props: PublishDialogProps) {
             <p className="text-sm leading-6 text-(--app-accent-700)">{copy.publishDescription}</p>
             <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">{copy.publishWarning}</p>
             {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}
-            <button type="button" onClick={() => void handlePublish()} disabled={publishing}
+            <button type="button" onClick={() => void handlePublish()} disabled={!controller.canPublish}
               className="app-button-primary flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 font-semibold disabled:opacity-60">
               {publishing ? <Loader2 className="animate-spin" size={17} /> : <Link2 size={17} />}
               {publishing ? copy.publishing : copy.publish}

@@ -613,7 +613,7 @@ const de: TranslationMessages = {
     availableBalance: "Verfügbares Guthaben",
     creditCostInfo: "Gemini kostet 2 Credits · OpenAI kostet 1 Credit pro Generierung",
     pricing: "Preise",
-    pricingIntro: "Gestalte frei. Bezahle nur für die Erzeugung eines KI-Hintergrunds.",
+    pricingIntro: "Erstelle frei. Ein einmaliger Guthabenkauf schaltet 12 Monate Creator mit mehr privatem Speicher, Freigabeplatz und Cloud-Vorlagen frei.",
     pricingFreeTitle: "Kostenlose Gestaltungswerkzeuge",
     pricingAiTitle: "KI-Hintergründe erstellen",
     pricingOneTime: "Kaufe Credits per einmaliger Zahlung über Stripe. Kein Abonnement und keine automatische Verlängerung. Zum Kauf und zur Nutzung ist eine Anmeldung erforderlich.",

@@ -151,6 +151,14 @@ async function mockSignedInAccount(page: Page) {
       },
     } });
   });
+  await page.route('**/api/shares/entitlements', route => {
+    expect(route.request().headers().authorization).toBe('Bearer visual-fixture-token');
+    return route.fulfill({ json: {
+      enforced: true, tier: 'creator', countLimit: 100, byteLimit: 250_000_000, shareCount: 1,
+      usedBytes: 12_500_000, reservedCount: 0, reservedBytes: 0, unknownShareCount: 0, unknownAttemptCount: 0,
+      cleanupBytes: 0, unknownCleanupCount: 0, allowedExpiries: ['7d', '30d', 'never'], defaultExpiry: 'never', galleryEligible: true,
+    } });
+  });
   await page.route('**/api/me/projects/usage', route => {
     expect(route.request().headers().authorization).toBe('Bearer visual-fixture-token');
     return route.fulfill({ json: { usage: { tier: 'creator', projectCount: 12, projectLimit: 50,
@@ -188,8 +196,8 @@ for (const compact of [false, true]) {
     await expect(main.getByRole('heading', { name: 'Account', level: 1, exact: true })).toBeVisible();
     await expect(main).toHaveCSS('max-width', '672px');
     const panels = main.locator('section.app-panel-surface');
-    await expect(panels).toHaveCount(6);
-    // Assert all six populated surfaces rather than accepting the sign-in prompt.
+    await expect(panels).toHaveCount(7);
+    // Assert all seven populated surfaces rather than accepting the sign-in prompt.
     for (const panel of await panels.all()) {
       await expect(panel).toBeVisible();
       await expect(panel).toHaveCSS('border-top-left-radius', '12px');
@@ -210,6 +218,11 @@ for (const compact of [false, true]) {
     await expect(storage.getByText('12 / 50', { exact: true })).toBeVisible();
     await expect(storage.getByText('128.5 MB / 500 MB', { exact: true })).toBeVisible();
     await expect(storage.getByRole('link', { name: 'Manage private projects' })).toHaveAttribute('href', '/library?tab=private');
+    const publicStorage = main.getByRole('region', { name: 'Public sharing space', exact: true });
+    await expect(publicStorage).toHaveAttribute('aria-busy', 'false');
+    await expect(publicStorage.getByTestId('public-share-usage')).toContainText('1 / 100');
+    await expect(publicStorage.getByTestId('public-share-usage')).toContainText('12.5 MB / 250 MB');
+    await expect(publicStorage.getByRole('link', { name: 'Manage shares' })).toHaveAttribute('href', '/library');
     const credits = panels.filter({ has: page.getByRole('heading', { name: 'Credits', level: 2, exact: true }) });
     await expect(credits.getByText(/^47\b/)).toBeVisible();
     const packages = credits.locator('.app-soft-surface');
@@ -258,6 +271,9 @@ for (const compact of [false, true]) {
     const thumb = item.locator('img');
     await expect(thumb).toHaveCSS('object-fit', 'contain');
     await expect.poll(() => thumb.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    const publicStorage = main.getByTestId('public-share-usage');
+    await expect(publicStorage).toContainText('1 / 100');
+    await expect(publicStorage).toContainText('12.5 MB / 250 MB');
     await expect(main.getByRole('status')).toHaveCount(0);
     await page.evaluate(() => document.fonts.ready);
     await expectPageFits(page, compact);

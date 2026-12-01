@@ -19,6 +19,9 @@ import { creatorCopy } from './creatorCopy';
 import { getCloudProjectUsage } from '../cloudProjects/api';
 import { useCloudOwner, useCloudQuery } from '../cloudProjects/useCloudQueries';
 import { CloudStorageUsage } from '../cloudProjects/CloudStorageUsage';
+import { useShareEntitlements } from '../sharing/useShareEntitlements';
+import { ShareStorageUsage } from '../sharing/ShareStorageUsage';
+import { quotaCopy } from '../sharing/quotaCopy';
 import { privateLibraryCopy } from '../cloudProjects/libraryCopy';
 
 function formatDate(dateStr: string) {
@@ -51,9 +54,11 @@ function AccountPageContent({ accountId }: { accountId: string | null }) {
   const makeCloudOwner = useCloudOwner(accountId);
   const cloudUsage = useCloudQuery(makeCloudOwner, getCloudProjectUsage, !!accountId);
   const refreshCloudUsage = cloudUsage.refetch;
+  const shareUsage = useShareEntitlements(!!accountId);
+  const refreshShareUsage = shareUsage.refetch;
   const refreshAccountBalance = useCallback(async () => {
-    await Promise.all([refetchBalance(), refetchEntitlements(), refreshCloudUsage()]);
-  }, [refetchBalance, refetchEntitlements, refreshCloudUsage]);
+    await Promise.all([refetchBalance(), refetchEntitlements(), refreshCloudUsage(), refreshShareUsage()]);
+  }, [refetchBalance, refetchEntitlements, refreshCloudUsage, refreshShareUsage]);
   usePageMetadata({
     title: t('account') + ' – InkPoem',
     robots: 'noindex, nofollow',
@@ -174,6 +179,16 @@ function AccountPageContent({ accountId }: { accountId: string | null }) {
               </section>
             )}
 
+            {accountId && (
+              <section className="app-panel-surface p-6 space-y-4" aria-labelledby="public-storage-title" aria-busy={shareUsage.loading}>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 id="public-storage-title" className="app-page-section-label">{quotaCopy[language].heading}</h2>
+                  <Link to="/library" className="app-accent-link inline-flex min-h-11 items-center gap-1 text-sm font-medium">{quotaCopy[language].manage}<ArrowRight size={15} aria-hidden="true"/></Link>
+                </div>
+                <ShareStorageUsage language={language} {...shareUsage} retry={() => void refreshShareUsage()} />
+              </section>
+            )}
+
             {/* Credits */}
             <section className="app-panel-surface p-6">
               <h2 className="app-page-section-label mb-4">{t('credits')}</h2>
@@ -233,6 +248,7 @@ function AccountPageContent({ accountId }: { accountId: string | null }) {
             <section className="app-panel-surface p-6">
               <AccountShareList
                 language={language}
+                onUsageChange={() => void refreshShareUsage()}
                 headingClassName="app-page-section-label mb-4"
               />
               <Link to="/library" className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-(--app-accent-800) underline">

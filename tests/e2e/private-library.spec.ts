@@ -49,6 +49,9 @@ async function signIn(page: Page, dismissOnboarding = true) {
   await page.route('**/api/me/entitlements', route => route.fulfill({ json: {
     userId: 'private-library-owner', entitlements: { tier: 'free', expiresAt: null, templateCount: 0, templateLimit: 50 },
   } }));
+  await page.route('**/api/shares/entitlements', route => route.fulfill({ json: { enforced: true, tier: 'free', countLimit: 10, byteLimit: 25_000_000, shareCount: 0,
+    usedBytes: 0, reservedCount: 0, reservedBytes: 0, unknownShareCount: 0, unknownAttemptCount: 0,
+    cleanupBytes: 0, unknownCleanupCount: 0, allowedExpiries: ['7d', '30d', 'never'], defaultExpiry: '30d', galleryEligible: true } }));
   await page.route('**/api/me/shares**', route => route.fulfill({ json:
     new URL(route.request().url()).pathname.endsWith('/owned') ? { owned: [] } : { shares: [], nextCursor: null },
   }));

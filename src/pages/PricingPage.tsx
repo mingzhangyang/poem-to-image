@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { pricingCreatorCopy } from './pricingCreatorCopy';
 import { Check, CreditCard, Loader2 } from 'lucide-react';
 import { PageHeader, PageBackLink } from './PageHeader';
 import { useLang } from '../hooks/useLang';
@@ -8,7 +10,20 @@ import { formatBillingPackagePrice } from '../billingPackages';
 import { CREDIT_COST } from '../types/billing';
 
 export function PricingPage() {
-  const { t } = useLang();
+  const { t, language } = useLang();
+  const creator = pricingCreatorCopy[language];
+  const [enforced, setEnforced] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
+    // Public policy only: never authenticate or request account data on pricing.
+    void fetch('/api/shares/entitlements', { cache: 'no-store', signal }).then(async response => {
+      if (!response.ok) return;
+      const body = await response.json() as { tier?: string; enforced?: boolean };
+      if (!signal.aborted && body.tier === 'anonymous' && body.enforced === true) setEnforced(true);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, []);
   const { packages, isLoading, hasError, retry } = useBillingPackages();
   const title = t('pricing') + ' – InkPoem';
   const description = t('pricingIntro');
@@ -27,6 +42,31 @@ export function PricingPage() {
           <h1 className="app-page-title">{t('pricing')}</h1>
           <p className="text-lg leading-relaxed text-(--app-muted)">{t('pricingIntro')}</p>
         </div>
+        <section className="app-panel-surface space-y-4 p-5 sm:p-6" aria-labelledby="creator-comparison-title">
+          <h2 id="creator-comparison-title" className="app-page-section-label">{creator.heading}</h2>
+          <p className="text-sm leading-relaxed text-(--app-muted)">{creator.unlock}</p>
+          <table className="w-full table-fixed text-sm text-left" data-testid="creator-comparison">
+            <thead><tr className="border-b border-(--app-line)">
+              <th scope="col" className="w-[40%] py-3" aria-label={creator.heading} />
+              <th scope="col" className="w-[28%] px-1 py-3 align-bottom font-medium break-words">{creator.free}</th>
+              <th scope="col" className="w-[32%] px-1 py-3 align-bottom text-(--app-accent-800) font-semibold break-words">{creator.creator}</th>
+            </tr></thead>
+            <tbody>{([
+              [creator.privateBytes, '50 MB', '500 MB'], [creator.projects, '5', '50'],
+              [creator.publicBytes, '25 MB', '250 MB'], [creator.links, '10', '100'],
+              [creator.templates, '50', '200'], [creator.versions, '1', '5'],
+            ] as const).map(([label, free, paid]) => <tr key={label} className="border-b border-(--app-line)">
+              <th scope="row" className="py-3 pr-2 font-normal leading-snug break-words">{label}</th>
+              <td className="px-1 py-3 tabular-nums">{free}</td><td className="px-1 py-3 font-semibold tabular-nums text-(--app-accent-800)">{paid}</td>
+            </tr>)}
+            <tr className="border-b border-(--app-line)"><th scope="row" className="py-3 pr-2 font-normal break-words">{creator.lifetime}</th>
+              <td colSpan={2} className="px-1 py-3 leading-snug">{creator.lifetimes}</td></tr></tbody>
+          </table>
+          <p className="text-xs leading-relaxed text-(--app-muted)">{creator.anonymous}</p>
+          {!enforced && <p className="text-xs leading-relaxed text-(--app-muted)">{creator.rollout}</p>}
+          <p className="text-xs leading-relaxed text-(--app-muted)">{creator.expiry}</p>
+          <a href="#credit-packages" className="app-button-primary inline-flex min-h-11 items-center px-4 text-sm font-medium">{creator.choose}</a>
+        </section>
         <section className="app-panel-surface space-y-4 p-5 sm:p-6">
           <h2 className="app-page-section-label">{t('pricingFreeTitle')}</h2>
           <ul className="grid gap-3 text-sm text-(--app-ink) sm:grid-cols-2">
@@ -37,11 +77,14 @@ export function PricingPage() {
               </li>
             ))}
           </ul>
+          <p className="text-sm text-(--app-muted)">{creator.exportFree}</p>
           <Link to="/" className="app-button-secondary inline-flex min-h-11 items-center px-4 text-sm font-medium">{t('openEditor')}</Link>
         </section>
-        <section className="space-y-4">
-          <h2 className="app-page-section-label">{t('pricingAiTitle')}</h2>
+        <section id="credit-packages" className="space-y-4 scroll-mt-6">
+          <h2 className="app-page-section-label">{creator.choose}</h2>
+          <p className="text-sm font-medium text-(--app-accent-800)">{creator.included}</p>
           <p className="text-sm leading-relaxed text-(--app-muted)">{t('pricingOneTime')}</p>
+          <h3 className="text-sm font-semibold text-(--app-ink)">{t('pricingAiTitle')}</h3>
           <div className="app-panel-surface grid gap-3 p-4 text-sm sm:grid-cols-2">
             {(['openai', 'gemini'] as const).map(provider => (
               <div key={provider} className="flex items-center justify-between gap-3">
@@ -68,6 +111,7 @@ export function PricingPage() {
                   <h4 className="font-semibold text-(--app-ink) break-words">{pkg.name}</h4>
                   <p className="text-2xl font-semibold tabular-nums text-(--app-ink)">{formatBillingPackagePrice(pkg)}</p>
                   <p className="text-sm font-medium text-(--app-accent-700)">{pkg.credits} {t('creditPackageDesc')}</p>
+                  <p className="text-xs leading-relaxed text-(--app-muted)">{creator.included}</p>
                   <dl className="space-y-1 border-t border-(--app-line) pt-2 text-xs text-(--app-muted)">
                     {(['openai', 'gemini'] as const).map(provider => (
                       <div key={provider} className="flex flex-wrap justify-between gap-1">

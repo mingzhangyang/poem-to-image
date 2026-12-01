@@ -156,3 +156,5 @@ Worker tests run inside the Cloudflare Workers runtime against a real local D1 b
 - Payments: Stripe Checkout with HMAC-SHA256 webhook verification (Web Crypto API).
 - Database: Cloudflare D1 with numbered migrations for users, credits, orders, generation requests, custom templates, reconciliation events, and rate-limit buckets.
 - Operations: structured request/billing logs, a 15-minute reconciliation schedule, and read-only diagnostic queries in `worker/queries/`.
+
+R3-C2 presents private and public storage independently in Account and Library, uses authenticated publication and server-reported share entitlements, and places Creator storage/sharing benefits before AI credit packages on Pricing. See [staged sharing rollout](docs/shareable-artwork-links.md#r3-c2-quota-aware-client).

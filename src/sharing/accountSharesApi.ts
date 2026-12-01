@@ -129,6 +129,7 @@ export interface ClaimResult {
   claimed: string[];
   /** Shares whose key matched but that another account already holds. */
   ownedElsewhere: string[];
+  quotaRejected?: string[];
 }
 
 /**
@@ -145,10 +146,12 @@ export async function claimShares(
     const batch = shares.slice(start, start + 50).map(({ id, deleteToken }) => ({ id, deleteToken }));
     const body = await request(getToken, '/api/me/shares/claim', {
       method: 'POST', body: JSON.stringify({ shares: batch }),
-    }, options) as { claimed?: unknown; ownedElsewhere?: unknown };
+    }, options) as { claimed?: unknown; ownedElsewhere?: unknown; quotaRejected?: unknown };
     if (!Array.isArray(body.claimed)) throw new AccountShareError('MALFORMED_RESPONSE');
     result.claimed.push(...ids(body.claimed));
     result.ownedElsewhere.push(...ids(body.ownedElsewhere));
+    const rejected = ids(body.quotaRejected);
+    if (rejected.length) (result.quotaRejected ??= []).push(...rejected);
   }
   return result;
 }

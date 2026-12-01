@@ -622,7 +622,7 @@ const en = {
     availableBalance: "Available balance",
     creditCostInfo: "Gemini costs 2 credits · OpenAI costs 1 credit per generation",
     pricing: "Pricing",
-    pricingIntro: "Create freely. Pay only when you generate an AI background.",
+    pricingIntro: "Create freely. A one-time credit purchase unlocks 12 months of Creator, with more private storage, sharing space and cloud templates.",
     pricingFreeTitle: "Free creative tools",
     pricingAiTitle: "AI background generation",
     pricingOneTime: "Buy credits with a one-time payment via Stripe. No subscription or automatic renewal. Sign in to purchase and use credits.",

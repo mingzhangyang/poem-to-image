@@ -17,6 +17,8 @@ export interface LocalShare {
   deleteToken: string;
   fingerprint: string | null;
   expiry?: '7d' | '30d' | 'never';
+  /** Original publication intent: null is anonymous; absent is legacy/unknown. */
+  publicationUserId?: string | null;
   title: string;
   author: string;
   state: LocalShareState;
@@ -195,6 +197,7 @@ function createToken(): string {
  */
 export async function prepareLocalShare(
   fingerprint: string, title: string, author: string, expiry: '7d' | '30d' | 'never' = 'never',
+  publicationUserId: string | null = null,
 ): Promise<PublishCredentials> {
   if (!FINGERPRINT.test(fingerprint)) throw storageError();
   await migrateLegacy();
@@ -204,9 +207,11 @@ export async function prepareLocalShare(
       const records = read.result as LocalShare[];
       // The Worker owns the authoritative expiration clock. Local createdAt
       // can predate server reservation, so it cannot determine expiration.
-      // Missing expiry on legacy records means 'never'.
+      // Unknown legacy identity is deliberately not anonymous. Keep those
+      // capabilities in the library for explicit verification or revocation.
       const matches = (entry: LocalShare) =>
-        entry.fingerprint === fingerprint && (entry.expiry ?? 'never') === expiry;
+        entry.publicationUserId === publicationUserId
+        && entry.fingerprint === fingerprint && (entry.expiry ?? 'never') === expiry;
       const pending = records.find((entry) => entry.state === 'pending' && matches(entry));
       const existing = pending ?? records.find((entry) =>
         entry.state === 'published' && matches(entry));
@@ -224,7 +229,7 @@ export async function prepareLocalShare(
       const now = new Date().toISOString();
       store.put({
         id, deleteToken: credentials.deleteToken, fingerprint,
-        title, author, expiry,
+        title, author, expiry, publicationUserId,
         state: existing?.state === 'published' ? 'published' : 'pending',
         createdAt: existing?.createdAt ?? now,
         updatedAt: now,

@@ -9,6 +9,7 @@ import {
 import { shareCopy } from './copy';
 import { galleryCopy } from './galleryCopy';
 import { libraryDeletionCopy } from './libraryDeletionCopy';
+import { quotaCopy } from './quotaCopy';
 import { removePublishCredentialsSafely } from './publishProtocol';
 import { checkLocalShareStatus, listLocalShares, markLocalShareRevokedSafely, type LocalShare } from './shareLibrary';
 
@@ -22,13 +23,14 @@ export interface UseAccountSharesOptions {
   disabled?: boolean;
   /** Optional in-flight reader shared with the browser library. */
   readLocalShares?: () => Promise<LocalShare[]>;
+  onUsageChange?: () => void;
 }
 
 /**
  * State and actions for the signed-in account's shares. Mount it under a
  * component keyed by user ID so loads and mutations never cross accounts.
  */
-export function useAccountShares({ language, detailId, onAccountIds, disabled = false, readLocalShares = listLocalShares }: UseAccountSharesOptions) {
+export function useAccountShares({ language, detailId, onAccountIds, disabled = false, readLocalShares = listLocalShares, onUsageChange }: UseAccountSharesOptions) {
   const { getToken } = useAppAuth();
   const copy = shareCopy[language];
   const gallery = galleryCopy[language];
@@ -189,12 +191,13 @@ export function useAccountShares({ language, detailId, onAccountIds, disabled = 
       setError(caught instanceof Error && caught.message === 'NOT_PERMANENT' ? gallery.needsPermanent : failure);
     } finally {
       setBusy('');
+      if (active.current) onUsageChange?.();
     }
   };
 
   /** Claims `targets` (by default every unclaimed local share) for this account. */
   const claimAll = (targets: LocalShare[] = unclaimed) => run('claim', async () => {
-    const { claimed, ownedElsewhere } = await claimShares(getToken, targets);
+    const { claimed, ownedElsewhere, quotaRejected = [] } = await claimShares(getToken, targets);
     if (!active.current) return;
     rememberOwnedElsewhere(ownedElsewhere);
     for (const id of claimed) knownOwned.current.add(id);
@@ -203,11 +206,13 @@ export function useAccountShares({ language, detailId, onAccountIds, disabled = 
     // the key no longer matches. Re-check it so its local state stops saying
     // "published" and the banner does not offer it again.
     const settled = new Set([...claimed, ...ownedElsewhere]);
-    const unavailable = targets.filter((share) => !settled.has(share.id));
+    const blocked = new Set(quotaRejected);
+    const unavailable = targets.filter((share) => !settled.has(share.id) && !blocked.has(share.id));
     setUnclaimed((current) => current.filter((share) => !settled.has(share.id)));
     const messages = [];
     if (claimed.length) messages.push(gallery.linked);
     if (ownedElsewhere.length) messages.push(gallery.claimOwnedElsewhere.replace('{count}', String(ownedElsewhere.length)));
+    if (blocked.size) messages.push(quotaCopy[language].claimRejected);
     if (unavailable.length) messages.push(gallery.claimUnavailable.replace('{count}', String(unavailable.length)));
     setNotice(messages.join(' '));
     await Promise.all(unavailable.map((share) => checkLocalShareStatus(share).catch(() => null)));
