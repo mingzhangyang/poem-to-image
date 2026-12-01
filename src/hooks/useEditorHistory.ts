@@ -9,11 +9,14 @@ interface UseEditorHistoryParams {
   document: EditorDocument;
   restoreDocument: (snapshot: EditorDocument) => void;
   discreteRevision?: number;
+  /** A deliberate new document boundary must not undo into another project. */
+  resetRevision?: number;
 }
 
-export function useEditorHistory({ document, restoreDocument, discreteRevision = 0 }: UseEditorHistoryParams) {
+export function useEditorHistory({ document, restoreDocument, discreteRevision = 0, resetRevision = 0 }: UseEditorHistoryParams) {
   const {
     push: pushSnapshot,
+    reset: resetHistory,
     undo: undoHistory,
     redo: redoHistory,
     canUndo,
@@ -49,6 +52,7 @@ export function useEditorHistory({ document, restoreDocument, discreteRevision =
   const observedRef = useRef(document);
   const discreteRevisionRef = useRef(discreteRevision);
   const firstRef = useRef(true);
+  const resetRevisionRef = useRef(resetRevision);
 
   const refreshAssetReferences = useCallback(() => {
     const urls = new Set<string>();
@@ -80,6 +84,16 @@ export function useEditorHistory({ document, restoreDocument, discreteRevision =
   useEffect(() => {
     const discrete = discreteRevisionRef.current !== discreteRevision;
     discreteRevisionRef.current = discreteRevision;
+    if (resetRevisionRef.current !== resetRevision) {
+      resetRevisionRef.current = resetRevision;
+      firstRef.current = false;
+      restoringRef.current = false;
+      observedRef.current = document;
+      clearPending();
+      resetHistory(document);
+      refreshAssetReferences();
+      return;
+    }
     if (restoringRef.current) {
       restoringRef.current = false;
       observedRef.current = document;
@@ -116,7 +130,7 @@ export function useEditorHistory({ document, restoreDocument, discreteRevision =
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(flushPending, 800);
     refreshAssetReferences();
-  }, [clearPending, document, discreteRevision, flushPending, getCurrentSnapshot, pushSnapshot, refreshAssetReferences]);
+  }, [clearPending, document, discreteRevision, flushPending, getCurrentSnapshot, pushSnapshot, refreshAssetReferences, resetHistory, resetRevision]);
 
   useEffect(() => () => {
     if (timerRef.current) clearTimeout(timerRef.current);

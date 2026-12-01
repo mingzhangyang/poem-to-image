@@ -1,0 +1,193 @@
+import { expect, test, type Page } from '@playwright/test';
+import { parseProjectBundle } from '../../src/cloudProjectBundle';
+import type { CloudProject } from '../../src/cloudProjects/api';
+import { readDraft } from './helpers/readDraft';
+import { isDesktopLayout, openPanel } from './helpers/sidebarNavigation';
+
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAFElEQVR4nGP0XhDPAANMDEgANwcAQWQBUlRTZ6oAAAAASUVORK5CYII=', 'base64');
+
+async function editTitle(page: Page, title: string) {
+  await openPanel(page, 'Content');
+  await page.getByRole('button', { name: 'Open Editor' }).click();
+  await page.getByPlaceholder('Title').fill(title);
+  await page.getByRole('button', { name: 'Done' }).click();
+  await closeDrawer(page);
+}
+async function closeDrawer(page: Page) {
+  if (!isDesktopLayout(page)) {
+    const drawer = page.locator('#mobile-controls-drawer');
+    if (await drawer.isVisible()) await drawer.getByRole('button', { name: 'Close controls' }).click();
+    await expect(drawer).toBeHidden();
+  }
+}
+
+test.beforeEach(async ({ context }) => {
+  await context.addInitScript(() => {
+    localStorage.setItem('poem-to-image.language', 'en');
+    localStorage.setItem('poem-to-image.onboarding-dismissed', 'true');
+  });
+  await context.route('**/api/billing/balance', route => route.fulfill({ json: { balance: 0 } }));
+  await context.route('**/api/billing/packages', route => route.fulfill({ json: { packages: [] } }));
+  await context.route('**/api/templates', route => route.fulfill({ json: { templates: [] } }));
+});
+
+test('signed-out editing never starts cloud project requests', async ({ page }) => {
+  let requests = 0;
+  await page.route(/\/api\/me\/projects(?:\/|$)/, route => {
+    requests++;
+    return route.fulfill({ status: 401, json: {} });
+  });
+  await page.goto('/');
+  await editTitle(page, 'Local only');
+  await expect.poll(async () => (await readDraft(page))?.scene.poem.title).toBe('Local only');
+  await expect(page.getByRole('button', { name: 'Cloud projects', exact: true })).toHaveCount(0);
+  expect(requests).toBe(0);
+});
+
+test('manual cloud save, exact retry, conflict copy and complete private snapshot restore', async ({ page }, testInfo) => {
+  test.setTimeout(90_000);
+  await page.addInitScript(() => {
+    (window as Window & { __INKPOEM_DEV_TEST_ACCOUNT?: unknown }).__INKPOEM_DEV_TEST_ACCOUNT = {
+      userId: 'cloud-editor-test', token: 'private-test-token',
+    };
+  });
+  const saved = new Map<string, { project: CloudProject; bytes: Buffer }>();
+  const writes: Array<{ id: string; base: number; bytes: Buffer }> = [];
+  let cloudRequests = 0;
+  let loseFirstAcknowledgement = true;
+  await page.route(/\/api\/me\/projects(?:\/|$)/, async route => {
+    cloudRequests++;
+    const request = route.request();
+    expect(request.headers().authorization).toBe('Bearer private-test-token');
+    const url = new URL(request.url());
+    const suffix = url.pathname.slice('/api/me/projects'.length);
+    if (!suffix) return route.fulfill({ json: { projects: [...saved.values()].map(item => item.project) } });
+    const [, id, action] = suffix.split('/');
+    if (request.method() === 'PUT') {
+      const base = Number(request.headers()['x-project-revision']);
+      const bytes = request.postDataBuffer();
+      if (!bytes) throw new Error('missing binary upload');
+      writes.push({ id, base, bytes });
+      const previous = saved.get(id);
+      if (previous && previous.project.revision === base + 1 && previous.bytes.equals(bytes)) {
+        return route.fulfill({ json: { project: previous.project, replayed: true } });
+      }
+      if (previous ? previous.project.revision !== base : base !== 0) {
+        return route.fulfill({ status: 409, json: { code: 'PROJECT_CONFLICT' } });
+      }
+      const { manifest, assetIndex } = parseProjectBundle(new Uint8Array(bytes));
+      const project = {
+        id, title: manifest.title, revision: base + 1, byteSize: bytes.length,
+        createdAt: '2026-12-01T12:00:00Z', updatedAt: '2026-12-01T12:00:00Z',
+        hasThumbnail: Boolean(assetIndex.thumbnail),
+      };
+      saved.set(id, { project, bytes });
+      if (loseFirstAcknowledgement) {
+        loseFirstAcknowledgement = false;
+        return route.fulfill({ status: 503, json: { code: 'PROJECT_STORAGE_UNAVAILABLE' } });
+      }
+      return route.fulfill({ status: base === 0 ? 201 : 200, json: { project, replayed: false } });
+    }
+    const entry = saved.get(id);
+    if (action === 'snapshot' && entry && String(entry.project.revision) === url.searchParams.get('revision')) {
+      return route.fulfill({ body: entry.bytes, contentType: 'application/octet-stream',
+        headers: { 'X-Project-Revision': String(entry.project.revision) } });
+    }
+    return route.fulfill({ status: 404, json: { code: 'PROJECT_NOT_FOUND' } });
+  });
+
+  await page.goto('/');
+  // Truncating the fallback project name at 120 code units must not leave a
+  // trailing space that the server strips from its acknowledged title.
+  const originalName = 'a'.repeat(119);
+  const originalTitle = originalName + ' b';
+  await editTitle(page, originalTitle);
+  await openPanel(page, 'Background');
+  await page.getByRole('button', { name: 'Image', exact: true }).click();
+  await page.getByLabel('Upload Image').setInputFiles({ name: 'background.png', mimeType: 'image/png', buffer: PNG });
+  await expect.poll(async () => (await readDraft(page))?.scene.background.backgroundImage).toMatch(/^draft-asset:/);
+  await closeDrawer(page);
+  await openPanel(page, 'Decor');
+  await page.getByLabel('Upload Logo').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: PNG });
+  await expect.poll(async () => (await readDraft(page))?.scene.decorations.logos[0]?.imageUrl).toMatch(/^draft-asset:/);
+  await closeDrawer(page);
+  expect(cloudRequests).toBe(0);
+
+  const trigger = page.getByRole('button', { name: 'Cloud projects', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Cloud projects', exact: true });
+  await trigger.click();
+  await expect(dialog).toBeVisible();
+  expect(cloudRequests).toBe(0);
+  await page.screenshot({ path: testInfo.outputPath('visual-cloud-project-editor.png'), animations: 'disabled' });
+  await dialog.getByRole('button', { name: 'Save to cloud', exact: true }).click();
+  await expect(dialog.getByRole('button', { name: 'Retry exact save' })).toBeEnabled({ timeout: 25_000 });
+  await expect(dialog.getByRole('alert')).toContainText('result is uncertain');
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await editTitle(page, 'New local edits');
+  await trigger.click();
+  await dialog.getByRole('button', { name: 'Retry exact save' }).click();
+  await expect(dialog.getByRole('status')).toContainText('Earlier snapshot saved', { timeout: 15_000 });
+  expect(writes).toHaveLength(2);
+  expect(writes[0]).toEqual(writes[1]);
+  expect(saved.size).toBe(1);
+  const original = saved.get(writes[0].id)!;
+  const manifest = parseProjectBundle(new Uint8Array(original.bytes)).manifest;
+  expect(manifest.title).toBe(originalName);
+  expect(original.project.title).toBe(originalName);
+  expect(manifest.document.poem.title).toBe(originalTitle);
+  expect(manifest.document.background.backgroundImage).toMatch(/^draft-asset:/);
+  expect(manifest.document.decorations.logos[0].imageUrl).toMatch(/^draft-asset:/);
+
+  // Another device changes the head while this editor retains revision 1.
+  original.project.revision = 2;
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('changed on another device', { timeout: 25_000 });
+  expect(writes).toHaveLength(3);
+  expect(writes[2].base).toBe(1);
+  await dialog.getByLabel('Project name').fill('Cloud copy');
+  page.once('dialog', confirmation => confirmation.accept());
+  await dialog.getByRole('button', { name: 'Save as copy' }).click();
+  await expect(dialog.getByRole('status')).toContainText('Saved to cloud', { timeout: 25_000 });
+  expect(saved.size).toBe(2);
+  expect(writes[3].id).not.toBe(writes[0].id);
+  expect(writes[3].base).toBe(0);
+  expect(original.project.revision).toBe(2);
+  expect(parseProjectBundle(new Uint8Array(original.bytes)).manifest.document.poem.title).toBe(originalTitle);
+
+  await dialog.getByRole('button', { name: 'Load cloud projects' }).click();
+  await expect(dialog.getByRole('button', { name: 'Open: ' + originalName })).toBeVisible();
+  page.once('dialog', confirmation => confirmation.accept());
+  await dialog.getByRole('button', { name: 'Open: ' + originalName }).click();
+  await expect(dialog).toBeHidden({ timeout: 15_000 });
+  await expect.poll(async () => (await readDraft(page))?.scene.poem.title).toBe(originalTitle);
+  await expect.poll(async () => (await readDraft(page))?.scene.decorations.logos[0]?.imageUrl).toMatch(/^draft-asset:/);
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+  await expect.poll(() => page.locator('[data-export-layer="background"]').first().evaluate(async el => {
+    const match = getComputedStyle(el).backgroundImage.match(/url\(["']?(blob:[^"')]+)["']?\)/);
+    if (!match) return false;
+    const image = new Image();
+    image.src = match[1];
+    try { await image.decode(); return image.naturalWidth > 0; } catch { return false; }
+  })).toBe(true);
+  // A structurally plausible PNG (IHDR + IEND, no IDAT) is not decodable.
+  // Uploading it as a required logo must never replace the retained revision.
+  const corruptPng = Buffer.concat([PNG.subarray(0, 33), PNG.subarray(PNG.length - 12)]);
+  await openPanel(page, 'Decor');
+  await page.getByLabel('Upload Logo').setInputFiles({ name: 'corrupt.png', mimeType: 'image/png', buffer: corruptPng });
+  await expect.poll(async () => (await readDraft(page))?.scene.decorations.logos[1]?.imageUrl).toMatch(/^draft-asset:/);
+  await closeDrawer(page);
+  await trigger.click();
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('image could not be validated', { timeout: 25_000 });
+  expect(writes).toHaveLength(4);
+  expect(original.project.revision).toBe(2);
+  await expect(dialog.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+  await expect(dialog.getByRole('button', { name: 'Retry exact save' })).toHaveCount(0);
+  await expect.poll(async () => (await readDraft(page))?.scene.decorations.logos[1]?.imageUrl).toMatch(/^draft-asset:/);
+  // A newly mounted editor retains its local draft but is not silently bound
+  // to the last cloud ID/revision. Explicitly reopen before updating.
+  await page.reload();
+  await trigger.click();
+  await expect(dialog.getByRole('button', { name: 'Save to cloud', exact: true })).toBeVisible();
+  expect(writes).toHaveLength(4);
+});

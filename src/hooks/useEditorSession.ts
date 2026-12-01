@@ -4,7 +4,7 @@ import { getPlainPoemText, isSamePoemContent } from '../poemContent';
 import { normalizePoemLayerStyle } from '../poemStyle';
 import type { Language } from '../translations';
 import { DEFAULT_CANVAS_PRESET_ID, getCanvasSizePresetById } from '../canvasPresets';
-import { createEditorDocument, createEditorExportScene } from '../editorDocument';
+import { createEditorDocument, createEditorExportScene, type EditorDocument } from '../editorDocument';
 import type { EditorDraftState } from '../editorDraftStore';
 import { DEFAULT_POEMS } from '../defaultPoems';
 import { isStampSupportedForEditor } from '../stampDefaults';
@@ -143,7 +143,7 @@ export function useEditorSession(
 
   const customTemplates = useCustomTemplates({ isLoaded, isSignedIn, userId, getToken });
 
-  const { backgroundSelectionRevision, handleApplyTemplate, handleApplyCustomTemplate, customTemplateSaveForm } =
+  const { backgroundSelectionRevision, clearTemplateSelection, handleApplyTemplate, handleApplyCustomTemplate, customTemplateSaveForm } =
     useTemplateManager({
       editorDocument,
       applyEditorTemplate: editorCommands.applyTemplate,
@@ -178,9 +178,16 @@ export function useEditorSession(
     stampSupported,
   }));
 
+  const [cloudResetRevision, setCloudResetRevision] = useState(0);
+  const restoreCloudDocument = useCallback((document: EditorDocument) => {
+    clearTemplateSelection();
+    editorCommands.restoreDocument(document);
+    setCloudResetRevision(revision => revision + 1);
+  }, [clearTemplateSelection, editorCommands.restoreDocument]);
   const { canUndo, canRedo, handleUndo, handleRedo } = useEditorHistory({
     document: editorDocument,
     discreteRevision: backgroundSelectionRevision,
+    resetRevision: cloudResetRevision,
     restoreDocument: editorCommands.restoreDocument,
   });
 
@@ -195,7 +202,7 @@ export function useEditorSession(
     poemAutofill, canvasWidth, canvasHeight, presetSize, setCanvasWidth, setCanvasHeight,
     background, typography, decorations, editorCommands,
     customTemplates, handleApplyTemplate, handleApplyCustomTemplate, customTemplateSaveForm,
-    stampSupported, exportScene, canUndo, canRedo, handleUndo, handleRedo,
+    stampSupported, editorDocument, exportScene, restoreCloudDocument, canUndo, canRedo, handleUndo, handleRedo,
     saveError, retrySave, balance, isLoadingBalance,
   };
 }

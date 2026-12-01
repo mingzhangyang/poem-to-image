@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import type { ElementSelection } from '../elementSelection';
+import type { EditorDocument } from '../editorDocument';
 import { useToast } from '../components/ToastProvider';
 import { getPlainPoemText } from '../poemContent';
 import { DEFAULT_POEM_STYLE } from '../poemStyle';
@@ -26,7 +27,7 @@ export function useEditorController(initial: EditorSessionInitialState) {
     poemAutofill, canvasWidth, canvasHeight, presetSize, setCanvasWidth, setCanvasHeight,
     background, typography, decorations, editorCommands,
     customTemplates, handleApplyTemplate, handleApplyCustomTemplate, customTemplateSaveForm,
-    stampSupported, exportScene, canUndo, canRedo, handleUndo, handleRedo,
+    stampSupported, editorDocument, exportScene, restoreCloudDocument, canUndo, canRedo, handleUndo, handleRedo,
     saveError, retrySave, balance, isLoadingBalance,
   } = useEditorSession(initial, showPanel);
   const draftMessages = getDraftSafetyMessages(language);
@@ -90,12 +91,21 @@ export function useEditorController(initial: EditorSessionInitialState) {
 
   const { onInteractionStart, onInteractionEnd, waitForSceneSettled } = useSceneSettlement();
 
+  const logoUploadEpoch = useRef(0);
+  const openCloudDocument = useCallback((document: EditorDocument) => {
+    logoUploadEpoch.current += 1;
+    selectElement(null);
+    restoreCloudDocument(document);
+  }, [restoreCloudDocument, selectElement]);
+
   const handleLogoUpload = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
       const file = event.target.files?.[0];
       if (!file) return;
+      const epoch = logoUploadEpoch.current;
       const reader = new FileReader();
       reader.onload = (e) => {
+        if (logoUploadEpoch.current !== epoch) return;
         const imageUrl = e.target?.result as string;
         decorations.addLogo(imageUrl);
         showPanel('elements');
@@ -342,6 +352,7 @@ export function useEditorController(initial: EditorSessionInitialState) {
 
   return {
     language, t, draftMessages, elementSelection, sidebarProps, canvasPreviewProps,
+    editorDocument, exportScene, openCloudDocument,
     canLeaveEditor, saveError, retrySave, canUndo, canRedo, handleUndo, handleRedo,
     publishDialogVisited, publishDialogOpen, shareLibraryOpen, setPublishDialogOpen, publishArtwork,
     isOnboardingOpen, handleCloseOnboarding, handleStartFromOnboarding,

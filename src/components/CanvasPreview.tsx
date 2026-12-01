@@ -1,4 +1,4 @@
-import { useContext } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { ElementSelectionContext } from '../elementSelection';
 import type { CanvasPreviewProps } from '../types';
 import { CanvasViewport } from './preview/CanvasViewport';
@@ -8,7 +8,7 @@ import { TransparentGrid } from './preview/TransparentGrid';
 import { useViewportGestures } from './preview/useViewportGestures';
 
 /** Compose preview controls, one gesture owner, and the rendered artwork. */
-export function CanvasPreview(props: CanvasPreviewProps) {
+export function CanvasPreview(props: CanvasPreviewProps & { cloudAction?: ReactNode }) {
   const { containerRef, t, backgroundType, showStamp, customTexts, signatures, logos } = props;
   const { selection, edit } = useContext(ElementSelectionContext);
   const hasSelectedElement = selection && (
@@ -34,6 +34,7 @@ export function CanvasPreview(props: CanvasPreviewProps) {
         canRedo={props.canRedo}
         onUndo={props.onUndo}
         onRedo={props.onRedo}
+        cloudAction={props.cloudAction}
         hasSelectedElement={Boolean(hasSelectedElement)}
         onEditSelected={edit}
         onFitViewport={viewport.handleFitViewport}

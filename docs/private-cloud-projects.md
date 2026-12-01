@@ -1,8 +1,9 @@
-# R2-A — private editable project storage
+# R2 — private editable project storage
 
-Backend foundation only. R2-B will connect explicit editor save/open and
-R2-C will add the Library and usage presentation. Public share links and their
-ARTWORKS bucket are unchanged. No automatic upload or UI promise in R2-A.
+R2-A provides the backend foundation. R2-B connects signed-in editor save,
+open and save-as-copy through a compact Cloud projects dialog. R2-C will add
+Library management and usage presentation. Public shares and ARTWORKS are
+unchanged. No automatic upload on sign-in or editing.
 
 ## Provision and release
 
@@ -134,3 +135,34 @@ bundles, rollback on failed puts, cleanup debt and late orphan sweep. SQL
 schema consistency and route/binding checks also cover the new tables and
 private endpoints. Run npm run verify and verify the actual bucket setting
 before release. No production provisioning is performed by this code change.
+
+## R2-B editor contract
+
+- Signed-in preview toolbar cloud icon opens a lazy-loaded native dialog. No
+  project request occurs on sign-in, typing, local autosave or opening the
+  dialog itself. Save and load-list requests require explicit user action.
+- Serialize the canonical EditorDocument with prepareStoredScene and pin its
+  image assets through the existing registry. Preserve original raw raster
+  bytes, including dormant backgrounds and uploaded logos; optional 384 px
+  preview uses the existing export renderer, is bounded/best-effort, and never
+  displaces original document assets. Unsupported uploaded formats or excess
+  sizes produce an explicit error; they are not silently stripped/resized.
+- The current cloud ID/revision and exact bytes of an unconfirmed save live
+  only for this mounted editor/account lifetime. Close/reopen the dialog to
+  retry the same request; never auto-rebase. An explicit copy creates a new
+  UUID, and opening a listed version requires confirmation. On navigating or
+  reloading, association is intentionally lost: reopen a cloud project before
+  updating it; inspect the list before creating another after an uncertain
+  save. No server-side or local background sync/outbox in this stage.
+- Opening downloads one exact revision with bounded bytes, validates the
+  document and decodes all required raster assets before applying the existing
+  restore command. Failed, cancelled or late responses leave the current
+  editor untouched; a concurrent local change also prevents replacement.
+  The operation uses the existing draft asset registry and independent local
+  IndexedDB revisions. A successful open replaces the local draft only after
+  confirmation, resets undo/redo at the new-project boundary, and invalidates
+  pending background and logo changes. No automatic account-scoping or erasure
+  of the existing browser-local draft on sign-out.
+- No cloud-history browser or deletion management in this dialog (R2-C/R3).
+  Privacy disclosure includes the explicitly stored project content in the
+  policy's three supported languages; the dialog has eight-language copy.

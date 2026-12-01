@@ -46,7 +46,11 @@ const en: PrivacyCopy = {
         },
         {
           label: "Editor and AI content",
-          text: "When you request AI image generation, a bounded excerpt of the poem, your optional visual prompt and text layout (position, direction, width and color) are sent to the chosen provider (Google Gemini or OpenAI). This applies even when you enter a custom visual prompt. Your ordinary unpublished editor drafts remain in this browser; we do not intentionally persist submitted poem text for AI generation."
+          text: "When you request AI image generation, a bounded excerpt of the poem, your optional visual prompt and text layout (position, direction, width and color) are sent to the chosen provider (Google Gemini or OpenAI). This applies even when you enter a custom visual prompt. Your ordinary editor drafts remain in this browser unless you explicitly save a private cloud project; we do not intentionally persist submitted poem text for AI generation."
+        },
+        {
+          label: "Private cloud projects",
+          text: "When you choose to save an editable cloud project, we store its text, layout, fonts, background images, uploaded images and optional preview in Cloudflare R2/D1 under your account ID. Only the authenticated owner can retrieve it through the app; saving does not publish a link. Signing in does not automatically upload drafts. We retain the current cloud snapshot until it is replaced or deleted; failed object deletion is retried during scheduled maintenance. A minimal non-content deletion record remains. Local drafts are separate and may remain in the browser after signing out. Contact us for access or deletion requests."
         },
         {
           label: "Artwork you choose to publish",
@@ -118,7 +122,7 @@ const en: PrivacyCopy = {
         },
         {
           label: "Cloudflare",
-          text: "Hosting, edge computing, D1 database and private R2 storage for public artwork snapshots"
+          text: "Hosting, edge computing, D1 database and private R2 storage for published artwork snapshots and explicitly saved editable projects"
         },
         {
           label: "Google Gemini",
@@ -193,7 +197,11 @@ const zhCN: PrivacyCopy = {
         },
         {
           label: "编辑器与 AI 内容",
-          text: "请求 AI 图片生成时，限长的诗词摘录、可选的画面提示词及文字布局（位置、方向、宽度和颜色）会发送给所选服务提供商（Google Gemini 或 OpenAI）。即使填写了自定义提示词，也会发送这些上下文。普通的未发布编辑器草稿保存在当前浏览器中；我们不会有意持久保存为 AI 生成提交的诗词文本。"
+          text: "请求 AI 图片生成时，限长的诗词摘录、可选的画面提示词及文字布局（位置、方向、宽度和颜色）会发送给所选服务提供商（Google Gemini 或 OpenAI）。即使填写了自定义提示词，也会发送这些上下文。普通编辑器草稿保存在当前浏览器中，除非你主动保存私人云端作品；我们不会有意持久保存为 AI 生成提交的诗词文本。"
+        },
+        {
+          label: "私人云端作品",
+          text: "当你主动保存可编辑的云端作品时，我们会将文字、排版、字体、背景图片、上传图片及可选预览保存在 Cloudflare R2/D1，并关联你的账户 ID。只有经过身份验证的所有者可通过应用读取，保存不会发布分享链接。登录不会自动上传草稿。我们保留当前云端快照，直至其被替换或删除；定期维护会重试失败的对象删除操作。数据库保留不含作品内容的最小删除记录。本地草稿与云端作品分开，退出登录后仍可能保留在浏览器中。如需访问或删除数据，请联系我们。"
         },
         {
           label: "你选择发布的作品",
@@ -265,7 +273,7 @@ const zhCN: PrivacyCopy = {
         },
         {
           label: "Cloudflare",
-          text: "托管、边缘计算、D1 数据库以及用于公开作品快照的私有 R2 存储"
+          text: "托管、边缘计算、D1 数据库以及用于公开作品快照和主动保存的可编辑项目的私有 R2 存储"
         },
         {
           label: "Google Gemini",
@@ -340,7 +348,11 @@ const zhTW: PrivacyCopy = {
         },
         {
           label: "編輯器與 AI 內容",
-          text: "要求 AI 圖片生成時，限長的詩詞摘錄、可選的畫面提示詞及文字布局（位置、方向、寬度和顏色）會傳送給所選服務供應商（Google Gemini 或 OpenAI）。即使填寫自訂提示詞，也會傳送這些上下文。一般未發佈的編輯器草稿保留在目前的瀏覽器中；我們不會刻意持久儲存為 AI 生成而提交的詩詞文字。"
+          text: "要求 AI 圖片生成時，限長的詩詞摘錄、可選的畫面提示詞及文字布局（位置、方向、寬度和顏色）會傳送給所選服務供應商（Google Gemini 或 OpenAI）。即使填寫自訂提示詞，也會傳送這些上下文。一般編輯器草稿保留在目前的瀏覽器中，除非你主動儲存私人雲端作品；我們不會刻意持久儲存為 AI 生成而提交的詩詞文字。"
+        },
+        {
+          label: "私人雲端作品",
+          text: "當你主動儲存可編輯的雲端作品時，我們會將文字、排版、字型、背景圖片、上傳圖片及選用預覽儲存在 Cloudflare R2/D1，並關聯你的帳戶 ID。只有經過身分驗證的所有者可透過應用程式讀取，儲存不會發佈分享連結。登入不會自動上傳草稿。我們保留目前雲端快照，直至被取代或刪除；定期維護會重試失敗的物件刪除操作。資料庫保留不含作品內容的最小刪除紀錄。本機草稿與雲端作品分開，登出後仍可能保留在瀏覽器中。如需存取或刪除資料，請聯絡我們。"
         },
         {
           label: "你選擇發佈的作品",
@@ -412,7 +424,7 @@ const zhTW: PrivacyCopy = {
         },
         {
           label: "Cloudflare",
-          text: "主機代管、邊緣運算、D1 資料庫以及用於公開作品快照的私有 R2 儲存空間"
+          text: "主機代管、邊緣運算、D1 資料庫以及用於公開作品快照和主動儲存的可編輯專案的私有 R2 儲存空間"
         },
         {
           label: "Google Gemini",
