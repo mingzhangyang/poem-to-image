@@ -2,6 +2,7 @@ import { consumeRateLimit } from '../db';
 import { bodyErrorResponse, jsonResponse, methodNotAllowed, readBoundedBytes } from '../http';
 import type { WorkerEnv } from '../env';
 import { logError, logInfo } from '../observability';
+import { sampleShareOutcome } from './weeklyReport';
 import { reportSecret } from '../reportSecret';
 import { publicationNetworkHash } from './network';
 import { budgetRejection, budgetResponse, readBudgetUsage, readShareBudgets, type ShareBudgets } from './budgets';
@@ -66,10 +67,12 @@ export async function publishShare(request: Request, env: WorkerEnv, userId: str
       const body = !response.ok ? await response.clone().json().catch(() => null) as { code?: unknown } | null : null;
       const code = typeof body?.code === 'string' && /^[A-Z_]{1,64}$/.test(body.code) ? body.code : undefined;
       logInfo('share.publish_outcome', { status: response.status, code, anonymous: userId === null });
+      await sampleShareOutcome(env, response.status, code);
     }
     return response;
   } catch (error) {
     logError('share.publish_outcome', error, { status: 500, anonymous: userId === null });
+    if (request.method === 'POST') await sampleShareOutcome(env, 500);
     throw error;
   }
 }

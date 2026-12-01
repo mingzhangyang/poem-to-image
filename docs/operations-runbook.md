@@ -109,7 +109,7 @@ Configure Cloudflare log alerts for `ops.reconciliation_alert`, sustained `api.r
 
 ## R3-C3: public share capacity and abuse controls
 
-Migration 0014 is additive. Apply after 0013 (authorized operator only), then
+Migrations 0014 and 0015 are additive. Apply in order after 0013 (authorized operator only), then
 deploy the Worker. The migration scans D1 metadata once to initialize the
 physical reservation ledger; it never reads, rewrites or deletes R2 content.
 Existing URLs, removal keys, expiry and private project data are unchanged.
@@ -129,6 +129,7 @@ bytes or counts**, not commercial promises or Cloudflare billing amounts.
 | SHARE_BUDGET_ALERT_PERCENT | 80 | Alert at or above configured capacity percentage |
 | SHARE_CLEANUP_ALERT_HOURS | 24 | Alert on older cleanup/attempt records |
 | SHARE_BUDGET_ALERT_EMAIL | false | Send capacity alerts via existing fixed gallery email binding |
+| SHARE_WEEKLY_SUMMARY_EMAIL | enabled when mail binding exists | Send weekly aggregate summary to the same recipient; set false to disable |
 | SHARE_INVENTORY_ENABLED | false | Optional read-only bounded R2 inventory sweep |
 
 Only exact true/false flags and non-negative safe decimal integer limits
@@ -172,12 +173,20 @@ reservation. An admitted upload is allowed to finish; pause is not an
 in-flight kill switch. Account usage, Gallery and private projects are not
 modified by these site caps.
 
-Hourly cron emits share.budget_health: current anonymous/free/Creator live
-counts; temporary/permanent counts; measured live and undeleted canonical
+Hourly cron retains expiry/cleanup, payment reconciliation, notification
+retry, legacy size measurement, and a lightweight indexed two-row budget
+threshold check. The expensive complete share/Creator/cleanup scan and
+independent ledger audit run only once per UTC day, on the first successful
+invocation at or after 09:00 UTC. The daily snapshot suppresses further full
+scans that day; a failed scan retries next hour. Duplicate overlapping
+invocations may repeat the read-only scan, but email delivery is leased.
+The daily share.budget_health event includes current anonymous/free/Creator
+live counts; temporary/permanent counts; known live and undeleted canonical
 bytes; reservation, cleanup and unknown counts/bytes; stale cleanup and
 attempts; daily attempted and successful counts; bytes and percent for each
 configured cap; measured canonical change since the last previous-day
-snapshot; independent D1 ledger consistency check. The share.publish_outcome
+snapshot; independent D1 ledger consistency check. Threshold alerts can
+still be raised hourly; detailed cleanup/ledger audit alerts are daily. The share.publish_outcome
 event contains only status, safe error code and anonymous flag. Compute
 publish failures (5xx / all POSTs), site/account quota rejection rates
 (code / all POSTs), and new publication/replay rates (201/200) from these
@@ -191,11 +200,44 @@ failures, in addition to existing billing alerts. Optional email uses the
 same configured sender/recipient, one accepted alert/day with a retry lease;
 logs remain the source of detail.
 
-Optional R2 inventory LISTs at most 1,000 keys under shares/ per cron. A
-durable cursor and revision CAS prevent overlapping cron runs from counting
-a page twice. A completed sweep logs observed bytes/object count, sweep
-start and change since the previous completed sweep. Large buckets take
-multiple hours; this is not a point-in-time snapshot, not a billing
+### Weekly operations summary
+
+The first successful daily report on Monday at or after 09:00 UTC sends an
+English email to the existing fixed Gallery recipient (currently
+contact@orangely.xyz). No new mail binding, secret or external service.
+It covers the previous completed Monday–Sunday UTC week, with a separately
+labeled current health/storage snapshot. The message contains exact durable
+admission and successful publication counts, known bytes, historical peak
+daily usage compared with current limits, live free/Creator/anonymous mix,
+private project creations and active/retained/pending/cleanup storage, known
+public storage trend, optional last R2 inventory, and outstanding cleanup
+and ledger risk. Partial migration-week coverage and unknown bytes are
+explicitly disclosed. It never reports an estimated provider invoice.
+For failure and quota-rejection trends, sample 10% of POST outcomes reaching
+the publish handler into aggregate day counters (only while weekly email is
+enabled and its binding exists). The sample may miss traffic or failed
+counter writes, excludes auth/edge rejection, can overlap error categories,
+and displays counts rather than a rate with fewer than 20 samples.
+This is a deliberate small additional D1 write cost, not a full request
+census; detailed logs remain the source for investigations. No per-request
+records, user IDs, IPs, titles or credentials are stored for the report.
+The migration creates share_weekly_reports, keyed by completed week start.
+A durable 15-minute lease coordinates retries; if a send fails, the next
+daily report retries the latest completed week, not an unlimited backlog.
+A non-empty message ID is required before marking it sent. Provider
+acceptance is not final delivery; a provider-success/D1-failure race can
+duplicate mail. share.weekly_summary_sent / failed are safe diagnostic
+events. The report does not depend on the optional budget alert email flag.
+Set SHARE_WEEKLY_SUMMARY_EMAIL=false to stop weekly delivery and sampling.
+If the previous week predates accounting entirely, no report is sent.
+Aggregate reporting rows are pruned after 90 days.
+
+Optional R2 inventory starts a new sweep no more often than every seven
+days, LISTing at most 1,000 keys under shares/ per hourly cron until that
+sweep completes. A durable cursor and revision CAS prevent overlapping cron
+runs from counting a page twice. A completed sweep logs observed
+bytes/object count, sweep start and change since the previous completed
+sweep. Large buckets take multiple hours; this is not a point-in-time snapshot, not a billing
 measurement, and is never used to delete or admit objects. No R2 GET of
 image contents. For real billing, inspect Cloudflare R2 storage metrics
 and Class A/B operations, Workers requests/CPU, D1 rows read/written and

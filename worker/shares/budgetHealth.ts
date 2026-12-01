@@ -3,8 +3,9 @@ import { CREATOR_EXPIRY_SQL } from '../db/creatorEntitlements';
 import { logError, logInfo } from '../observability';
 import { readBudgetUsage, readShareBudgets, type ShareBudgets } from './budgets';
 import { available } from './common';
+import { sendWeeklyShareSummary, shouldRunDailyReport } from './weeklyReport';
 
-interface ShareHealth {
+export interface ShareHealth {
   anonymousLive: number; freeLive: number; creatorLive: number;
   temporaryLive: number; permanentLive: number;
   liveMeasuredBytes: number; liveUnknown: number;
@@ -14,7 +15,7 @@ interface ShareHealth {
   ledgerMismatch: number;
 }
 
-/** Only hourly reporting scans the share tables, never admission. Compute
+/** Only daily reporting scans the share tables, never admission. Compute
  * the independent ledger audit in one statement/snapshot to avoid races. */
 export async function readShareHealth(db: D1Database, cleanupHours: number): Promise<ShareHealth> {
   const row = await db.prepare(`
@@ -87,8 +88,11 @@ export async function advanceShareInventory(env: WorkerEnv): Promise<void> {
       inventory_previous_at, inventory_previous_bytes FROM share_storage_budget WHERE id = 1
   `).first<InventoryState>();
   if (!state) throw new Error('Share inventory state unavailable');
-  const today = new Date().toISOString().slice(0, 10);
-  if (!state.inventory_started_at && state.inventory_completed_at?.slice(0, 10) === today) return;
+  // Start at most one new sweep per seven days; keep making bounded progress
+  // on an already-started sweep at the hourly maintenance cadence.
+  const sevenDaysAgo = new Date(Date.now() - 7 * 86400_000).toISOString().slice(0, 10);
+  if (!state.inventory_started_at && state.inventory_completed_at
+    && state.inventory_completed_at.slice(0, 10) > sevenDaysAgo) return;
   const page = await env.ARTWORKS.list({ prefix: 'shares/', limit: 1000, cursor: state.inventory_cursor ?? undefined });
   const bytes = state.inventory_bytes + page.objects.reduce((sum, object) => sum + object.size, 0);
   const count = state.inventory_objects + page.objects.length;
@@ -152,7 +156,9 @@ async function sendShareBudgetAlert(env: WorkerEnv, budget: ShareBudgets, day: s
 
 export async function maintainShareBudgets(env: WorkerEnv): Promise<void> {
   const config = readShareBudgets(env);
-  const [u, health] = await Promise.all([readBudgetUsage(env.DB), readShareHealth(env.DB, config.cleanupHours)]);
+  // Hourly: only two indexed ledger rows; no scan of individual artworks,
+  // Creator orders or attempt history. Admission itself remains real-time.
+  const u = await readBudgetUsage(env.DB);
   const physicalKnownUpper = u.published_bytes + u.attempt_bytes;
   const usagePercent = {
     dailyCountPercent: percentage(u.upload_attempts, config.dailyCount),
@@ -161,30 +167,43 @@ export async function maintainShareBudgets(env: WorkerEnv): Promise<void> {
     anonymousBytesPercent: percentage(u.anonymous_bytes, config.anonymousBytes),
     storagePercent: percentage(physicalKnownUpper, config.storageBytes),
   };
-  const previous = await env.DB.prepare(`
-    SELECT measured_storage_snapshot FROM share_budget_days
-    WHERE day < ? AND measured_storage_snapshot IS NOT NULL ORDER BY day DESC LIMIT 1
-  `).bind(u.day).first<{ measured_storage_snapshot: number }>();
-  await env.DB.prepare(`
-    INSERT INTO share_budget_days(day, measured_storage_snapshot, snapshot_at) VALUES (?, ?, CURRENT_TIMESTAMP)
-    ON CONFLICT(day) DO UPDATE SET measured_storage_snapshot = excluded.measured_storage_snapshot, snapshot_at = excluded.snapshot_at
-  `).bind(u.day, u.published_bytes).run();
   const reasons = Object.entries(usagePercent).filter(([, value]) => value !== null && value >= config.alertPercent).map(([name]) => name);
-  if (health.staleCleanupCount || health.staleAttemptCount) reasons.push('staleCleanup');
-  if (health.ledgerMismatch) reasons.push('ledgerMismatch');
   if (config.storageBytes !== null && (u.published_unknown || u.attempt_unknown)) reasons.push('unknownPhysicalBytes');
   if (u.unknown_uploads && config.dailyBytes !== null || u.unknown_anonymous_uploads && config.anonymousBytes !== null) reasons.push('unknownDailyBytes');
-  const fields = {
-    ...u, ...health, ...usagePercent, physicalKnownUpper, paused: config.paused,
-    measuredPublishedChangeBytes: previous ? u.published_bytes - previous.measured_storage_snapshot : null,
-    alert: reasons.length > 0,
-  };
-  logInfo('share.budget_health', fields);
+
+  // Full daily report, first successful hourly invocation at/after 09 UTC.
+  // Persist the snapshot only after the full scan succeeds, so a failed
+  // scan can retry next hour without postponing cleanup.
+  if (shouldRunDailyReport(u.day, u.snapshot_at)) {
+    const health = await readShareHealth(env.DB, config.cleanupHours);
+    const previous = await env.DB.prepare(`
+      SELECT measured_storage_snapshot FROM share_budget_days
+      WHERE day < ? AND measured_storage_snapshot IS NOT NULL ORDER BY day DESC LIMIT 1
+    `).bind(u.day).first<{ measured_storage_snapshot: number }>();
+    if (health.staleCleanupCount || health.staleAttemptCount) reasons.push('staleCleanup');
+    if (health.ledgerMismatch) reasons.push('ledgerMismatch');
+    const fields = {
+      ...u, ...health, ...usagePercent, physicalKnownUpper, paused: config.paused,
+      measuredPublishedChangeBytes: previous ? u.published_bytes - previous.measured_storage_snapshot : null,
+      alert: reasons.length > 0,
+    };
+    logInfo('share.budget_health', fields);
+    await env.DB.prepare(`
+      INSERT INTO share_budget_days(day, measured_storage_snapshot, snapshot_at) VALUES (?, ?, CURRENT_TIMESTAMP)
+      ON CONFLICT(day) DO UPDATE SET measured_storage_snapshot = excluded.measured_storage_snapshot, snapshot_at = excluded.snapshot_at
+    `).bind(u.day, u.published_bytes).run();
+    // Weekly delivery uses the existing daily health scan, not an additional
+    // hourly scan. Failed delivery is retried on the next daily report.
+    await sendWeeklyShareSummary(env, config, u, health).catch(error => logError('share.weekly_summary_failed', error));
+    // Aggregate rows only; existing IDs and tombstones are never pruned here.
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM share_budget_days WHERE day < date('now', '-90 days')"),
+      env.DB.prepare("DELETE FROM share_weekly_reports WHERE week_start < date('now', '-90 days')"),
+    ]).catch(error => logError('share.reporting_prune_failed', error));
+  }
   if (reasons.length) {
     logError('share.budget_alert', new Error('Public sharing budget requires attention'), { reasons: reasons.join(',') });
     await sendShareBudgetAlert(env, config, u.day, reasons);
   }
-  // Aggregate rows only; existing IDs and tombstones are never pruned here.
-  await env.DB.prepare("DELETE FROM share_budget_days WHERE day < date('now', '-90 days')").run();
   if (config.inventory) await advanceShareInventory(env);
 }

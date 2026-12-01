@@ -82,7 +82,7 @@ export type ShareBudgetCode = 'SHARE_PUBLISH_PAUSED' | 'SHARE_DAILY_BUDGET_EXCEE
   | 'SHARE_STORAGE_BUDGET_EXCEEDED' | 'SHARE_BUDGET_UNAVAILABLE' | 'SHARE_BUDGET_WARMING_UP';
 
 export interface BudgetUsage {
-  day: string; started_day: string;
+  day: string; started_day: string; snapshot_at: string | null;
   upload_attempts: number; anonymous_attempts: number; upload_bytes: number; anonymous_bytes: number;
   unknown_uploads: number; unknown_anonymous_uploads: number; published_count: number;
   published_bytes: number; published_unknown: number; attempt_bytes: number; attempt_unknown: number;
@@ -90,7 +90,7 @@ export interface BudgetUsage {
 
 export async function readBudgetUsage(db: D1Database): Promise<BudgetUsage> {
   const row = await db.prepare(`
-    SELECT date('now') AS day, s.started_day, s.published_bytes, s.published_unknown, s.attempt_bytes, s.attempt_unknown,
+    SELECT date('now') AS day, s.started_day, d.snapshot_at, s.published_bytes, s.published_unknown, s.attempt_bytes, s.attempt_unknown,
       COALESCE(d.upload_attempts, 0) AS upload_attempts, COALESCE(d.anonymous_attempts, 0) AS anonymous_attempts,
       COALESCE(d.upload_bytes, 0) AS upload_bytes, COALESCE(d.anonymous_bytes, 0) AS anonymous_bytes,
       COALESCE(d.unknown_uploads, 0) AS unknown_uploads, COALESCE(d.unknown_anonymous_uploads, 0) AS unknown_anonymous_uploads,

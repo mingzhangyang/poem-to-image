@@ -280,7 +280,11 @@ CREATE TABLE IF NOT EXISTS share_budget_days (
   snapshot_at TEXT,
   alert_sent_at TEXT,
   alert_lease_until TEXT,
-  alert_lease_token TEXT
+  alert_lease_token TEXT,
+  outcome_samples INTEGER NOT NULL DEFAULT 0,
+  outcome_server_errors INTEGER NOT NULL DEFAULT 0,
+  outcome_quota_rejections INTEGER NOT NULL DEFAULT 0,
+  outcome_rate_limits INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS share_storage_budget (
   id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -389,3 +393,11 @@ BEGIN
     attempt_unknown = attempt_unknown + (-((OLD.reserved_bytes IS NULL)))
   WHERE id = 1;
 END;
+
+-- R3-C3 aggregate weekly report delivery lease.
+CREATE TABLE IF NOT EXISTS share_weekly_reports (
+  week_start TEXT PRIMARY KEY,
+  sent_at TEXT,
+  lease_until TEXT,
+  lease_token TEXT
+);

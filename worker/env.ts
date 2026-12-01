@@ -27,6 +27,8 @@ export type WorkerEnv = Omit<Env, 'GALLERY_REVIEW_EMAIL' | 'GALLERY_EMAIL_FROM' 
   SHARE_BUDGET_ALERT_PERCENT?: string;
   SHARE_CLEANUP_ALERT_HOURS?: string;
   SHARE_BUDGET_ALERT_EMAIL?: string;
+  /** Weekly summary reuses the configured gallery email recipient. Set false to opt out. */
+  SHARE_WEEKLY_SUMMARY_EMAIL?: string;
   SHARE_INVENTORY_ENABLED?: string;
   GALLERY_REVIEW_EMAIL?: SendEmail;
   GALLERY_EMAIL_FROM?: string;
