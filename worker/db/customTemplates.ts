@@ -1,6 +1,5 @@
 import { newId } from './ids';
-
-const MAX_CUSTOM_TEMPLATES = 50;
+import { CREATOR_EXPIRY_SQL, CREATOR_TEMPLATE_LIMIT, FREE_TEMPLATE_LIMIT } from './creatorEntitlements';
 
 export interface CloudTemplateRow {
   id: string;
@@ -11,9 +10,10 @@ export interface CloudTemplateRow {
 }
 
 export async function listUserTemplates(db: D1Database, userId: string): Promise<CloudTemplateRow[]> {
+  // Creation limits must never truncate a downgraded user's existing data.
   const result = await db
-    .prepare('SELECT id, user_id, name, data, created_at FROM custom_templates WHERE user_id = ? ORDER BY created_at DESC LIMIT ?')
-    .bind(userId, MAX_CUSTOM_TEMPLATES)
+    .prepare('SELECT id, user_id, name, data, created_at FROM custom_templates WHERE user_id = ? ORDER BY created_at DESC, id DESC')
+    .bind(userId)
     .all<CloudTemplateRow>();
   return result.results;
 }
@@ -24,20 +24,16 @@ export async function createUserTemplate(
   name: string,
   data: string,
 ): Promise<CloudTemplateRow> {
-  const count = await db
-    .prepare('SELECT COUNT(*) as n FROM custom_templates WHERE user_id = ?')
-    .bind(userId)
-    .first<{ n: number }>();
-
-  if ((count?.n ?? 0) >= MAX_CUSTOM_TEMPLATES) {
-    throw new Error('Template limit reached.');
-  }
-
   const id = newId();
-  await db
-    .prepare('INSERT INTO custom_templates (id, user_id, name, data) VALUES (?, ?, ?, ?)')
-    .bind(id, userId, name, data)
-    .run();
+  // One SQL write checks BOTH the current entitlement and count. A concurrent
+  // create, payment completion or downgrade cannot slip between a separate
+  // limit check and insert.
+  const inserted = await db.prepare(`
+    INSERT INTO custom_templates (id, user_id, name, data)
+       SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM custom_templates WHERE user_id = ?) <
+         CASE WHEN (${CREATOR_EXPIRY_SQL}) > CURRENT_TIMESTAMP THEN ? ELSE ? END
+  `).bind(id, userId, name, data, userId, userId, CREATOR_TEMPLATE_LIMIT, FREE_TEMPLATE_LIMIT).run();
+  if (inserted.meta.changes !== 1) throw new Error('Template limit reached.');
 
   const row = await db
     .prepare('SELECT id, user_id, name, data, created_at FROM custom_templates WHERE id = ?')

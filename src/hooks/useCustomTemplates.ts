@@ -25,6 +25,7 @@ import {
   deleteCloudTemplate,
   fetchCloudTemplates,
   renameCloudTemplate,
+  TemplateLimitReachedError,
   type TemplateRequestOwner,
 } from '../customTemplateApi';
 import type {
@@ -35,7 +36,7 @@ import type {
   TemplateReconciliationStatus,
 } from '../types';
 
-type TemplateSyncError = 'load' | 'mutation' | 'storage' | null;
+type TemplateSyncError = 'load' | 'mutation' | 'storage' | 'limit' | null;
 
 interface ScopeView {
   scope: TemplateScope | null;
@@ -188,7 +189,7 @@ export function useCustomTemplates({ isLoaded, isSignedIn, userId, getToken }: U
     void fetchCloudTemplates(owner).then((templates) => {
       if (!current()) return;
       update(scope, (old) => ({
-        ...old, templates, isSyncing: false, syncError: old.syncError === 'mutation' ? 'mutation' : null, cacheCorrupt: false,
+        ...old, templates, isSyncing: false, syncError: old.syncError === 'mutation' || old.syncError === 'limit' ? old.syncError : null, cacheCorrupt: false,
         reconciliationStatus: templateReadReconciliationStatus(old.syncError === 'mutation', 'refreshed'),
         activeId: old.activeId && templates.some((template) => template.id === old.activeId) ? old.activeId : null,
       }), true);
@@ -298,8 +299,15 @@ export function useCustomTemplates({ isLoaded, isSignedIn, userId, getToken }: U
           reconciliationStatus: 'idle',
         }), true);
         return saved;
-      } catch {
-        if (owner.isCurrent()) setMutationError(ownerScope);
+      } catch (error) {
+        if (owner.isCurrent()) {
+          if (error instanceof TemplateLimitReachedError) {
+            // A definitive quota rejection did not create a server template.
+            update(ownerScope, (old) => ({ ...old, syncError: 'limit', isSyncing: false, reconciliationStatus: 'idle' }));
+          } else {
+            setMutationError(ownerScope);
+          }
+        }
         return null;
       } finally {
         pendingRequestsRef.current.delete(controller);
@@ -420,6 +428,7 @@ export function useCustomTemplates({ isLoaded, isSignedIn, userId, getToken }: U
       update(ownerScope, (old) => ({ ...old, syncError: null }), true);
       return;
     }
+    update(ownerScope, (old) => old.syncError === 'limit' ? { ...old, syncError: null } : old);
     setRefreshId((current) => current + 1);
   }, [update]);
 

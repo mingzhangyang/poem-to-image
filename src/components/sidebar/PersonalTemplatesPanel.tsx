@@ -101,7 +101,8 @@ export function PersonalTemplatesPanel({ t, language, templates, background, ses
                 <p>{templates.customTemplateSyncError === 'load'
                   ? syncMessages.loadFailed
                   : templates.customTemplateSyncError === 'mutation'
-                    ? syncMessages.mutationFailed : syncMessages.cacheFailed}</p>
+                    ? syncMessages.mutationFailed : templates.customTemplateSyncError === 'limit'
+                      ? syncMessages.limitReached : syncMessages.cacheFailed}</p>
                 <button
                   type="button"
                   onClick={templates.onRetryCustomTemplateSync}

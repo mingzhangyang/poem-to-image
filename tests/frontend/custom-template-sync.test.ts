@@ -14,6 +14,7 @@ import {
 } from '../../src/customTemplateCache';
 import {
   createCloudTemplate,
+  TemplateLimitReachedError,
   deleteCloudTemplate,
   fetchCloudTemplates,
   renameCloudTemplate,
@@ -531,4 +532,16 @@ test('legacy custom templates preserve the historical author column on parse and
   }
   assert.deepEqual(applied, ['before-body', 'before-body', 'after-body']);
   assert.deepEqual(templates.map(t => t.poemStyle.authorPlacement), ['before-body', 'before-body', 'auto']);
+});
+
+test('quota rejection is definitive rather than an ambiguous template write', async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => Response.json({ error: 'Template limit reached.', code: 'TEMPLATE_LIMIT_REACHED' }, { status: 400 });
+    await assert.rejects(createCloudTemplate(fixture('limit'), {
+      getToken: async () => 'token', signal: new AbortController().signal, isCurrent: () => true,
+    }), TemplateLimitReachedError);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

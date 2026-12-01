@@ -6,6 +6,7 @@ import {
   ensureUser,
   fulfillStripeOrder,
   getBalance,
+  getCreatorEntitlements,
   getStripeOrderBySessionId,
   recordBillingReview,
   type Order,
@@ -94,6 +95,7 @@ describe('Stripe fulfillment against D1', () => {
     expect(await getBalance(env.DB, USER_ID)).toBe(0);
     expect((await getStripeOrderBySessionId(env.DB, SESSION_ID))?.status).toBe('pending');
     expect(await topupCount(order.id)).toBe(0);
+    expect(await getCreatorEntitlements(env.DB, USER_ID)).toMatchObject({ tier: 'free', templateLimit: 50, expiresAt: null });
 
     await env.DB.prepare('DROP TRIGGER fail_test_topup').run();
     const retry = await fulfillStripeOrder(env.DB, SESSION_ID, 'pi_failure');

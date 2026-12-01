@@ -32,7 +32,7 @@ Provider prices are in USD and exclude infrastructure and payment-processing cos
 
 ## Credit Packages
 
-The public [pricing page](https://inkpoem.com/pricing) explains free tools, one-time purchases, provider credit usage and generation failure handling. It reads package prices from the billing API; see [pricing implementation](docs/pricing.md).
+The public [pricing page](https://inkpoem.com/pricing) explains free tools, one-time purchases, provider credit usage and generation failure handling. It reads package prices from the billing API; see [pricing implementation](docs/pricing.md). Creator R1 adds 12-month purchase-based benefits and 200 cloud templates (50 for free accounts); see [Creator roadmap](docs/creator-entitlements-and-cloud-studio-plan.md). Private editable cloud projects are still planned.
 
 | Package | Credits | Price |
 |---|---|---|

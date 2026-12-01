@@ -52,6 +52,7 @@ describe('Worker HTTP boundaries', () => {
 describe('Account runtime configuration', () => {
   const routes = [
     ['/api/me', 'GET'],
+    ['/api/me/entitlements', 'GET'],
     ['/api/me/shares', 'GET'],
     ['/api/me/shares/owned', 'POST'],
     ['/api/me/shares/claim', 'POST'],

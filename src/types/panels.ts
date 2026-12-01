@@ -30,7 +30,7 @@ export interface TemplateSectionProps {
   templates: EditorTemplateDefinition[];
   onApplyTemplate: (id: EditorTemplateId) => void;
   customTemplates: UserCustomTemplate[];
-  customTemplateSyncError: 'load' | 'mutation' | 'storage' | null;
+  customTemplateSyncError: 'load' | 'mutation' | 'storage' | 'limit' | null;
   customTemplatesSyncing: boolean;
   templateReconciliationStatus: TemplateReconciliationStatus;
   canSaveCustomTemplate: boolean;

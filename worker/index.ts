@@ -1,5 +1,5 @@
 import { getAuthenticatedUser, type AuthUser, type AuthValidationOptions } from './auth';
-import { DuplicateGenerationRequestError, InsufficientCreditsError, consumeRateLimit, ensureUser, getBalance, reserveGeneration, finalizeGenerationSuccess, finalizeGenerationFailure, listUserTemplates, createUserTemplate, deleteUserTemplate, renameUserTemplate } from './db';
+import { DuplicateGenerationRequestError, InsufficientCreditsError, consumeRateLimit, ensureUser, getBalance, getCreatorEntitlements, reserveGeneration, finalizeGenerationSuccess, finalizeGenerationFailure, listUserTemplates, createUserTemplate, deleteUserTemplate, renameUserTemplate } from './db';
 import {
   handleGetBalance,
   handleGetPackages,
@@ -63,6 +63,7 @@ function accountConfigUnavailable(): Response {
 
 function isAccountConfigRoute(pathname: string): boolean {
   return pathname === '/api/me'
+    || pathname === '/api/me/entitlements'
     || pathname === '/api/me/shares'
     || pathname.startsWith('/api/me/shares/')
     || pathname === '/api/templates'
@@ -317,7 +318,7 @@ async function handleCreateTemplate(request: Request, env: WorkerEnv): Promise<R
     return json({ ...rest, id: row.id, name: row.name, createdAt: new Date(row.created_at).getTime() }, 201);
   } catch (err) {
     if (err instanceof Error && err.message === 'Template limit reached.') {
-      return badRequest('Template limit reached.', 400);
+      return json({ error: 'Template limit reached.', code: 'TEMPLATE_LIMIT_REACHED' }, 400);
     }
     return badRequest('Failed to save template.', 502);
   }
@@ -437,6 +438,13 @@ async function routeRequest(request: Request, env: WorkerEnv, ctx?: ExecutionCon
     }
 
     // ── Auth ────────────────────────────────────────────────────────────
+    if (pathname === '/api/me/entitlements') {
+      if (request.method !== 'GET') return methodNotAllowed(['GET']);
+      if (!hasRequiredAuthConfig(env) || !env.DB) return accountConfigUnavailable();
+      const user = await getAuthenticatedRequestUser(request, env);
+      if (!user) return unauthorized();
+      return json({ userId: user.userId, entitlements: await getCreatorEntitlements(env.DB, user.userId) });
+    }
     if (pathname === '/api/me') {
       if (request.method !== 'GET') return methodNotAllowed(['GET']);
       return handleMe(request, env);
