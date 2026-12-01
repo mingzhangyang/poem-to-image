@@ -17,7 +17,7 @@ export interface PublishDialogProps {
   language: Language;
   isOpen: boolean;
   onClose: () => void;
-  publish: (expiry: ShareExpiry, getAuthorization: () => Promise<string | null>) => Promise<PublishedShare>;
+  publish: (expiry: ShareExpiry, getAuthorization: () => Promise<string | null>, publicationUserId: string | null) => Promise<PublishedShare>;
   initialLibrary?: boolean;
 }
 
@@ -185,7 +185,7 @@ export function usePublishDialogController({ language, isOpen, onClose, publish,
     setError('');
     discardAfterPublish();
     try {
-      const published = await publish(intent.expiry, getAuthorization);
+      const published = await publish(intent.expiry, getAuthorization, intent.userId);
       setResult(published);
       if (!published.statusUnknown && !published.recoveryRequired) {
         startAccountPublication(published);

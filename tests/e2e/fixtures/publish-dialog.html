@@ -9,6 +9,7 @@
       import { flushSync } from 'react-dom';
       import { AppAuthContext } from '/src/context/auth.tsx';
       import { PublishDialog } from '/src/sharing/PublishDialog.tsx';
+      import { publishArtwork } from '/src/sharing/publishArtwork.ts';
       import { prepareLocalShare, markLocalSharePublished } from '/src/sharing/shareLibrary.ts';
 
       const params = new URLSearchParams(location.search);
@@ -20,7 +21,14 @@
       const root = createRoot(document.getElementById('root'));
       // Simulate the publish protocol's confirmed-live / storage-recovery result;
       // the subsequent persistence retry uses the real IndexedDB implementation.
-      const publish = async () => {
+      const publish = async (expiry, getAuthorization, publicationUserId) => {
+        if (params.get('mode') === 'real') {
+          return publishArtwork(async () => ({
+            artwork: new Blob(['fixed artwork'], { type: 'image/png' }),
+            card: new Blob(['fixed card'], { type: 'image/jpeg' }),
+            thumbnail: null,
+          }), { title: 'Fixed artwork', author: '' }, expiry, getAuthorization, publicationUserId);
+        }
         const url = new URL('/s/' + credentials.id, location.origin).href;
         if (!confirmed) return { ...credentials, recoveryRequired: true, url };
         await markLocalSharePublished(credentials.id, credentials.deleteToken);

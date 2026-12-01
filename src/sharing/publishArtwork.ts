@@ -37,6 +37,7 @@ export async function publishArtwork(
   poem: { title: string; author: string },
   expiry: ShareExpiry = '7d',
   getAuthorization: () => Promise<string | null> = async () => null,
+  publicationUserId: string | null = null,
 ): Promise<PublishedShare> {
   const { artwork, card, thumbnail } = await createShareAssets();
   const title = poem.title.trim().slice(0, 120);
@@ -46,7 +47,7 @@ export async function publishArtwork(
 
   let credentials;
   try {
-    credentials = await prepareLocalShare(fingerprint, title, author, expiry);
+    credentials = await prepareLocalShare(fingerprint, title, author, expiry, publicationUserId);
   } catch (error) {
     if (error instanceof PendingShareConflict) {
       // Never silently replace credentials for a possibly public prior
@@ -129,6 +130,7 @@ export async function publishArtwork(
   // Get the original account token immediately before upload, after durable
   // local credential persistence. Never downgrade a signed-in failure.
   const token = await getAuthorization();
+  if (publicationUserId === null ? token !== null : !token) throw new Error('SHARE_AUTH_REQUIRED');
   let response: Response;
   try {
     response = await fetch('/api/shares', { method: 'POST', body: form,
