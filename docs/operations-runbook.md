@@ -109,7 +109,15 @@ Configure Cloudflare log alerts for `ops.reconciliation_alert`, sustained `api.r
 
 ## R3-C3: public share capacity and abuse controls
 
-Migrations 0014–0016 are additive. Apply in order after 0013 (authorized operator only), then
+Migrations 0014–0016 are additive. Before installing 0014, deploy and verify a
+compatibility build of the pre-R3-C3 Worker that uses SQL `RETURNING` rows rather
+than `meta.changes === 1` for share admission, finalization and byte measurement.
+D1 change counts can include writes from the new ledger triggers; an unpatched
+older Worker can reject successful writes and leave reservations behind. If a
+compatibility build is unavailable, use an explicitly approved maintenance
+window blocking new POST /api/shares at the edge until the new Worker is ready.
+Keep existing link reads and revocations available. Apply the migrations in
+order after 0013 (authorized operator only), then
 deploy the Worker. The migration scans D1 metadata once to initialize the
 physical reservation ledger; it never reads, rewrites or deletes R2 content.
 Existing URLs, removal keys, expiry and private project data are unchanged.
@@ -261,8 +269,9 @@ consume D1 rows and require edge protection. Do not bulk-prune tombstones
 without a separately approved retention protocol.
 
 Rollback: prefer SHARE_PUBLISH_PAUSED=true if write admission is unsafe.
-Unset or adjust individual caps only after reviewing telemetry. Rolling
-back Worker code disables the new gates, even though migration triggers
+Unset or adjust individual caps only after reviewing telemetry. Roll back only
+to a Worker with the `RETURNING` compatibility fix, not the original pre-0014
+build. That compatible rollback disables the new gates even though triggers
 continue bookkeeping. Do not roll back schema or delete public objects.
 If share_storage_budget is missing or the independent audit reports a
 mismatch, pause new shares, investigate and reconcile metadata in a reviewed

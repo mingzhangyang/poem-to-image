@@ -139,9 +139,12 @@ export async function reserveShareAttempt(db: D1Database, a: Attempt, enforced: 
       AND (?11 = 0 OR NOT EXISTS (SELECT 1 FROM shared_artwork_upload_attempts WHERE share_id = ?2 AND ${ACTIVE}))
       AND (?11 = 0 OR ?1 IS NULL OR EXISTS (SELECT 1 FROM limits, usage WHERE ${fits('?6')}))
       ${gate.sql}
+    RETURNING attempt_id
   `).bind(a.userId, a.id, a.attempt, a.imageKey, a.cardKey, a.bytes,
     identity.deleteHash, identity.fingerprint, identity.expiry, createNew ? 1 : 0, enforced ? 1 : 0, ...gate.bindings);
-  if (!createNew) return (await admission.run()).meta.changes === 1;
+  // D1 meta.changes can include trigger writes to both budget ledgers.
+  // Only the row returned by the guarded INSERT proves admission.
+  if (!createNew) return (await admission.first<{ attempt_id: string }>())?.attempt_id === a.attempt;
 
   // D1 batch is one transaction: admit the attempt first, then create the ID
   // only for that admitted attempt. The attempts table has no share foreign
@@ -158,8 +161,8 @@ export async function reserveShareAttempt(db: D1Database, a: Attempt, enforced: 
     ON CONFLICT(id) DO NOTHING
   `).bind(a.id, identity.title, identity.author, identity.deleteHash, identity.fingerprint,
     identity.expiry, a.userId, a.attempt, enforced ? 1 : 0);
-  const [result] = await db.batch([admission, create]);
-  return result.meta.changes === 1;
+  const [result] = await db.batch<{ attempt_id: string }>([admission, create]);
+  return result.results[0]?.attempt_id === a.attempt;
 }
 
 export async function finalizeShare(db: D1Database, a: Attempt, imageType: string, thumbnailReady: number,
@@ -178,9 +181,11 @@ export async function finalizeShare(db: D1Database, a: Attempt, imageType: strin
         AND ${ACTIVE} AND (?11 = 0 OR (reserved_bytes IS NOT NULL AND ?6 <= reserved_bytes)))
       AND (?11 = 0 OR (share_policy_version = 1 AND ?6 IS NOT NULL
         AND (?1 IS NULL OR EXISTS (SELECT 1 FROM limits, usage WHERE ${fits('?6')}))))
+    RETURNING id
   `).bind(a.userId, a.id, a.attempt, a.imageKey, a.cardKey, actualBytes, imageType, thumbnailReady,
-    deleteHash, fingerprint, enforced ? 1 : 0).run();
-  return result.meta.changes === 1;
+    deleteHash, fingerprint, enforced ? 1 : 0).first<{ id: string }>();
+  // Trigger writes are accounting side effects, not additional canonical rows.
+  return result?.id === a.id;
 }
 
 export function quotaClaimStatement(db: D1Database, userId: string, id: string, hash: string): D1PreparedStatement {

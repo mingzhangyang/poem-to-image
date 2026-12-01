@@ -827,13 +827,27 @@ describe('R3-C3 site-wide public share governance', () => {
   const create = (config: WorkerEnv, creds = makeCredentials(), owner: string | null = null, address?: string) =>
     publishShare(request(creds, address), config, owner);
   beforeEach(async () => {
-    // Production deliberately waits for the first complete UTC day after
-    // migration before enforcing daily limits. Exercise later-day behavior.
+    // The Worker test runtime can retain storage across cases. Site-wide
+    // budgets must not inherit legacy/unknown bytes or R2 objects seeded by
+    // earlier tests. Delete test fixtures through the real ledger triggers.
+    for (;;) {
+      const { objects } = await env.ARTWORKS.list({ prefix: 'shares/', limit: 1000 });
+      if (!objects.length) break;
+      await env.ARTWORKS.delete(objects.map(object => object.key));
+    }
     await env.DB.batch([
+      env.DB.prepare('DELETE FROM share_reports'),
+      env.DB.prepare('DELETE FROM gallery_notifications'),
+      env.DB.prepare('DELETE FROM shared_artwork_upload_attempts'),
+      env.DB.prepare('DELETE FROM shared_artworks'),
+      // Enforce caps from the first complete UTC day after migration.
       env.DB.prepare("UPDATE share_storage_budget SET started_day = date('now', '-1 day') WHERE id = 1"),
       env.DB.prepare("DELETE FROM share_budget_days"),
       env.DB.prepare("DELETE FROM rate_limits WHERE key LIKE 'publish:%'"),
     ]);
+    expect(await readBudgetUsage(env.DB)).toMatchObject({
+      published_bytes: 0, published_unknown: 0, attempt_bytes: 0, attempt_unknown: 0,
+    });
   });
 
   it('admits at most one concurrent upload across accounts at the final daily slot', async () => {
@@ -849,6 +863,10 @@ describe('R3-C3 site-wide public share governance', () => {
     expect(await env.DB.prepare('SELECT id FROM shared_artworks WHERE id = ?').bind(rejected.id).first()).toBeNull();
     const winner = results[0].status === 201 ? a : b;
     const owner = results[0].status === 201 ? 'budget-a' : 'budget-b';
+    // Successful trigger-backed admission/finalization must not leak attempts.
+    expect(await env.DB.prepare('SELECT attempt_id FROM shared_artwork_upload_attempts WHERE share_id IN (?, ?)')
+      .bind(a.id, b.id).first()).toBeNull();
+    expect(await readBudgetUsage(env.DB)).toMatchObject({ published_bytes: size, attempt_bytes: 0 });
     expect((await create(config, winner, owner)).status).toBe(200);
     expect(await readBudgetUsage(env.DB)).toMatchObject({ upload_attempts: 1, upload_bytes: size });
   });
@@ -908,6 +926,8 @@ describe('R3-C3 site-wide public share governance', () => {
     expect(await pruneOrphanedShareAttempts(config)).toBeGreaterThanOrEqual(1);
     expect((await readBudgetUsage(env.DB)).attempt_bytes).toBe(baseline.attempt_bytes);
     expect((await create(config, creds)).status).toBe(201);
+    expect(await env.DB.prepare('SELECT attempt_id FROM shared_artwork_upload_attempts WHERE share_id = ?')
+      .bind(creds.id).first()).toBeNull();
     expect((await readBudgetUsage(env.DB)).upload_bytes).toBe(size * 2);
     expect(await (await create(config)).json()).toMatchObject({ code: 'SHARE_DAILY_BUDGET_EXCEEDED' });
   });

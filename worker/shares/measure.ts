@@ -35,8 +35,9 @@ export async function measureLegacyShareBytes(env: WorkerEnv, maxBatch = 25): Pr
       UPDATE shared_artworks SET storage_bytes = ?, byte_checked_at = CURRENT_TIMESTAMP
       WHERE id = ? AND storage_bytes IS NULL AND revoked_at IS NULL
         AND image_key IS ? AND card_key IS ?
-    `).bind(bytes, row.id, row.image_key, row.card_key).run();
-    if (bytes !== null && changed.meta.changes === 1) measured++;
+      RETURNING id
+    `).bind(bytes, row.id, row.image_key, row.card_key).first<{ id: string }>();
+    if (bytes !== null && changed?.id === row.id) measured++;
   }
   return measured;
 }
