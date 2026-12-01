@@ -272,8 +272,10 @@ or open mutates the cloud head; failed/cancelled reads preserve the draft.
 Restore and delete require explicit confirmation and the displayed current
 revision, with no automatic rebase or automatic retry. A failed or uncertain
 mutation disables further actions until the user refreshes and inspects the
-server state. Acknowledged mutations refresh version list, project list and
-usage. Restore updates cloud only, never the local editor draft. Current
+server state. Even without acknowledgement, the Library project list and
+usage are refreshed so closing the dialog does not leave stale metadata.
+Acknowledged mutations refresh version list, project list and usage.
+Restore updates cloud only, never the local editor draft. Current
 version deletion is unavailable. Retention rules are displayed both in the
 history dialog and before updating an existing cloud project. All added
 copy supports the eight existing languages.

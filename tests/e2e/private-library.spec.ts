@@ -69,6 +69,7 @@ async function mockProjects(page: Page) {
   const calls: { method: string; path: string; revision: string | undefined }[] = [];
   let failDelete = true;
   let failRestore = false;
+  let malformedHistoryAcknowledgement = false;
   let history = [{ ...projects[0], revision: 5, isCurrent: false }, { ...projects[0], revision: 3, isCurrent: false }];
   let wrongSnapshot = false;
   let usageUnavailable = false;
@@ -104,11 +105,23 @@ async function mockProjects(page: Page) {
       expect(request.headers()['x-project-revision']).toBe(String(project.revision));
       if (request.method() === 'POST' && parts[4] === 'restore') {
         if (failRestore) { failRestore = false; project.revision++; return route.fulfill({ status: 409, json: { code: 'PROJECT_CONFLICT' } }); }
+        if (malformedHistoryAcknowledgement) {
+          malformedHistoryAcknowledgement = false;
+          history = [{ ...project, isCurrent: false }, ...history];
+          project.revision++;
+          project.title = version.title;
+          project.byteSize = version.byteSize;
+          return route.fulfill({ json: {} });
+        }
         project.revision++;
         return route.fulfill({ json: { project, replayed: false } });
       }
       if (request.method() === 'DELETE') {
         history = history.filter(v => v.revision !== version.revision);
+        if (malformedHistoryAcknowledgement) {
+          malformedHistoryAcknowledgement = false;
+          return route.fulfill({ json: {} });
+        }
         return route.fulfill({ json: { deleted: true } });
       }
     }
@@ -135,7 +148,12 @@ async function mockProjects(page: Page) {
     }
     return route.fulfill({ status: 404, json: {} });
   });
-  return { calls, failNextRestore: () => { failRestore = true; }, setWrongSnapshot: (value: boolean) => { wrongSnapshot = value; },
+  return { calls, failNextRestore: () => { failRestore = true; }, failNextHistoryAcknowledgement: () => {
+    // Make the quota change visible at the displayed MB precision. This
+    // historical fixture is only used for metadata/mutation, not snapshot reads.
+    history[0] = { ...history[0], title: 'Earlier project', byteSize: 2_000_000 };
+    malformedHistoryAcknowledgement = true;
+  }, setWrongSnapshot: (value: boolean) => { wrongSnapshot = value; },
     setUsageUnavailable: (value: boolean) => { usageUnavailable = value; } };
 }
 
@@ -351,6 +369,44 @@ test('version history previews, conflicts, confirmed restoration and deletion re
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(dialog).toBeHidden();
 });
+
+for (const action of ['restore', 'delete', 'conflict'] as const) {
+  test(`closing history after ${action} failure reconciles Library without manual refresh`, async ({ page }) => {
+    await signIn(page);
+    const server = await mockProjects(page);
+    if (action === 'conflict') server.failNextRestore();
+    else server.failNextHistoryAcknowledgement();
+    await page.goto('/library?tab=private');
+    const storage = page.getByRole('region', { name: 'Private cloud storage' });
+    const saved = storage.getByRole('progressbar', { name: 'Saved storage' });
+    await expect(saved).toBeVisible();
+    const oldUsage = await saved.getAttribute('aria-valuetext');
+    expect(oldUsage).not.toBeNull();
+    const reads = (path: string) => server.calls.filter(call => call.method === 'GET' && call.path === path).length;
+    const projectReads = reads('');
+    const usageReads = reads('/usage');
+    await page.getByRole('button', { name: 'Artwork actions: Quiet project' }).click();
+    await page.getByRole('button', { name: 'Version history', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Version history' });
+    const mutation = dialog.getByRole('listitem').nth(1).getByRole('button', {
+      name: action === 'delete' ? 'Delete version' : 'Restore this version',
+    });
+    page.once('dialog', confirmation => confirmation.accept());
+    await mutation.click();
+    await expect(dialog.getByRole('alert')).toContainText('Refresh');
+    await expect(mutation).toBeDisabled();
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    const title = action === 'restore' ? 'Earlier project' : 'Quiet project';
+    const edit = page.getByRole('button', { name: 'Continue editing: ' + title, exact: true });
+    await expect(edit.locator('img')).toHaveAttribute('src', /^blob:/);
+    await expect.poll(() => reads('')).toBeGreaterThan(projectReads);
+    await expect.poll(() => reads('/usage')).toBeGreaterThan(usageReads);
+    await expect(saved).toBeVisible();
+    if (action !== 'conflict') await expect(saved).not.toHaveAttribute('aria-valuetext', oldUsage ?? '');
+    expect(server.calls.filter(call => call.method === 'POST' || call.method === 'DELETE')).toHaveLength(1);
+  });
+}
 
 test('opening history requires draft confirmation and leaves a detached local copy', async ({ page }) => {
   test.setTimeout(60_000);
