@@ -34,3 +34,5 @@ metadata identify the pricing page even when scripts are disabled. The client
 continues to localize page metadata; package prices still come from the API.
 `npm run verify:build` checks the raw HTTP response through the local Wrangler
 test harness, including the homepage and canonical redirects.
+
+R3-C1 prepares independent public-share count and byte quotas, but they are not marketed or enforced by default during the staged rollout. See [public sharing rollout](shareable-artwork-links.md#r3-c1-public-share-quotas-staged-rollout). AI credit pricing and private storage entitlements are unchanged.

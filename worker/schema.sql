@@ -102,7 +102,10 @@ CREATE TABLE IF NOT EXISTS shared_artworks (
   owner_user_id TEXT,
   gallery_review_generation INTEGER NOT NULL DEFAULT 0,
   gallery_moderation_hold INTEGER NOT NULL DEFAULT 0 CHECK (gallery_moderation_hold IN (0, 1)),
-  thumbnail_ready INTEGER NOT NULL DEFAULT 0 CHECK (thumbnail_ready IN (0, 1))
+  thumbnail_ready INTEGER NOT NULL DEFAULT 0 CHECK (thumbnail_ready IN (0, 1)),
+  storage_bytes INTEGER CHECK (storage_bytes IS NULL OR storage_bytes > 0),
+  share_policy_version INTEGER NOT NULL DEFAULT 0 CHECK (share_policy_version IN (0, 1)),
+  byte_checked_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS rate_limits (
@@ -136,10 +139,15 @@ CREATE TABLE IF NOT EXISTS shared_artwork_upload_attempts (
   share_id TEXT NOT NULL,
   image_key TEXT NOT NULL UNIQUE,
   card_key TEXT NOT NULL UNIQUE,
-  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  reserved_bytes INTEGER CHECK (reserved_bytes IS NULL OR reserved_bytes > 0),
+  released_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_shared_artwork_attempts_created
   ON shared_artwork_upload_attempts(created_at);
+CREATE INDEX IF NOT EXISTS idx_shared_artwork_attempts_share ON shared_artwork_upload_attempts(share_id);
+CREATE INDEX IF NOT EXISTS idx_shared_artworks_unknown_bytes ON shared_artworks(byte_checked_at, id)
+  WHERE storage_bytes IS NULL AND published_at IS NOT NULL AND revoked_at IS NULL;
 
 CREATE INDEX IF NOT EXISTS idx_shared_artworks_created ON shared_artworks(created_at);
 CREATE INDEX IF NOT EXISTS idx_shared_artworks_cleanup_pending ON shared_artworks(revoked_at)

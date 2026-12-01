@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { getShareImage, getShareReadiness, publishShare, pruneOrphanedShareAttempts, pruneRevokedShareAssets } from '../../worker/shares';
 import { routeAccountShares } from '../../worker/accountShares';
 import type { WorkerEnv } from '../../worker/env';
+import { shareEntitlements } from '../../worker/shares/quotas';
+import { measureLegacyShareBytes } from '../../worker/shares/measure';
+import { createPendingStripeOrder, ensureUser, fulfillStripeOrder } from '../../worker/db';
 
 const ORIGIN = 'https://inkpoem.test';
 
@@ -626,5 +629,147 @@ describe('anonymous artwork sharing', () => {
     const { id } = await response.json() as { id: string };
     const result = await SELF.fetch(ORIGIN + '/api/shares/' + id);
     expect(await result.json()).toMatchObject({ title: 'Untitled poem', author: '' });
+  });
+});
+
+
+describe('R3-C1 public share quotas (enabled)', () => {
+  const strict = () => ({ ...env, SHARE_QUOTAS_ENABLED: 'true' } as WorkerEnv);
+  const user = () => 'share-quota-' + crypto.randomUUID();
+  const request = (creds: TestCredentials, expiry?: string, thumbnail = false) => {
+    const body = form('Quota test', 'Poet', creds);
+    if (expiry) body.set('expiry', expiry);
+    if (thumbnail) body.set('thumbnail', new File([jpeg()], 'thumb.jpg', { type: 'image/jpeg' }));
+    return new Request(ORIGIN + '/api/shares', { method: 'POST', body });
+  };
+  const publishStrict = (creds: TestCredentials, owner: string | null, expiry?: string, thumbnail = false) =>
+    publishShare(request(creds, expiry, thumbnail), strict(), owner);
+  const readUsage = async (owner: string | null) =>
+    (await shareEntitlements(new Request(ORIGIN + '/api/shares/entitlements'), strict(), owner)).json();
+  async function seed(owner: string, count: number, bytes: number | null) {
+    for (let i = 0; i < count; i++) {
+      const { id, deleteToken } = makeCredentials();
+      await env.DB.prepare(`INSERT INTO shared_artworks
+        (id, title, author, delete_token_hash, published_at, owner_user_id, storage_bytes)
+        VALUES (?, 'Legacy', '', ?, CURRENT_TIMESTAMP, ?, ?)`).bind(id, deleteToken, owner, bytes).run();
+    }
+  }
+
+  beforeEach(async () => {
+    await env.DB.prepare("DELETE FROM rate_limits WHERE key LIKE 'publish:%'").run();
+  });
+
+  it('rejects long anonymous publications, defaults to seven days and rejects invalid credentials at the router', async () => {
+    expect(await readUsage(null)).toMatchObject({ tier: 'anonymous', allowedExpiries: ['7d'], defaultExpiry: '7d', enforced: true });
+    const denied = makeCredentials();
+    expect((await publishStrict(denied, null, 'never')).status).toBe(403);
+    expect(await env.DB.prepare('SELECT id FROM shared_artworks WHERE id = ?').bind(denied.id).first()).toBeNull();
+    const creds = makeCredentials();
+    expect((await publishStrict(creds, null)).status).toBe(201);
+    expect(await env.DB.prepare('SELECT expiry_policy, owner_user_id, share_policy_version FROM shared_artworks WHERE id = ?')
+      .bind(creds.id).first()).toMatchObject({ expiry_policy: '7d', owner_user_id: null, share_policy_version: 1 });
+    const body = form();
+    const invalid = await SELF.fetch(ORIGIN + '/api/shares', { method: 'POST', body, headers: { Authorization: 'Bearer invalid' } });
+    expect(invalid.status).toBe(401);
+    expect((await SELF.fetch(ORIGIN + '/api/shares/entitlements', { headers: { Authorization: 'Bearer invalid' } })).status).toBe(401);
+  });
+
+  it('binds owner at creation, defaults to thirty days and accounts for all three objects without double charging a replay', async () => {
+    const owner = user(), creds = makeCredentials();
+    expect((await publishStrict(creds, owner, undefined, true)).status).toBe(201);
+    expect((await publishStrict(creds, owner, undefined, true)).status).toBe(200);
+    const bytes = png().byteLength + jpeg().byteLength * 2;
+    expect(await env.DB.prepare('SELECT owner_user_id, expiry_policy, storage_bytes FROM shared_artworks WHERE id = ?')
+      .bind(creds.id).first()).toMatchObject({ owner_user_id: owner, expiry_policy: '30d', storage_bytes: bytes });
+    expect(await readUsage(owner)).toMatchObject({ tier: 'free', countLimit: 10, byteLimit: 25_000_000,
+      shareCount: 1, usedBytes: bytes, reservedCount: 0, reservedBytes: 0 });
+    expect(await readUsage(user())).toMatchObject({ shareCount: 0, usedBytes: 0 });
+  });
+
+  it('admits at most one of two concurrent new publications at the final free slot', async () => {
+    const owner = user();
+    await seed(owner, 9, 100);
+    const [a, b] = await Promise.all([publishStrict(makeCredentials(), owner, '7d'), publishStrict(makeCredentials(), owner, 'never')]);
+    expect([a.status, b.status].sort()).toEqual([201, 409]);
+    const rejected = a.status === 409 ? a : b;
+    expect(await rejected.json()).toMatchObject({ code: 'SHARE_QUOTA_EXCEEDED' });
+    expect(await readUsage(owner)).toMatchObject({ shareCount: 10, reservedCount: 0 });
+  });
+
+  it('checks actual bytes before R2 writes and unknown legacy bytes fail closed', async () => {
+    const owner = user();
+    await seed(owner, 1, 24_999_999);
+    let puts = 0;
+    const blocked = { ...strict(), ARTWORKS: { put: async () => { puts++; throw new Error('must not write'); } } } as unknown as WorkerEnv;
+    expect(await (await publishShare(request(makeCredentials(), 'never'), blocked, owner)).json())
+      .toMatchObject({ code: 'SHARE_QUOTA_EXCEEDED' });
+    expect(puts).toBe(0);
+    const unknown = user();
+    await seed(unknown, 1, null);
+    expect(await (await publishStrict(makeCredentials(), unknown, '7d')).json()).toMatchObject({ code: 'SHARE_USAGE_PENDING' });
+    expect(await readUsage(unknown)).toMatchObject({ shareCount: 1, unknownShareCount: 1 });
+  });
+
+  it('preserves an old permanent share, measures HEAD including an unconfirmed thumbnail and denies over-quota claims', async () => {
+    const creds = makeCredentials();
+    const old = await publishShare(request(creds, 'never', true), env as WorkerEnv);
+    expect(old.status).toBe(201);
+    await env.DB.prepare('UPDATE shared_artworks SET storage_bytes = NULL, thumbnail_ready = 0 WHERE id = ?').bind(creds.id).run();
+    expect((await SELF.fetch(ORIGIN + '/s/' + creds.id)).status).toBe(200);
+    expect(await measureLegacyShareBytes(strict(), 100)).toBeGreaterThanOrEqual(1);
+    expect(await env.DB.prepare('SELECT storage_bytes, share_policy_version FROM shared_artworks WHERE id = ?').bind(creds.id).first())
+      .toMatchObject({ storage_bytes: png().byteLength + jpeg().byteLength * 2, share_policy_version: 0 });
+    const owner = user();
+    await seed(owner, 10, 100);
+    const claim = () => new Request(ORIGIN + '/api/me/shares/claim', { method: 'POST', body: JSON.stringify({ shares: [creds] }) });
+    expect(await (await routeAccountShares(claim(), strict(), owner, '/api/me/shares/claim')).json())
+      .toMatchObject({ claimed: [], quotaRejected: [creds.id] });
+    const other = user();
+    expect(await (await routeAccountShares(claim(), strict(), other, '/api/me/shares/claim')).json())
+      .toMatchObject({ claimed: [creds.id] });
+    expect(await (await routeAccountShares(claim(), strict(), owner, '/api/me/shares/claim')).json())
+      .toMatchObject({ claimed: [], ownedElsewhere: [creds.id] });
+  });
+
+  it('releases logical capacity on expiry, revocation and failed upload without deleting existing links', async () => {
+    const owner = user(), creds = makeCredentials();
+    expect((await publishStrict(creds, owner, '7d')).status).toBe(201);
+    await env.DB.prepare("UPDATE shared_artworks SET expires_at = datetime('now', '-1 day') WHERE id = ?").bind(creds.id).run();
+    expect(await readUsage(owner)).toMatchObject({ shareCount: 0, usedBytes: 0, cleanupBytes: png().byteLength + jpeg().byteLength });
+    const bad = { ...strict(), ARTWORKS: {
+      put: async () => { throw new Error('R2 PUT failed'); },
+      delete: async () => { throw new Error('R2 DELETE failed'); },
+    } } as unknown as WorkerEnv;
+    expect((await publishShare(request(makeCredentials(), 'never'), bad, owner)).status).toBe(502);
+    expect(await readUsage(owner)).toMatchObject({ shareCount: 0, reservedCount: 0 });
+    const next = makeCredentials();
+    expect((await publishStrict(next, owner, 'never')).status).toBe(201);
+    expect((await SELF.fetch(ORIGIN + '/api/shares/' + next.id, {
+      method: 'DELETE', headers: { 'X-Share-Delete-Token': next.deleteToken },
+    })).status).toBe(200);
+    expect(await readUsage(owner)).toMatchObject({ shareCount: 0, usedBytes: 0 });
+  });
+
+  it('rechecks Creator expiry during upload, preserving existing grandfathered shares', async () => {
+    const owner = user(), session = 'cs_' + crypto.randomUUID();
+    await ensureUser(env.DB, owner, owner + '@example.test');
+    const order = await createPendingStripeOrder(env.DB, { userId: owner, stripeSessionId: session,
+      packageId: 'starter_20', amountPaidCents: 199, currency: 'usd', creditsGranted: 20 });
+    expect((await fulfillStripeOrder(env.DB, session, 'pi_' + session)).status).toBe('completed');
+    expect(await readUsage(owner)).toMatchObject({ tier: 'creator', countLimit: 100, byteLimit: 250_000_000, defaultExpiry: 'never' });
+    await seed(owner, 10, 100);
+    const creds = makeCredentials();
+    const downgraded = { ...strict(), ARTWORKS: {
+      async put(key: string, value: ArrayBuffer, options?: R2PutOptions) {
+        const object = await env.ARTWORKS.put(key, value, options);
+        await env.DB.prepare("UPDATE orders SET fulfilled_at = datetime('now', '-13 months') WHERE id = ?").bind(order.id).run();
+        return object;
+      },
+      delete: (key: string) => env.ARTWORKS.delete(key),
+    } } as unknown as WorkerEnv;
+    expect(await (await publishShare(request(creds, 'never'), downgraded, owner)).json()).toMatchObject({ code: 'SHARE_QUOTA_EXCEEDED' });
+    expect(await readUsage(owner)).toMatchObject({ tier: 'free', shareCount: 10, reservedCount: 0, usedBytes: 1000 });
+    expect(await env.DB.prepare('SELECT published_at FROM shared_artworks WHERE id = ?').bind(creds.id).first())
+      .toMatchObject({ published_at: null });
   });
 });

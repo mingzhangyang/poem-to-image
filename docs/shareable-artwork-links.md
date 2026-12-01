@@ -2,7 +2,7 @@
 
 For current source module boundaries, see [Sharing modules (R5)](sharing-modules.md).
 
-Users may publish an immutable rendered snapshot at `https://inkpoem.com/s/<id>`. Publication is anonymous and does not spend AI credits, upload the editor project or make an editable document public.
+Users may publish an immutable rendered snapshot at `https://inkpoem.com/s/<id>`. Publication can be anonymous or authenticated and does not spend AI credits, upload the editor project or make an editable document public. See the staged R3-C1 policy below.
 
 ## Reader and creator flow
 
@@ -228,3 +228,78 @@ npx wrangler d1 migrations apply DB --remote --config wrangler.jsonc
 4. If the share feature is unhealthy, **roll back the Worker code to the prior release while leaving the additive D1 migration and private R2 bucket intact**. Do not delete R2 objects or revert the database schema during an emergency rollback; preserve existing user content and deletion capabilities. Fix and redeploy only after diagnosis.
 
 A missing binding, unapplied migration or failed production smoke check blocks declaring the feature launched.
+
+
+## R3-C1: public share quotas (staged rollout)
+
+Migration 0013 adds nullable measured storage bytes, a legacy/new policy
+marker, and durable measured attempt reservations to the existing tables.
+No existing URL, removal key, expiry, gallery entry or private project changes.
+The quota-aware Worker and migration are prerequisites for R3-C2. The
+server-side variable `SHARE_QUOTAS_ENABLED=true` is deliberately **not** set
+by this PR. Until enabled, old clients can still publish anonymously and
+claim as before; authenticated requests already bind verified ownership at
+reservation, and new uploads record actual bytes. An invalid Authorization
+header always fails closed. Rollback to the old Worker is schema-compatible,
+but suspends enforcement; do not serve old Worker traffic with enforcement
+assumed active.
+
+When enabled:
+
+| Tier | Expiries | Default | Active count | Decimal bytes |
+| --- | --- | --- | ---: | ---: |
+| Anonymous | 7d | 7d | existing publication limits | site budget (C3) |
+| Free | 7d, 30d, never | 30d | 10 | 25,000,000 |
+| Creator | 7d, 30d, never | never | 100 | 250,000,000 |
+
+`GET /api/shares/entitlements` accepts no credentials for anonymous policy
+or a verified Bearer token for account policy and usage. Responses are
+no-store. `enforced=false` means the advertised new policy is advisory
+during rollout. Account fields include tier, countLimit, byteLimit,
+shareCount, usedBytes, reservedCount, reservedBytes, unknownShareCount,
+unknownAttemptCount, cleanupBytes and unknownCleanupCount. Known byte totals
+are lower bounds if unknown counts are nonzero; cleanup attempt bytes are
+conservative upper bounds, not billable provider measurements. Gallery is
+the same share, not a separate charge. Private project usage is independent.
+
+Clients send the verified Bearer token with POST /api/shares (never an
+account ID or a declared storage size). Strict anonymous POST cannot create
+a longer share. D1 inserts the original ID reservation, then a conditional
+INSERT reserves count and server-buffer bytes before R2 writes. One active
+attempt per strict ID prevents duplicate uploads; a concurrent retry receives
+PUBLISH_UNCERTAIN unless the winner is already published. Keep the original
+ID/key and use the existing verification route before retrying. The final
+conditional UPDATE re-evaluates the same R1 Creator expiry and quotas.
+Failure after a possibly committed update retains the original attempt
+record until canonical reconciliation; failure known not to have committed
+releases logical capacity and retains durable cleanup debt until R2 deletion
+succeeds. The existing one-hour attempt grace and maintenance retry apply.
+Expired and revoked shares release logical capacity immediately.
+
+Old published links and matching published replays remain valid, including
+anonymous permanent links. Unfinished pre-enforcement reservations must
+be explicitly cancelled before creating a new strict ID (SHARE_POLICY_CHANGED).
+New claims of existing anonymous shares are conditional writes using the
+same count and bytes limits; existing ownership stays idempotent. A claim
+response can contain quotaRejected IDs (only with matching removal keys).
+SHARE_QUOTA_EXCEEDED and SHARE_USAGE_PENDING are recoverable 409s; the latter
+means existing bytes cannot yet be verified. SHARE_EXPIRY_NOT_ALLOWED is 403.
+Unknown sizes are never counted as zero for admission. The hourly cron
+measures up to 25 live unknown shares with R2 HEAD of original, social card
+and deterministic thumbnail (including unconfirmed but present thumbnails).
+It retries failures fairly, never downloads, rewrites or deletes these
+objects. Missing required objects remain unknown. Creator expiry never
+shortens or removes existing links or Gallery entries.
+
+Deployment: apply migration 0013 with authorized operator approval before
+deploying the new Worker. Verify /api/health/sharing, observe bounded legacy
+measurement and test authenticated publishing in staging. Deploy C2 clients
+that send authentication, respect entitlement defaults and understand the
+new errors. Only then enable the switch on the new Worker after validating
+that no old Worker instances serve writes. Old cached clients without
+authorization will be treated as anonymous; unsupported long publishes
+fail with 403, not silent downgrades. Turn the switch off for compatibility
+rollback, leaving all additive schema and existing links intact. Do not
+drop the columns, rewrite existing links, or delete R2 data. C3 adds site
+budgets, abuse controls and operational cost/health reporting; this PR does
+not promise provider bill data or a global storage cap.

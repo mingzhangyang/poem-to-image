@@ -16,6 +16,7 @@ import { runOperationalChecks } from './maintenance';
 import { publishShare, getShareApi, deleteShare, getShareImage, getShareHtml, getShareReadiness, verifyShareForRecovery } from './shares';
 import { listGallery, reportShare } from './gallery';
 import { routeAccountShares } from './accountShares';
+import { shareEntitlements } from './shares/quotas';
 import { routePrivateProjects } from './privateProjects/routes';
 
 import { buildAiBackgroundPrompt } from '../src/aiBackgroundPrompt';
@@ -387,7 +388,18 @@ async function routeRequest(request: Request, env: WorkerEnv, ctx?: ExecutionCon
 
     // ── Public, immutable artwork shares ─────────────────────────────────
     if (pathname === '/api/health/sharing') return getShareReadiness(request, env);
-    if (pathname === '/api/shares') return publishShare(request, env);
+    if (pathname === '/api/shares' || pathname === '/api/shares/entitlements') {
+      // Missing credentials mean anonymous; any supplied invalid/expired
+      // credentials must fail closed rather than silently switching tiers.
+      let userId: string | null = null;
+      if (request.headers.has('Authorization')) {
+        if (!hasRequiredAuthConfig(env) || !env.DB) return accountConfigUnavailable();
+        const user = await getAuthenticatedRequestUser(request, env);
+        if (!user) return unauthorized();
+        userId = user.userId;
+      }
+      return pathname === '/api/shares' ? publishShare(request, env, userId) : shareEntitlements(request, env, userId);
+    }
     const shareRecovery = /^\/api\/shares\/([A-Za-z0-9_-]+)\/verify$/.exec(pathname);
     if (shareRecovery) return verifyShareForRecovery(request, env, shareRecovery[1]);
     const shareReport = /^\/api\/shares\/([A-Za-z0-9_-]+)\/report$/.exec(pathname);

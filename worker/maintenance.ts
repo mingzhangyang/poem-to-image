@@ -5,6 +5,7 @@ import { pruneOrphanedShareAttempts, pruneRevokedShareAssets } from './shares';
 import { REPORT_RETENTION_DAYS } from './gallery';
 import { drainGalleryNotifications } from './galleryNotifications';
 import { maintainPrivateProjects } from './privateProjects/cleanup';
+import { measureLegacyShareBytes } from './shares/measure';
 
 // A failed cleanup has an unknown count, not a successful count of zero.
 async function cleanupCount(event: string, task: () => Promise<number>): Promise<number | null> {
@@ -30,14 +31,15 @@ export async function runOperationalChecks(env: WorkerEnv): Promise<void> {
       OR created_at < datetime('now', ?)`).bind('-' + REPORT_RETENTION_DAYS + ' days').run()
     .catch((error) => logError('ops.report_prune_failed', error));
   await drainGalleryNotifications(env).catch((error) => logError('gallery.notification_drain_failed', error));
-  const [health, prunedRateLimits, cleanedShareAssets, cleanedOrphanedAttempts, cleanedPrivateProjectObjects] = await Promise.all([
+  const [health, prunedRateLimits, cleanedShareAssets, cleanedOrphanedAttempts, cleanedPrivateProjectObjects, measuredLegacyShares] = await Promise.all([
     getOperationalHealth(env.DB),
     cleanupCount('ops.rate_limit_prune_failed', () => pruneExpiredRateLimits(env.DB)),
     cleanupCount('ops.share_asset_prune_failed', () => pruneRevokedShareAssets(env)),
     cleanupCount('ops.orphaned_attempt_prune_failed', () => pruneOrphanedShareAttempts(env)),
     env.PRIVATE_PROJECTS ? cleanupCount('ops.private_project_prune_failed', () => maintainPrivateProjects(env.DB, env.PRIVATE_PROJECTS!)) : Promise.resolve(null),
+    cleanupCount('ops.share_measurement_failed', () => measureLegacyShareBytes(env)),
   ]);
-  const fields = { ...health, prunedRateLimits, cleanedShareAssets, cleanedOrphanedAttempts, cleanedPrivateProjectObjects };
+  const fields = { ...health, prunedRateLimits, cleanedShareAssets, cleanedOrphanedAttempts, cleanedPrivateProjectObjects, measuredLegacyShares };
   const hasAlert = health.paidPendingOrders > 0
     || health.reviewItems > 0
     || health.billingInvariantFailures > 0

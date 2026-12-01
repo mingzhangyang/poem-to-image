@@ -7,6 +7,7 @@ import { available, hasAllowedOrigin, isShareId, tokenHash, artworkUrl, type Sha
 import { findShareById, type ExistingShare } from './records';
 import { MAX_SHARE_REQUEST_BYTES, MAX_THUMBNAIL_BYTES, TITLE_LIMIT, AUTHOR_LIMIT, validExpiry, isPng, isJpeg, validImage } from './uploadValidation';
 import { deleteShareObjects, thumbnailKey } from './cleanup';
+import { defaultShareExpiry, finalizeShare, quotaFailure, quotasEnabled, reserveShareAttempt } from './quotas';
 
 async function publishLimit(request: Request, db: D1Database): Promise<Response | null> {
   // On Cloudflare, CF-Connecting-IP is set by the platform. Do not persist raw IPs.
@@ -51,7 +52,8 @@ function successfulPublication(request: Request, id: string, deleteToken: string
  * reservation is created before R2 upload; DELETE can durably cancel it and
  * prevent any delayed or in-flight POST from publishing after cancellation.
  */
-export async function publishShare(request: Request, env: WorkerEnv): Promise<Response> {
+// userId is supplied only by the authenticated router, never from form data.
+export async function publishShare(request: Request, env: WorkerEnv, userId: string | null = null): Promise<Response> {
   if (!available(env)) return jsonResponse({ error: 'Sharing is not configured.' }, 503);
   if (request.method !== 'POST') return methodNotAllowed(['POST']);
   if (!hasAllowedOrigin(request)) return jsonResponse({ error: 'Invalid origin.' }, 403);
@@ -77,10 +79,11 @@ export async function publishShare(request: Request, env: WorkerEnv): Promise<Re
   const thumbnail = form.get('thumbnail');
   const rawTitle = form.get('title');
   const rawAuthor = form.get('author');
-  const expiry = form.get('expiry') ?? 'never';
+  const requestedExpiry = form.get('expiry');
+  const enforced = quotasEnabled(env);
   if (typeof id !== 'string' || !isShareId(id)
     || typeof deleteToken !== 'string' || !/^[a-f0-9]{64}$/.test(deleteToken)
-    || !validExpiry(expiry)
+    || (requestedExpiry !== null && !validExpiry(requestedExpiry))
     || !(artwork instanceof File) || !(card instanceof File)
     || typeof rawTitle !== 'string' || typeof rawAuthor !== 'string'
     || rawTitle.trim().length > TITLE_LIMIT || rawAuthor.trim().length > AUTHOR_LIMIT
@@ -108,14 +111,19 @@ export async function publishShare(request: Request, env: WorkerEnv): Promise<Re
   ]));
 
   const existing = await findShareById(env.DB, id);
+  const expiry = requestedExpiry ?? existing?.expiry_policy ?? (enforced ? await defaultShareExpiry(env.DB, userId) : 'never');
+  if (!validExpiry(expiry)) return jsonResponse({ code: 'INVALID_SHARE' }, 400);
   if (!existing) {
+    if (enforced && userId === null && expiry !== '7d') {
+      return jsonResponse({ error: 'Sign in for longer public shares.', code: 'SHARE_EXPIRY_NOT_ALLOWED' }, 403);
+    }
     const limited = await publishLimit(request, env.DB);
     if (limited) return limited;
     // Reserve the ID in D1 BEFORE uploading to R2. A DELETE can now atomically
     // cancel this reservation, preventing any in-flight upload from publishing.
     await env.DB.prepare(
-      `INSERT OR IGNORE INTO shared_artworks (id, title, author, delete_token_hash, content_fingerprint, expiry_policy, expires_at) VALUES (?, ?, ?, ?, ?, ?, CASE ? WHEN '7d' THEN datetime('now', '+7 days') WHEN '30d' THEN datetime('now', '+30 days') ELSE NULL END)`,
-    ).bind(id, title, author, deleteHash, fingerprint, expiry, expiry).run();
+      `INSERT OR IGNORE INTO shared_artworks (id, title, author, delete_token_hash, content_fingerprint, expiry_policy, expires_at, owner_user_id, share_policy_version) VALUES (?, ?, ?, ?, ?, ?, CASE ? WHEN '7d' THEN datetime('now', '+7 days') WHEN '30d' THEN datetime('now', '+30 days') ELSE NULL END, ?, ?)`,
+    ).bind(id, title, author, deleteHash, fingerprint, expiry, expiry, userId, enforced ? 1 : 0).run();
   }
 
   const reservation = await findShareById(env.DB, id);
@@ -127,7 +135,12 @@ export async function publishShare(request: Request, env: WorkerEnv): Promise<Re
     return shareConflict(reservation, deleteHash);
   }
   if (reservation.expires_at && reservation.expires_at <= new Date().toISOString().replace('T', ' ').slice(0, 19)) return jsonResponse({ code: 'SHARE_EXPIRED' }, 410);
+  // A published replay creates no storage and preserves legacy capabilities.
   if (reservation.published_at) return successfulPublication(request, id, deleteToken, 200);
+  if (reservation.owner_user_id !== userId) return shareConflict(reservation, deleteHash);
+  if (enforced && (reservation.share_policy_version !== 1 || (userId === null && expiry !== '7d'))) {
+    return jsonResponse({ error: 'Cancel the old pending publication and start a new one.', code: 'SHARE_POLICY_CHANGED' }, 409);
+  }
 
   // Two concurrent requests may share a reservation but must never write to
   // the same R2 key. Finalization is a conditional, single-row D1 UPDATE.
@@ -140,9 +153,17 @@ export async function publishShare(request: Request, env: WorkerEnv): Promise<Re
   // Persist attempt keys before the first R2 write so a failed DELETE, a
   // failed/ambiguous PUT or a crashed Worker cannot strand invisible objects
   // with no durable cleanup record.
-  await env.DB.prepare(
-    'INSERT INTO shared_artwork_upload_attempts (attempt_id, share_id, image_key, card_key) VALUES (?, ?, ?, ?)',
-  ).bind(attempt, id, imageKey, cardKey).run();
+  const bytes = artworkBytes.byteLength + cardBytes.byteLength + (thumbnailBytes?.byteLength ?? 0);
+  const candidate = { id, attempt, imageKey, cardKey, bytes, userId };
+  if (!await reserveShareAttempt(env.DB, candidate, enforced)) {
+    const winner = await findShareById(env.DB, id);
+    if (winner?.revoked_at) return jsonResponse({ code: 'SHARE_CANCELLED' }, 409);
+    if (winner?.published_at && isIdempotentReplay(winner, deleteHash, fingerprint, expiry)) {
+      return successfulPublication(request, id, deleteToken, 200);
+    }
+    return (await quotaFailure(env.DB, userId, id, bytes))
+      ?? jsonResponse({ code: 'PUBLISH_UNCERTAIN', error: 'Publication is already in progress. Retry later.' }, 409);
+  }
 
   const forgetAttempt = async (): Promise<void> => {
     try {
@@ -156,6 +177,13 @@ export async function publishShare(request: Request, env: WorkerEnv): Promise<Re
   };
 
   const cleanOwnUpload = async (): Promise<void> => {
+    // No possible canonical commit remains at this point. Release logical
+    // capacity independently of physical deletion, retaining cleanup debt.
+    try {
+      await env.DB.prepare('UPDATE shared_artwork_upload_attempts SET released_at = CURRENT_TIMESTAMP WHERE attempt_id = ?').bind(attempt).run();
+    } catch (error) {
+      logError('share.reservation_release_failed', error, { id, attempt });
+    }
     try {
       // A PUT that returned an error may nevertheless have written the object.
       // Delete all deterministic attempt keys, regardless of which PUT
@@ -171,25 +199,31 @@ export async function publishShare(request: Request, env: WorkerEnv): Promise<Re
     await env.ARTWORKS.put(imageKey, artworkBytes, { httpMetadata: { contentType: artwork.type } });
     await env.ARTWORKS.put(cardKey, cardBytes, { httpMetadata: { contentType: 'image/jpeg' } });
     let thumbnailReady = 0;
+    let actualBytes: number | null = artworkBytes.byteLength + cardBytes.byteLength;
     if (thumbnailBytes) {
       try {
         await env.ARTWORKS.put(thumbnailKey(cardKey), thumbnailBytes, { httpMetadata: { contentType: 'image/jpeg' } });
         thumbnailReady = 1;
+        actualBytes += thumbnailBytes.byteLength;
       } catch (error) {
         // Optional derivative failure must not invalidate the required snapshot.
         // Even an ambiguous PUT retains its deterministic cleanup key.
         logError('share.thumbnail_upload_failed', error, { id, attempt });
+        try {
+          const object = await env.ARTWORKS.head(thumbnailKey(cardKey));
+          actualBytes += object?.size ?? 0;
+        } catch (measurementError) {
+          // A failed optional PUT can still have written data. During the
+          // transition preserve the old success semantics but mark size unknown.
+          // Strict publications cannot finalize with unmeasured bytes.
+          if (enforced) throw measurementError;
+          actualBytes = null;
+        }
       }
     }
     finalizationAttempted = true;
-    const finalized = await env.DB.prepare(
-      `UPDATE shared_artworks
-       SET image_key = ?, image_type = ?, card_key = ?, thumbnail_ready = ?, published_at = CURRENT_TIMESTAMP
-       WHERE id = ? AND published_at IS NULL AND revoked_at IS NULL
-         AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)
-         AND delete_token_hash = ? AND content_fingerprint = ?`,
-    ).bind(imageKey, artwork.type, cardKey, thumbnailReady, id, deleteHash, fingerprint).run();
-    if (finalized.meta.changes === 1) {
+    const finalized = await finalizeShare(env.DB, candidate, artwork.type, thumbnailReady, actualBytes, deleteHash, fingerprint, enforced);
+    if (finalized) {
       await forgetAttempt();
       return successfulPublication(request, id, deleteToken, 201);
     }
@@ -201,7 +235,8 @@ export async function publishShare(request: Request, env: WorkerEnv): Promise<Re
     if (winner?.published_at && isIdempotentReplay(winner, deleteHash, fingerprint, expiry)) {
       return successfulPublication(request, id, deleteToken, 200);
     }
-    return jsonResponse({ error: 'Could not finalize artwork.', code: 'PUBLISH_UNCERTAIN' }, 502);
+    return (enforced ? await quotaFailure(env.DB, userId, id, actualBytes ?? bytes) : null)
+      ?? jsonResponse({ error: 'Could not finalize artwork.', code: 'PUBLISH_UNCERTAIN' }, 502);
   } catch (error) {
     logError('share.publish_failed', error, { id, attempt });
     let winner: ExistingShare | null = null;

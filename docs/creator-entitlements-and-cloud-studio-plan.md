@@ -172,3 +172,14 @@ R1 仅宣传已经交付的权益；云端项目、版本历史等在对应功�
 - [编辑器文档及命令架构](shared-editor-document-and-commands.md)
 - [本地草稿持久化安全](draft-persistence-safety.md)
 - [Cloudflare R2 定价](https://developers.cloudflare.com/r2/pricing/)（实施时复核）
+
+
+### R3-C1：公开分享后端权益（分阶段启用）
+
+公开分享是独立空间；免费账户 10 件/25 MB，Creator 100 件/250 MB（十进制），
+全部有效的临时、永久及 Gallery 分享均计入。匿名新分享启用限制后仅 7 天；
+免费默认 30 天，Creator 默认永久。服务端原子预留、提交时重查 R1 权益、
+历史大小 HEAD 补全与删除回收复用现有分享状态机。旧链接及到期后的既有作品不变。
+迁移 0013 先部署，C2 客户端适配完成后才启用 SHARE_QUOTAS_ENABLED。
+C3 才加入全站预算与额外反滥用，R4 商业展示不提前。详见
+[公开分享协议与部署](shareable-artwork-links.md#r3-c1-public-share-quotas-staged-rollout)。

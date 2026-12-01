@@ -284,3 +284,5 @@ No new migration or storage binding is needed for R3-B; R3-A migration 0012
 must already be applied before enabling the updated Worker. Unit and
 desktop/mobile Playwright coverage exercise version validation, owner-scoped
 immutable reads, confirmation, conflicts, refresh and detached draft opening.
+
+R3-C1 public-share storage uses separate metadata and the existing ARTWORKS bucket; its count/byte limits, legacy measurement and cleanup do not affect PRIVATE_PROJECTS, version retention or project usage. See [public share quotas](shareable-artwork-links.md#r3-c1-public-share-quotas-staged-rollout).
