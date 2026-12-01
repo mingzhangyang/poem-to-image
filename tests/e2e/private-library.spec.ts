@@ -34,15 +34,15 @@ function fixture(): EditorDraftState {
   };
 }
 
-async function signIn(page: Page) {
-  await page.addInitScript(() => {
+async function signIn(page: Page, dismissOnboarding = true) {
+  await page.addInitScript((dismiss) => {
     (window as Window & { __INKPOEM_DEV_TEST_ACCOUNT?: unknown }).__INKPOEM_DEV_TEST_ACCOUNT = {
       userId: 'private-library-owner', token: 'private-library-token',
     };
     localStorage.setItem('poem-to-image.language', 'en');
-    localStorage.setItem('poem-to-image.onboarding-dismissed', 'true');
+    if (dismiss) localStorage.setItem('poem-to-image.onboarding-dismissed', 'true');
     localStorage.setItem('poem-to-image.library-view', 'grid');
-  });
+  }, dismissOnboarding);
   await page.route('**/api/billing/balance', route => route.fulfill({ json: { balance: 0 } }));
   await page.route('**/api/billing/packages', route => route.fulfill({ json: { packages: [] } }));
   await page.route('**/api/billing/history', route => route.fulfill({ json: { items: [] } }));
@@ -219,6 +219,61 @@ test('continue editing confirms local replacement, rejects wrong revision, and o
   await page.getByRole('button', { name: 'Cloud projects', exact: true }).click();
   await expect(dialog.getByRole('button', { name: 'Save changes', exact: true })).toBeVisible();
   expect(server.calls.filter(call => call.method === 'PUT')).toHaveLength(0);
+});
+
+test('first editor visit restores onboarding after cancelled or stale Library handoff', async ({ page }) => {
+  await signIn(page, false);
+  const server = await mockProjects(page);
+  await page.goto('/library?tab=private');
+  const edit = page.getByRole('button', { name: 'Continue editing: Quiet project', exact: true });
+  await edit.click();
+  const cloud = page.getByRole('dialog', { name: 'Cloud projects', exact: true });
+  const onboarding = page.locator('dialog[aria-labelledby="onboarding-modal-title"]');
+  const routerState = () => page.evaluate(() => window.history.state?.usr ?? null);
+  await expect(cloud).toBeVisible();
+  await expect(onboarding).toBeHidden();
+  await expect.poll(routerState).toBeNull();
+  await cloud.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(cloud).toBeHidden();
+  await expect(onboarding).toBeVisible();
+  await page.goBack();
+  await expect(edit).toBeVisible();
+  await page.goForward();
+  await expect(onboarding).toBeVisible();
+  await expect(cloud).toBeHidden();
+
+  // Simulate a legacy history entry that still carries an expired/consumed
+  // nonce after a reload. Keep unrelated router state and the history stack.
+  await page.evaluate(() => window.history.replaceState({ ...window.history.state,
+    usr: { cloudOpenNonce: 'stale-cloud-handoff', unrelated: 'keep' },
+  }, ''));
+  await page.reload();
+  await expect(onboarding).toBeVisible();
+  await expect(cloud).toBeHidden();
+  await expect.poll(routerState).toEqual({ unrelated: 'keep' });
+  await page.goBack();
+  await expect(edit).toBeVisible();
+  await page.goForward();
+  await expect(onboarding).toBeVisible();
+  await expect(cloud).toBeHidden();
+  await expect.poll(routerState).toEqual({ unrelated: 'keep' });
+  expect(server.calls.filter(call => call.path.includes('/snapshot'))).toHaveLength(0);
+});
+
+test('successful Library open on a first editor visit does not reopen onboarding', async ({ page }) => {
+  test.setTimeout(60_000);
+  await signIn(page, false);
+  await mockProjects(page);
+  await page.goto('/library?tab=private');
+  await page.getByRole('button', { name: 'Continue editing: Quiet project', exact: true }).click();
+  const cloud = page.getByRole('dialog', { name: 'Cloud projects', exact: true });
+  const onboarding = page.locator('dialog[aria-labelledby="onboarding-modal-title"]');
+  await expect(cloud).toBeVisible();
+  await expect(onboarding).toBeHidden();
+  await cloud.getByRole('button', { name: 'Open', exact: true }).click();
+  await expect(cloud).toBeHidden();
+  await expect(onboarding).toBeHidden();
+  await expect.poll(async () => (await readDraft(page))?.scene.poem.title).toBe('Restored private poem');
 });
 
 test('usage failure is not displayed as zero and can recover', async ({ page }) => {

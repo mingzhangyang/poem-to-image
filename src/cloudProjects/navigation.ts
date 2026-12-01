@@ -21,7 +21,14 @@ export function prepareCloudOpen(accountId: string, project: CloudProject): stri
   return nonce;
 }
 
-export function takeCloudOpen(nonce: unknown, accountId: string): CloudProject | null {
+/** Non-consuming check for onboarding while auth/the editor is booting. */
+export function pendingCloudOpenExpiry(nonce: string | null, accountId?: string | null): number | null {
+  if (!pending || pending.nonce !== nonce || pending.expiresAt <= Date.now()) return null;
+  if (accountId !== undefined && pending.accountId !== accountId) return null;
+  return pending.expiresAt;
+}
+
+export function takeCloudOpen(nonce: unknown, accountId: string | null): CloudProject | null {
   if (!pending || pending.nonce !== nonce) return null;
   const intent = pending;
   pending = null;
@@ -31,4 +38,12 @@ export function takeCloudOpen(nonce: unknown, accountId: string): CloudProject |
 export function cloudOpenNonce(state: unknown): string | null {
   if (!state || typeof state !== 'object' || !('cloudOpenNonce' in state)) return null;
   return typeof state.cloudOpenNonce === 'string' ? state.cloudOpenNonce : null;
+}
+
+/** Remove only the handled nonce, not unrelated router state. */
+export function withoutCloudOpenNonce(state: unknown): unknown {
+  if (!state || typeof state !== 'object' || !('cloudOpenNonce' in state)) return state;
+  const next = { ...state } as Record<string, unknown>;
+  delete next.cloudOpenNonce;
+  return Object.keys(next).length ? next : null;
 }

@@ -5,7 +5,7 @@ import {
   type CloudProject, type CloudRequestOwner,
 } from '../../src/cloudProjects/api';
 import { MAX_PROJECT_THUMBNAIL_BYTES } from '../../src/cloudProjectBundle';
-import { cloudOpenNonce, prepareCloudOpen, takeCloudOpen } from '../../src/cloudProjects/navigation';
+import { cloudOpenNonce, pendingCloudOpenExpiry, prepareCloudOpen, takeCloudOpen, withoutCloudOpenNonce } from '../../src/cloudProjects/navigation';
 import { privateLibraryCopy } from '../../src/cloudProjects/libraryCopy';
 import { LANGUAGES } from '../../src/translations';
 
@@ -116,19 +116,39 @@ test('one-shot library handoff is account-bound, expires, and stores only nonce 
   let nonce = prepareCloudOpen('owner-a', project);
   assert.equal(cloudOpenNonce({ cloudOpenNonce: nonce }), nonce);
   assert.equal(cloudOpenNonce({ cloudOpenNonce: 123 }), null);
+  assert.equal(pendingCloudOpenExpiry(nonce, 'owner-b'), null);
+  assert.equal(pendingCloudOpenExpiry(nonce, null), null);
+  assert.ok(pendingCloudOpenExpiry(nonce, 'owner-a'));
+  assert.ok(pendingCloudOpenExpiry(nonce)); // auth not yet loaded
   assert.equal(takeCloudOpen(nonce, 'owner-b'), null);
   assert.equal(takeCloudOpen(nonce, 'owner-a'), null);
+  assert.equal(pendingCloudOpenExpiry(nonce), null);
   nonce = prepareCloudOpen('owner-a', project);
   assert.equal(takeCloudOpen('wrong-nonce', 'owner-a'), null);
+  assert.equal(pendingCloudOpenExpiry('wrong-nonce'), null);
+  assert.ok(pendingCloudOpenExpiry(nonce, 'owner-a'));
   assert.deepEqual(takeCloudOpen(nonce, 'owner-a'), project);
   assert.equal(takeCloudOpen(nonce, 'owner-a'), null);
+  assert.equal(pendingCloudOpenExpiry(nonce), null);
   const original = Date.now;
   try {
     Date.now = () => 1000;
     nonce = prepareCloudOpen('owner-a', project);
-    Date.now = () => 121_001;
+    assert.equal(pendingCloudOpenExpiry(nonce), 121_000);
+    Date.now = () => 121_000;
+    assert.equal(pendingCloudOpenExpiry(nonce), null);
     assert.equal(takeCloudOpen(nonce, 'owner-a'), null);
   } finally { Date.now = original; }
+});
+
+test('handled history nonce is removed without mutating unrelated state', () => {
+  const state = { cloudOpenNonce: 'opaque', unrelated: { keep: true } };
+  assert.deepEqual(withoutCloudOpenNonce(state), { unrelated: state.unrelated });
+  assert.equal(state.cloudOpenNonce, 'opaque');
+  assert.equal(withoutCloudOpenNonce({ cloudOpenNonce: 'opaque' }), null);
+  assert.equal(withoutCloudOpenNonce(null), null);
+  const other = { keep: true };
+  assert.equal(withoutCloudOpenNonce(other), other);
 });
 
 test('private library and usage have all eight localized interfaces', () => {

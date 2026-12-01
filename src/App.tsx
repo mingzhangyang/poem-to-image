@@ -1,9 +1,7 @@
 import { Suspense, lazy } from 'react';
-import { useLocation } from 'react-router-dom';
-import { cloudOpenNonce } from './cloudProjects/navigation';
 import { ElementSelectionContext } from './elementSelection';
 import { CanvasPreview } from './components/CanvasPreview';
-import { CloudProjectAction } from './cloudProjects/CloudProjectAction';
+import { CloudProjectAction, useCloudLibraryHandoff } from './cloudProjects/CloudProjectAction';
 import { Sidebar } from './components/Sidebar';
 import { EditorDraftGate } from './editor/EditorDraftGate';
 import { useEditorController } from './hooks/useEditorController';
@@ -15,7 +13,7 @@ const PublishDialog = lazy(async () => ({ default: (await import('./sharing/Publ
 const OnboardingModal = lazy(async () => ({ default: (await import('./components/OnboardingModal')).OnboardingModal }));
 
 function EditorApp(initial: EditorSessionInitialState) {
-  const cloudEntry = cloudOpenNonce(useLocation().state);
+  const cloudHandoff = useCloudLibraryHandoff();
   usePageMetadata({
     title: 'InkPoem – Turn Poems into Beautiful Art with AI',
     description: 'Turn your poems into stunning visual art with AI. Customize typography, backgrounds, and styles. Export in high resolution. Free to start.',
@@ -52,7 +50,8 @@ function EditorApp(initial: EditorSessionInitialState) {
       />
 
       <CanvasPreview {...canvasPreviewProps} canUndo={canUndo} canRedo={canRedo} onUndo={handleUndo} onRedo={handleRedo}
-        cloudAction={<CloudProjectAction language={language} editorDocument={editorDocument} exportScene={exportScene} onRestore={openCloudDocument} />} />
+        cloudAction={<CloudProjectAction language={language} editorDocument={editorDocument} exportScene={exportScene} onRestore={openCloudDocument}
+          libraryProject={cloudHandoff.project} onHandoffClose={cloudHandoff.close} />} />
 
       {publishDialogVisited ? (
         <Suspense fallback={publishDialogOpen ? (
@@ -71,7 +70,7 @@ function EditorApp(initial: EditorSessionInitialState) {
 
       <Suspense fallback={null}>
         <OnboardingModal
-          isOpen={isOnboardingOpen && !cloudEntry}
+          isOpen={isOnboardingOpen && !cloudHandoff.pending && !cloudHandoff.project}
           onClose={handleCloseOnboarding}
           onStartEditing={handleStartFromOnboarding}
           canLeaveEditor={canLeaveEditor}
