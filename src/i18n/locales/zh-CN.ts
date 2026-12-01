@@ -613,7 +613,7 @@ const zhCN: TranslationMessages = {
     availableBalance: "可用余额",
     creditCostInfo: "Gemini 消耗 2 积分 · OpenAI 每次生成消耗 1 积分",
     pricing: "定价",
-    pricingIntro: "自由创作，仅在使用 AI 生成背景时付费。",
+    pricingIntro: "自由创作。一次性积分充值即可解锁 12 个月 Creator 权益，获得更大的私人存储、公开分享空间和云端模板额度。",
     pricingFreeTitle: "免费创作功能",
     pricingAiTitle: "AI 背景生成",
     pricingOneTime: "通过 Stripe 一次性购买积分，无需订阅，不自动续费。购买和使用积分需要登录。",

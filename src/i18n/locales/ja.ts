@@ -613,7 +613,7 @@ const ja: TranslationMessages = {
     availableBalance: "利用可能残高",
     creditCostInfo: "Gemini は 2 クレジット · OpenAI は 1 回の生成につき 1 クレジット",
     pricing: "料金",
-    pricingIntro: "自由に制作し、AI 背景を生成するときだけ支払います。",
+    pricingIntro: "自由に創作。クレジットの都度購入で12か月の Creator 特典が有効になり、非公開ストレージ、共有スペース、クラウドテンプレートが増えます。",
     pricingFreeTitle: "無料の制作機能",
     pricingAiTitle: "AI 背景の生成",
     pricingOneTime: "Stripe でクレジットを都度購入します。サブスクリプションや自動更新はありません。購入と利用にはログインが必要です。",

@@ -1,4 +1,7 @@
 import { useMemo, useState } from 'react';
+import { useShareEntitlements } from '../../sharing/useShareEntitlements';
+import { ShareStorageUsage } from '../../sharing/ShareStorageUsage';
+import { quotaCopy } from '../../sharing/quotaCopy';
 import { useParams } from 'react-router-dom';
 import { PageSignInAction } from '../PageSignInAction';
 import { readOwnedElsewhere } from '../../sharing/accountSharesApi';
@@ -57,7 +60,9 @@ export function SignedInLibrary({ language }: { language: Language }) {
   const [accountIds, setAccountIds] = useState<ReadonlySet<string> | null>(null);
   const readLocalShares = useMemo(() => createLocalSharesReader(), []);
   const local = useLocalShares({ language, readLocalShares });
-  const account = useAccountShares({ language, detailId, onAccountIds: setAccountIds, readLocalShares, disabled: !!local.action });
+  const shareUsage = useShareEntitlements(!detailId);
+  const account = useAccountShares({ language, detailId, onAccountIds: setAccountIds, readLocalShares, disabled: !!local.action,
+    onUsageChange: () => void shareUsage.refetch() });
   const gallery = galleryCopy[language];
   const { shares, detailShare, detailLoading, detailError, retryDetail, nextCursor, loadingMore,
     unclaimed, loadFailed, loadDiagnostic, busy, error, notice, claimAll, load, loadMore } = account;
@@ -108,7 +113,12 @@ export function SignedInLibrary({ language }: { language: Language }) {
       collectionPending={collectionPending}
       detailUnavailable={loadFailed || !!detailError}
       removedId={local.removedId}
-      promos={claimable.length > 0 ? (
+      promos={<>
+        <section className="app-panel-surface space-y-3 p-4" aria-label={quotaCopy[language].heading}>
+          <h2 className="text-sm font-semibold">{quotaCopy[language].heading}</h2>
+          <ShareStorageUsage language={language} {...shareUsage} retry={() => void shareUsage.refetch()} />
+        </section>
+        {claimable.length > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-(--app-accent-200) bg-(--app-accent-50) p-3 text-sm text-(--app-accent-800)">
           <p className="min-w-0 flex-1 basis-48" title={(loadFailed ? gallery.claimRecoveryBanner : gallery.claimBanner).replace('{count}', String(claimable.length))}>
             {(loadFailed ? gallery.claimRecoveryBanner : gallery.claimBannerShort).replace('{count}', String(claimable.length))}
@@ -118,7 +128,7 @@ export function SignedInLibrary({ language }: { language: Language }) {
             {busy === 'claim' ? gallery.loading : gallery.claimButton}
           </button>
         </div>
-      ) : null}
+      ) : null}</>}
       alerts={(
         <>
           {notice ? <p role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">{notice}</p> : null}

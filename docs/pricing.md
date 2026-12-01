@@ -16,7 +16,7 @@ No credit expiration guarantee or cash-refund policy is asserted; contact
 support for those questions until a policy is approved. Existing model
 IDs, package prices, charging and Stripe/D1 fulfillment behavior are unchanged.
 
-Creator R1 adds an authenticated account panel, separate from public pricing: any eligible one-time credit purchase unlocks or renews 12 months of Creator (200 rather than 50 cloud templates). Expiry is derived from the existing fulfilled order and verified ledger, independent of remaining credits. The account page shows the current template count and quota, and does not promise planned cloud projects, storage or version history. Refund/dispute automation and wider public pricing copy remain deferred. See [Creator roadmap](creator-entitlements-and-cloud-studio-plan.md).
+Creator R1 adds an authenticated account panel, separate from public pricing: any eligible one-time credit purchase unlocks or renews 12 months of Creator (200 rather than 50 cloud templates). Expiry is derived from the existing fulfilled order and verified ledger, independent of remaining credits. The account page shows the current template count and quota; subsequent stages also expose delivered private project, version and public sharing benefits. Refund/dispute automation and wider public pricing copy remain deferred. See [Creator roadmap](creator-entitlements-and-cloud-studio-plan.md).
 
 Entry points: About, Account (also signed out), editor Settings, AI background
 controls and the onboarding pricing note. New editor navigation uses
@@ -36,3 +36,8 @@ continues to localize page metadata; package prices still come from the API.
 test harness, including the homepage and canonical redirects.
 
 R3-C1 prepares independent public-share count and byte quotas, but they are not marketed or enforced by default during the staged rollout. See [public sharing rollout](shareable-artwork-links.md#r3-c1-public-share-quotas-staged-rollout). AI credit pricing and private storage entitlements are unchanged.
+
+
+## R3-C2: storage and sharing are Creator benefits
+
+The public pricing page leads with a free account / InkPoem Creator comparison: private editable projects (5 / 50), private storage (50 / 500 MB), public share count (10 / 100) and public storage (25 / 250 MB), cloud templates (50 / 200) and normal retained versions (1 / 5, including current). Any eligible one-time credit purchase unlocks or renews 12 months of Creator; remaining credits are independent. There is no subscription, automatic renewal, package price change or requirement to use AI generation. Existing over-limit works are retained. Direct image export/copy/share remain free. The page reads only public package prices and the anonymous share policy status; while enforcement is unavailable/off, it labels the public quota rollout. All eight locales and initial English metadata describe storage and sharing. No protected account request is made by pricing.

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useDialogA11y } from '../hooks/useDialogA11y';
 import { useAppAuth } from '../context/auth';
 import type { Language } from '../translations';
@@ -8,12 +8,16 @@ import { removePublishCredentialsSafely } from './publishProtocol';
 import { markLocalSharePublished, markLocalShareRevokedSafely } from './shareLibrary';
 import { useLocalShares } from './useLocalShares';
 import type { PublishedShare } from './publishArtwork';
+import { useShareEntitlements } from './useShareEntitlements';
+import { quotaCopy } from './quotaCopy';
+import { abortable } from '../cloudProjects/abortable';
+import type { ShareExpiry } from './shareEntitlements';
 
 export interface PublishDialogProps {
   language: Language;
   isOpen: boolean;
   onClose: () => void;
-  publish: (expiry: '7d' | '30d' | 'never') => Promise<PublishedShare>;
+  publish: (expiry: ShareExpiry, getAuthorization: () => Promise<string | null>) => Promise<PublishedShare>;
   initialLibrary?: boolean;
 }
 
@@ -21,18 +25,18 @@ export interface PublishDialogProps {
 export function usePublishDialogController({ language, isOpen, onClose, publish, initialLibrary = false }: PublishDialogProps) {
   const copy = shareCopy[language];
   const auth = useAppAuth();
-  const { isSignedIn, userId } = auth;
-  const activeAccountId = isSignedIn ? userId : null;
+  const { isLoaded, isSignedIn, userId } = auth;
+  const activeAccountId = isLoaded && isSignedIn ? userId : null;
   const authRef = useRef(auth);
-  useEffect(() => { authRef.current = auth; }, [auth]);
-  const publishIntentRef = useRef<{ userId: string; submitToGallery: boolean } | null>(null);
+  useLayoutEffect(() => { authRef.current = auth; }, [auth]);
+  const publishIntentRef = useRef<{ userId: string | null; submitToGallery: boolean; expiry: ShareExpiry } | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const urlRef = useRef<HTMLInputElement>(null);
   const recoveryKeyRef = useRef<HTMLInputElement>(null);
   const inFlightRef = useRef(false);
   const [result, setResult] = useState<PublishedShare | null>(null);
   const [publishing, setPublishing] = useState(false);
-  const [expiry, setExpiry] = useState<'7d' | '30d' | 'never'>('30d');
+  const [selection, setSelection] = useState<{ userId: string | null; expiry: ShareExpiry } | null>(null);
   const [recoveryBusy, setRecoveryBusy] = useState(false);
   const [revoked, setRevoked] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -41,6 +45,13 @@ export function usePublishDialogController({ language, isOpen, onClose, publish,
   const [error, setError] = useState('');
   const [showLibrary, setShowLibrary] = useState(initialLibrary);
   const [submitToGallery, setSubmitToGallery] = useState(false);
+  const policy = useShareEntitlements(isOpen && !showLibrary && !result);
+  const allowedExpiries: readonly ShareExpiry[] = activeAccountId ? policy.data?.allowedExpiries ?? [] : ['7d'];
+  const expiry = selection?.userId === activeAccountId && allowedExpiries.includes(selection.expiry)
+    ? selection.expiry : policy.data?.defaultExpiry ?? (activeAccountId ? '30d' : '7d');
+  const setExpiry = (value: ShareExpiry) => setSelection({ userId: activeAccountId, expiry: value });
+  const canPublish = isLoaded && (!isSignedIn || (!!activeAccountId && !!policy.data)) && !publishing;
+  useEffect(() => { setSelection(null); setSubmitToGallery(false); }, [activeAccountId, isOpen]);
   // What happened after a confirmed publication: saving it to the signed-in
   // account, and the optional gallery submission (which needs the account).
   // `pending` while the requests run in the background; the result page and
@@ -104,12 +115,12 @@ export function usePublishDialogController({ language, isOpen, onClose, publish,
   const startAccountPublication = (published: PublishedShare) => {
     const intent = publishIntentRef.current;
     const ticket = ++afterPublishRef.current;
-    if (!intent) {
+    if (!intent?.userId) {
       setAfterPublish(null);
       return;
     }
     setAfterPublish({ pending: true });
-    void completeAccountPublication(published, intent).then((outcome) => {
+    void completeAccountPublication(published, { userId: intent.userId, submitToGallery: intent.submitToGallery }).then((outcome) => {
       if (ticket === afterPublishRef.current) setAfterPublish({ pending: false, ...outcome });
     });
   };
@@ -151,23 +162,38 @@ export function usePublishDialogController({ language, isOpen, onClose, publish,
     if (inFlightRef.current) return;
     // An uncertain publication retries the original ID and account intent.
     if (!result?.statusUnknown) {
-      publishIntentRef.current = activeAccountId ? {
-        userId: activeAccountId, submitToGallery: submitToGallery && expiry === 'never',
-      } : null;
+      if (!canPublish) return;
+      publishIntentRef.current = { userId: activeAccountId,
+        submitToGallery: !!activeAccountId && submitToGallery && expiry === 'never', expiry };
     }
+    const intent = publishIntentRef.current;
+    if (!intent) return;
+    const sameSession = () => {
+      const current = authRef.current;
+      return current.isLoaded && (intent.userId === null ? !current.isSignedIn
+        : current.isSignedIn && current.userId === intent.userId);
+    };
+    const getAuthorization = async () => {
+      if (!sameSession()) throw new Error('SHARE_AUTH_REQUIRED');
+      if (intent.userId === null) return null;
+      const token = await abortable(authRef.current.getToken(), AbortSignal.timeout(15_000)).catch(() => null);
+      if (!token || !sameSession()) throw new Error('SHARE_AUTH_REQUIRED');
+      return token;
+    };
     inFlightRef.current = true;
     setPublishing(true);
     setError('');
     discardAfterPublish();
     try {
-      const published = await publish(expiry);
+      const published = await publish(intent.expiry, getAuthorization);
       setResult(published);
       if (!published.statusUnknown && !published.recoveryRequired) {
         startAccountPublication(published);
       }
     } catch (caught) {
       const code = caught instanceof Error ? caught.message : '';
-      setError(code === 'RATE_LIMITED' ? copy.limitError
+      setError(code === 'SHARE_AUTH_REQUIRED' ? quotaCopy[language].auth
+        : code === 'RATE_LIMITED' ? copy.limitError
         : code === 'PAYLOAD_TOO_LARGE' || code === 'IMAGE_TOO_LARGE' ? copy.sizeError
           : code === 'STORAGE_UNAVAILABLE' ? copy.recoveryStorageUnavailable
             : code === 'STORAGE_UNAVAILABLE_REVOKED' ? copy.recoveryStorageRolledBack
@@ -259,6 +285,8 @@ export function usePublishDialogController({ language, isOpen, onClose, publish,
 
   const handleNewPublication = () => {
     setShowLibrary(false);
+    setSelection(null);
+    setSubmitToGallery(false);
     setResult(null);
     setRevoked(false);
     setError('');
@@ -268,7 +296,7 @@ export function usePublishDialogController({ language, isOpen, onClose, publish,
 
   return {
     language, isSignedIn, activeAccountId, dialogRef, urlRef, recoveryKeyRef,
-    result, publishing, expiry, setExpiry, recoveryBusy, revoked, copied,
+    result, publishing, expiry, setExpiry, allowedExpiries, policy, canPublish, recoveryBusy, revoked, copied,
     recoveryCopied, backupConfirmed, setBackupConfirmed, error, showLibrary, setShowLibrary,
     submitToGallery, setSubmitToGallery, afterPublish, unresolved,
     local, records, libraryAction, exposedKey, localRecords, canClose, close,

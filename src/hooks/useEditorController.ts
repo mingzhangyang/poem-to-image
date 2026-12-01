@@ -130,8 +130,8 @@ export function useEditorController(initial: EditorSessionInitialState) {
     canShare,
   } = useImageExporter(exportFormat, exportScale, exportScene, waitForSceneSettled);
 
-  const publishArtwork = (expiry: '7d' | '30d' | 'never' = 'never') =>
-    publishShareArtwork(createShareAssets, poem, expiry);
+  const publishArtwork = (expiry: '7d' | '30d' | 'never', getAuthorization: () => Promise<string | null>) =>
+    publishShareArtwork(createShareAssets, poem, expiry, getAuthorization);
 
   const handleDownload = async () => {
     try {

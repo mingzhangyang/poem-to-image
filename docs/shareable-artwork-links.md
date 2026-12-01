@@ -303,3 +303,8 @@ rollback, leaving all additive schema and existing links intact. Do not
 drop the columns, rewrite existing links, or delete R2 data. C3 adds site
 budgets, abuse controls and operational cost/health reporting; this PR does
 not promise provider bill data or a global storage cap.
+
+
+## R3-C2: quota-aware client
+
+The publish dialog waits for loaded authentication and verified signed-in entitlements; anonymous publishing defaults to and only offers 7d. Free and Creator defaults come from the API. Each publication and recovery retry captures the original account and expiry, obtains its current token immediately before POST, and never downgrades a signed-in failure to anonymous. The browser retains its existing durable ID/removal key, and idempotent claims remain available for existing/rolling-deploy clients. Quota rejections retain the capability and expose localized recovery actions; claim quotaRejected results are not reported as missing links. Account and Library display authoritative active counts and decimal bytes separately from private usage; unknown values are explicitly lower bounds. Old and over-limit content remains fully manageable. Usage is refreshed after account mutations and checkout. Public pricing shows storage and sharing benefits with rollout disclosure. Deploy 0013 and C1 Worker first, then this client; only an authorized operator may enable SHARE_QUOTAS_ENABLED after compatibility checks. C3 site budgets remain separate.
