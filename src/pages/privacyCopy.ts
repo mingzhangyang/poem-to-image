@@ -122,7 +122,7 @@ const en: PrivacyCopy = {
         },
         {
           label: "Cloudflare",
-          text: "Hosting, edge computing, D1 database and private R2 storage for public artwork snapshots"
+          text: "Hosting, edge computing, D1 database and private R2 storage for published artwork snapshots and explicitly saved editable projects"
         },
         {
           label: "Google Gemini",
@@ -273,7 +273,7 @@ const zhCN: PrivacyCopy = {
         },
         {
           label: "Cloudflare",
-          text: "托管、边缘计算、D1 数据库以及用于公开作品快照的私有 R2 存储"
+          text: "托管、边缘计算、D1 数据库以及用于公开作品快照和主动保存的可编辑项目的私有 R2 存储"
         },
         {
           label: "Google Gemini",
@@ -424,7 +424,7 @@ const zhTW: PrivacyCopy = {
         },
         {
           label: "Cloudflare",
-          text: "主機代管、邊緣運算、D1 資料庫以及用於公開作品快照的私有 R2 儲存空間"
+          text: "主機代管、邊緣運算、D1 資料庫以及用於公開作品快照和主動儲存的可編輯專案的私有 R2 儲存空間"
         },
         {
           label: "Google Gemini",

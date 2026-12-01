@@ -52,14 +52,13 @@ async function thumbnail(scene: Omit<CanvasExportScene, 'exportScale'>): Promise
 }
 
 async function prepareSnapshot(doc: EditorDocument, scene: Props['exportScene'], title: string, signal: AbortSignal) {
-  // The render and serialization may continue while a dialog is unmounted.
-  // Both own their own leases, so a timed-out optional render cannot lose
-  // source images that are still in use.
+  // Keep the captured images alive through serialization and optional preview
+  // work. A timed-out preview is abandoned and can never affect the save.
   const unpin = pinDraftAssetSnapshot(doc);
   try {
     const { scene: stored, assets } = await abortable(prepareStoredScene(doc), signal);
     const unpinPreview = pinDraftAssetSnapshot(doc);
-    const render = thumbnail(scene).finally(unpinPreview);
+    const render = thumbnail(scene);
     let timer: ReturnType<typeof setTimeout> | undefined;
     let preview: Blob | null = null;
     try {
@@ -68,6 +67,9 @@ async function prepareSnapshot(doc: EditorDocument, scene: Props['exportScene'],
       ]), signal);
     } finally {
       if (timer !== undefined) clearTimeout(timer);
+      // A timed-out optional render is abandoned, not allowed to retain a
+      // document's image URLs indefinitely. Its late failure is harmless.
+      unpinPreview();
     }
     return await abortable(encodeProjectSnapshot(stored, title, assets, preview), signal);
   } finally {
@@ -117,7 +119,7 @@ export function CloudProjectDialog({ language, editorDocument, exportScene, onRe
     try {
       await task(owner);
     } catch (caught) {
-      if (owner.isCurrent()) setError(caught);
+      if (owner.isCurrent()) setError(() => caught);
     } finally {
       clearTimeout(timer);
       if (operation.current === controller) {
@@ -127,7 +129,7 @@ export function CloudProjectDialog({ language, editorDocument, exportScene, onRe
     }
   };
 
-  const send = async (owner: CloudRequestOwner, attempt: SaveAttempt) => {
+  const send = async (owner: CloudRequestOwner, attempt: SaveAttempt, isRetry = false) => {
     requireCloudOwner(owner);
     // Keep exact bytes, even when a timeout or malformed acknowledgement
     // makes the server result unknowable. Never auto-rebase to a new head.
@@ -145,7 +147,7 @@ export function CloudProjectDialog({ language, editorDocument, exportScene, onRe
         && ['PROJECT_QUOTA_EXCEEDED', 'PROJECT_TOO_LARGE', 'INVALID_PROJECT_BUNDLE', 'PROJECT_RATE_LIMITED', 'PROJECT_SIGN_IN_REQUIRED'].includes(caught.message)) {
         // These HTTP rejections are definitive for this request; when this
         // was already an uncertain retry, keep its exact bytes for inspection.
-        if (pending === null) setPending(null);
+        if (!isRetry) setPending(null);
       }
       throw caught;
     }
@@ -164,7 +166,7 @@ export function CloudProjectDialog({ language, editorDocument, exportScene, onRe
       const bytes = await prepareSnapshot(doc, scene, projectName, owner.signal);
       requireCloudOwner(owner);
       await send(owner, {
-        id: target?.id ?? crypto.randomUUID(), baseRevision: target?.revision ?? 0, bytes, document: doc,
+        id: target?.id ?? crypto.randomUUID(), baseRevision: target?.revision ?? 0, title: projectName, bytes, document: doc,
       });
     });
   };
@@ -221,13 +223,13 @@ export function CloudProjectDialog({ language, editorDocument, exportScene, onRe
         {active && <p className="break-words text-sm text-(--app-muted)">{copy.active}: <strong className="text-(--app-ink)">{active.title}</strong></p>}
         <label className="block text-sm font-medium">
           {copy.name}
-          <input className="app-input mt-1 w-full" maxLength={120} value={name || (active ? active.title : '')}
-            placeholder={projectName} disabled={busy || !!pending} onChange={event => setName(event.target.value)} />
+          <input className="app-input mt-1 w-full" maxLength={120} value={name}
+            placeholder={projectName} disabled={busy} onChange={event => setName(event.target.value)} />
         </label>
         <div className="flex flex-wrap gap-2">
           {pending ? (
             <button type="button" className="app-button-primary min-h-11 flex-1 px-3 text-sm" disabled={busy}
-              onClick={() => { void run(owner => send(owner, pending)); }}>{copy.retry}</button>
+              onClick={() => { void run(owner => send(owner, pending, true)); }}>{copy.retry}</button>
           ) : (
             <button type="button" className="app-button-primary min-h-11 flex-1 px-3 text-sm" disabled={busy}
               onClick={() => save(false)}>{active ? copy.update : copy.save}</button>

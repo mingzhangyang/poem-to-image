@@ -143,7 +143,7 @@ export function useEditorSession(
 
   const customTemplates = useCustomTemplates({ isLoaded, isSignedIn, userId, getToken });
 
-  const { backgroundSelectionRevision, handleApplyTemplate, handleApplyCustomTemplate, customTemplateSaveForm } =
+  const { backgroundSelectionRevision, clearTemplateSelection, handleApplyTemplate, handleApplyCustomTemplate, customTemplateSaveForm } =
     useTemplateManager({
       editorDocument,
       applyEditorTemplate: editorCommands.applyTemplate,
@@ -180,9 +180,10 @@ export function useEditorSession(
 
   const [cloudResetRevision, setCloudResetRevision] = useState(0);
   const restoreCloudDocument = useCallback((document: EditorDocument) => {
+    clearTemplateSelection();
     editorCommands.restoreDocument(document);
     setCloudResetRevision(revision => revision + 1);
-  }, [editorCommands.restoreDocument]);
+  }, [clearTemplateSelection, editorCommands.restoreDocument]);
   const { canUndo, canRedo, handleUndo, handleRedo } = useEditorHistory({
     document: editorDocument,
     discreteRevision: backgroundSelectionRevision,

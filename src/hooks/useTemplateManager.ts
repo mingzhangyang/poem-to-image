@@ -114,8 +114,14 @@ export function useTemplateManager({
     [saveForm, handleSaveCustomTemplate],
   );
 
+  const clearTemplateSelection = useCallback(() => {
+    selectionIntentRef.current.invalidate();
+    customTemplates.clearActiveCustomTemplate();
+  }, [customTemplates.clearActiveCustomTemplate]);
+
   return {
     backgroundSelectionRevision,
+    clearTemplateSelection,
     handleApplyTemplate,
     handleApplyCustomTemplate,
     customTemplateSaveForm: {

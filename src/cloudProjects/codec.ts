@@ -6,6 +6,7 @@ import {
 import { hydrateStoredDraft, releaseDraftObjectUrls } from '../editorDraft/assetRegistry';
 import type { EditorDraftState } from '../editorDraft/format';
 import type { EditorDocument } from '../editorDocument';
+import { migrateLegacyTemplateBackground } from '../backgroundImageSource';
 
 function rasterMime(blob: Blob): ProjectAssetMime {
   const mime = blob.type.toLowerCase();
@@ -64,15 +65,25 @@ export async function encodeProjectSnapshot(
   return result;
 }
 
-async function verifyImage(blob: Blob, signal: AbortSignal): Promise<void> {
-  const url = URL.createObjectURL(blob);
+async function verifyImageUrl(url: string, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) throw new Error('PROJECT_REQUEST_ABORTED');
+  const image = new Image();
+  image.src = url;
   try {
-    const image = new Image();
-    image.src = url;
     await abortable(image.decode(), signal);
     if (!image.naturalWidth || !image.naturalHeight || image.naturalWidth > 8192 || image.naturalHeight > 8192) {
       throw new Error('INVALID_PROJECT_BUNDLE');
     }
+  } catch (error) {
+    if (signal.aborted) throw error;
+    throw new Error('INVALID_PROJECT_BUNDLE');
+  }
+}
+
+async function verifyImage(blob: Blob, signal: AbortSignal): Promise<void> {
+  const url = URL.createObjectURL(blob);
+  try {
+    await verifyImageUrl(url, signal);
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -101,6 +112,14 @@ export async function decodeProjectSnapshot(
   if (manifest.title !== expectedTitle || manifest.document.canvasWidth < 100
     || manifest.document.canvasHeight < 100 || manifest.document.canvasWidth > 4000
     || manifest.document.canvasHeight > 4000) throw new Error('INVALID_PROJECT_BUNDLE');
+  // Built-ins remain same-origin static assets, not uploads. Verify they
+  // still exist (including the existing legacy background path migration)
+  // before replacing a readable local draft with missing-image content.
+  const builtinUrls = new Set([
+    migrateLegacyTemplateBackground(manifest.document.background.backgroundImage),
+    ...manifest.document.decorations.logos.map(logo => logo.imageUrl),
+  ].filter((url): url is string => typeof url === 'string' && url.startsWith('/')));
+  for (const url of builtinUrls) await verifyImageUrl(url, signal);
   const assets = new Map<string, Blob>();
   for (const asset of manifest.assets) {
     if (signal.aborted) throw new Error('PROJECT_REQUEST_ABORTED');

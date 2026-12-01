@@ -38,3 +38,13 @@ test('untranslated policy languages use one complete English policy', () => {
     assert.equal(getPrivacyCopy(language), getPrivacyCopy('en'));
   }
 });
+
+test('all policy translations distinguish explicit private cloud saves from publication and local drafts', () => {
+  for (const [language, label] of [
+    ['en', 'Private cloud projects'], ['zh-CN', '私人云端作品'], ['zh-TW', '私人雲端作品'],
+  ] as const) {
+    const item = getPrivacyCopy(language).sections.flatMap(section => section.paragraphs).find(item => item.label === label);
+    assert.ok(item, language);
+    assert.match(item.text, /Cloudflare R2\/D1/);
+  }
+});

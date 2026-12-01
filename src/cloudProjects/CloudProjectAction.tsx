@@ -17,12 +17,12 @@ function AccountCloudAction(props: CloudEditorProps & { isAccountCurrent: () => 
   const label = labels[props.language];
   return (
     <>
-      <button type="button" aria-label={label} title={label} aria-haspopup="dialog"
+      <button type="button" aria-label={label} title={label} aria-haspopup="dialog" aria-expanded={open}
         onClick={() => { setVisited(true); setOpen(true); }}
         className="app-icon-button flex h-9 w-9 items-center justify-center rounded-full text-(--app-accent-700) lg:h-10 lg:w-10">
         <Cloud aria-hidden="true" size={17}/>
       </button>
-      {visited && <Suspense fallback={null}>
+      {visited && <Suspense fallback={open ? <span role="status" aria-label={label} className="px-1">…</span> : null}>
         <CloudProjectDialog {...props} isOpen={open} onClose={() => setOpen(false)} />
       </Suspense>}
     </>

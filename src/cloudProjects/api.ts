@@ -22,6 +22,7 @@ export interface CloudRequestOwner {
 export interface PendingProjectSave {
   id: string;
   baseRevision: number;
+  title: string;
   bytes: Uint8Array<ArrayBuffer>;
 }
 
@@ -103,7 +104,7 @@ export async function putCloudProject(owner: CloudRequestOwner, pending: Pending
   if (!record(result) || typeof result.replayed !== 'boolean') throw new Error('INVALID_PROJECT_RESPONSE');
   const project = parseCloudProject(result.project);
   if (project.id !== pending.id || project.revision !== pending.baseRevision + 1
-    || project.byteSize !== pending.bytes.byteLength) throw new Error('INVALID_PROJECT_RESPONSE');
+    || project.title !== pending.title || project.byteSize !== pending.bytes.byteLength) throw new Error('INVALID_PROJECT_RESPONSE');
   return project;
 }
 
