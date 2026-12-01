@@ -66,10 +66,12 @@ export function usePageMetadata({
 
     if (ogTitle) {
       upsertMetaByProperty('og:title', ogTitle);
+      upsertMetaByName('twitter:title', ogTitle);
     }
 
     if (ogDescription) {
       upsertMetaByProperty('og:description', ogDescription);
+      upsertMetaByName('twitter:description', ogDescription);
     }
 
     if (ogUrl) {

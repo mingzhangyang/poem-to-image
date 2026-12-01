@@ -20,3 +20,15 @@ Entry points: About, Account (also signed out), editor Settings, AI background
 controls and the onboarding pricing note. New editor navigation uses
 `EditorRouteLink` to retain draft departure protection. All eight interface
 locales include the disclosures; stale hard-coded onboarding prices are removed.
+
+## Initial document metadata
+
+`npm run build` generates `dist/pricing.html` from the built `dist/index.html`
+so the entry script, stylesheet and preload references stay in sync. Cloudflare
+Workers static assets serve that file at `/pricing` under the default HTML
+handling rules; no Worker route or additional client bundle is needed. The
+initial English title, description, canonical URL, and Open Graph/Twitter
+metadata identify the pricing page even when scripts are disabled. The client
+continues to localize page metadata; package prices still come from the API.
+`npm run verify:build` checks the raw HTTP response through the local Wrangler
+test harness, including the homepage and canonical redirects.
