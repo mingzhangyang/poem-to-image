@@ -2,6 +2,7 @@ import { CREATOR_EXPIRY_SQL } from '../db/creatorEntitlements';
 import type { WorkerEnv } from '../env';
 import { jsonResponse, methodNotAllowed } from '../http';
 import type { ShareExpiry } from './common';
+import { budgetAdmission, type ShareBudgets } from './budgets';
 
 export const FREE_SHARE_LIMIT = 10;
 export const CREATOR_SHARE_LIMIT = 100;
@@ -119,32 +120,28 @@ interface ShareIdentity {
 }
 
 export async function reserveShareAttempt(db: D1Database, a: Attempt, enforced: boolean,
-    identity: ShareIdentity, createNew: boolean): Promise<boolean> {
-  // Preserve the legacy concurrent retry protocol while the rollout switch is
-  // off. Even these attempts now have durable measured byte reservations.
-  if (!enforced) {
-    await db.prepare(`INSERT INTO shared_artwork_upload_attempts
-      (attempt_id, share_id, image_key, card_key, reserved_bytes) VALUES (?, ?, ?, ?, ?)`)
-      .bind(a.attempt, a.id, a.imageKey, a.cardKey, a.bytes).run();
-    return true;
-  }
+    identity: ShareIdentity, createNew: boolean, budgets: ShareBudgets): Promise<boolean> {
+  // Both rollout paths share the same atomic site gate. Only strict account
+  // policy excludes concurrent attempts for an existing matching ID.
+  const gate = budgetAdmission(budgets);
   const admission = db.prepare(`
     ${CTES}
-    INSERT INTO shared_artwork_upload_attempts (attempt_id, share_id, image_key, card_key, reserved_bytes)
-    SELECT ?3, ?2, ?4, ?5, ?6
+    INSERT INTO shared_artwork_upload_attempts (attempt_id, share_id, image_key, card_key, reserved_bytes, anonymous_upload)
+    SELECT ?3, ?2, ?4, ?5, ?6, CASE WHEN ?1 IS NULL THEN 1 ELSE 0 END
     WHERE (
       EXISTS (SELECT 1 FROM shared_artworks s WHERE s.id = ?2 AND s.owner_user_id IS ?1
-        AND s.share_policy_version = 1 AND s.delete_token_hash = ?7 AND s.content_fingerprint = ?8
+        AND (?11 = 0 OR s.share_policy_version = 1) AND s.delete_token_hash = ?7 AND s.content_fingerprint = ?8
         AND s.expiry_policy = ?9 AND s.published_at IS NULL AND s.revoked_at IS NULL
         AND (s.expires_at IS NULL OR s.expires_at > CURRENT_TIMESTAMP))
       OR (?10 = 1 AND NOT EXISTS (SELECT 1 FROM shared_artworks WHERE id = ?2))
     )
-      AND (?1 IS NOT NULL OR ?9 = '7d')
-      AND NOT EXISTS (SELECT 1 FROM shared_artwork_upload_attempts WHERE share_id = ?2 AND ${ACTIVE})
-      AND (?1 IS NULL OR EXISTS (SELECT 1 FROM limits, usage WHERE ${fits('?6')}))
+      AND (?11 = 0 OR (?1 IS NOT NULL OR ?9 = '7d'))
+      AND (?11 = 0 OR NOT EXISTS (SELECT 1 FROM shared_artwork_upload_attempts WHERE share_id = ?2 AND ${ACTIVE}))
+      AND (?11 = 0 OR ?1 IS NULL OR EXISTS (SELECT 1 FROM limits, usage WHERE ${fits('?6')}))
+      ${gate.sql}
     RETURNING attempt_id
   `).bind(a.userId, a.id, a.attempt, a.imageKey, a.cardKey, a.bytes,
-    identity.deleteHash, identity.fingerprint, identity.expiry, createNew ? 1 : 0);
+    identity.deleteHash, identity.fingerprint, identity.expiry, createNew ? 1 : 0, enforced ? 1 : 0, ...gate.bindings);
   // D1 meta.changes can include trigger writes to both budget ledgers.
   // Only the row returned by the guarded INSERT proves admission.
   if (!createNew) return (await admission.first<{ attempt_id: string }>())?.attempt_id === a.attempt;
@@ -159,11 +156,11 @@ export async function reserveShareAttempt(db: D1Database, a: Attempt, enforced: 
       (id, title, author, delete_token_hash, content_fingerprint, expiry_policy, expires_at, owner_user_id, share_policy_version)
     SELECT ?1, ?2, ?3, ?4, ?5, ?6,
       CASE ?6 WHEN '7d' THEN datetime('now', '+7 days') WHEN '30d' THEN datetime('now', '+30 days') ELSE NULL END,
-      ?7, 1
+      ?7, ?9
     WHERE EXISTS (SELECT 1 FROM shared_artwork_upload_attempts WHERE attempt_id = ?8 AND share_id = ?1)
     ON CONFLICT(id) DO NOTHING
   `).bind(a.id, identity.title, identity.author, identity.deleteHash, identity.fingerprint,
-    identity.expiry, a.userId, a.attempt);
+    identity.expiry, a.userId, a.attempt, enforced ? 1 : 0);
   const [result] = await db.batch<{ attempt_id: string }>([admission, create]);
   return result.results[0]?.attempt_id === a.attempt;
 }

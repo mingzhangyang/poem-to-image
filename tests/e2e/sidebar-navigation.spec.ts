@@ -176,6 +176,11 @@ test.describe('desktop navigation rail', () => {
     await expect(works).toHaveAttribute('href', '/library');
     await expect(gallery).toBeVisible();
     await expect(rail(page).getByRole('link')).toHaveCount(0);
+    const feedback = page.getByRole('link', { name: 'Help & feedback', exact: true });
+    await expect(feedback).toBeVisible();
+    await expect(feedback).toHaveAttribute('href', 'mailto:contact@inkpoem.com');
+    await feedback.focus();
+    await expect(feedback).toBeFocused();
     const galleryBox = (await gallery.boundingBox())!;
     const settingsBox = (await tab(page, 'Settings').boundingBox())!;
     expect(galleryBox.x + galleryBox.width).toBeLessThanOrEqual(72);
@@ -427,7 +432,8 @@ test.describe('mobile dock and More menu', () => {
     const menu = page.getByRole('dialog', { name: 'More', exact: true });
     await expect(menu).toBeVisible();
     await expect(more).toHaveAttribute('aria-expanded', 'true');
-    await expect(menu.getByRole('listitem')).toHaveText(['Canvas', 'Elements', 'My Works', 'Public gallery', 'Settings']);
+    await expect(menu.getByRole('listitem')).toHaveText(['Canvas', 'Elements', 'My Works', 'Public gallery', 'Settings', 'Help & feedback']);
+    await expect(menu.getByRole('link', { name: 'Help & feedback', exact: true })).toHaveAttribute('href', 'mailto:contact@inkpoem.com');
     await menu.getByRole('button', { name: 'Close controls' }).click();
     await expect(drawer).toBeHidden();
 

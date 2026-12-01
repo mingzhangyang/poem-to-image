@@ -29,7 +29,7 @@ test('standalone schema agrees with actual numbered D1 migrations for billing an
   const schema = schemaDatabase();
   const migration = migrationsDatabase();
   try {
-    for (const table of ['orders', 'shared_artworks', 'shared_artwork_upload_attempts', 'share_reports', 'gallery_notifications', 'private_projects', 'private_project_objects', 'private_project_gc_state']) {
+    for (const table of ['orders', 'shared_artworks', 'shared_artwork_upload_attempts', 'share_reports', 'gallery_notifications', 'private_projects', 'private_project_objects', 'private_project_gc_state', 'share_budget_days', 'share_storage_budget', 'share_weekly_reports']) {
       assert.deepEqual(columns(schema, table), columns(migration, table),
         table + ' must have identical columns when initialized from schema.sql or migrations');
     }

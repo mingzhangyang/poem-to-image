@@ -5,6 +5,7 @@ import { Check, CreditCard, Loader2 } from 'lucide-react';
 import { PageHeader, PageBackLink } from './PageHeader';
 import { useLang } from '../hooks/useLang';
 import { usePageMetadata } from '../hooks/usePageMetadata';
+import { SUPPORT_EMAIL, SUPPORT_MAILTO } from '../support';
 import { useBillingPackages } from '../hooks/useBillingPackages';
 import { formatBillingPackagePrice } from '../billingPackages';
 import { CREDIT_COST } from '../types/billing';
@@ -133,7 +134,7 @@ export function PricingPage() {
           <p className="text-sm leading-relaxed text-(--app-muted)">{t('pricingGenerationRules')}</p>
           <p className="text-sm leading-relaxed text-(--app-muted)">{t('pricingLeavingRules')}</p>
           <p className="text-sm leading-relaxed text-(--app-muted)">{t('pricingQuestions')}{' '}
-            <a href="mailto:contact@inkpoem.com" className="app-accent-link underline underline-offset-2 break-all">contact@inkpoem.com</a>
+            <a href={SUPPORT_MAILTO} className="app-accent-link underline underline-offset-2 break-all">{SUPPORT_EMAIL}</a>
           </p>
         </section>
       </main>

@@ -5,6 +5,9 @@ import { routeAccountShares } from '../../worker/accountShares';
 import type { WorkerEnv } from '../../worker/env';
 import { shareEntitlements } from '../../worker/shares/quotas';
 import { measureLegacyShareBytes } from '../../worker/shares/measure';
+import { readBudgetUsage, readShareBudgets } from '../../worker/shares/budgets';
+import { readShareHealth, advanceShareInventory } from '../../worker/shares/budgetHealth';
+import { publicationNetworkHash } from '../../worker/shares/network';
 import { createPendingStripeOrder, ensureUser, fulfillStripeOrder } from '../../worker/db';
 
 const ORIGIN = 'https://inkpoem.test';
@@ -659,8 +662,8 @@ describe('R3-C1 public share quotas (enabled)', () => {
     await env.DB.prepare("DELETE FROM rate_limits WHERE key LIKE 'publish:%'").run();
   });
 
-  // Model the extra D1 writes introduced by 0014 without adding that migration
-  // to this compatibility release. Existing tests exercise the 0013 schema.
+  // Retain the compatibility release's extra-trigger regressions on the
+  // migrated schema as well; the real budget triggers remain active.
   it.each([true, false])('publishes, retries and measures with trigger writes (quotas=%s)', async (enforced) => {
     const config = { ...env, SHARE_QUOTAS_ENABLED: enforced ? 'true' : 'false' } as WorkerEnv;
     const owner = user(), fresh = makeCredentials(), retry = makeCredentials();
@@ -898,5 +901,184 @@ describe('R3-C1 public share quotas (enabled)', () => {
     expect(await readUsage(owner)).toMatchObject({ tier: 'free', shareCount: 10, reservedCount: 0, usedBytes: 1000 });
     expect(await env.DB.prepare('SELECT published_at FROM shared_artworks WHERE id = ?').bind(creds.id).first())
       .toMatchObject({ published_at: null });
+  });
+});
+
+
+describe('R3-C3 site-wide public share governance', () => {
+  const size = png().byteLength + jpeg().byteLength;
+  const configured = (overrides: Partial<WorkerEnv> = {}) => ({
+    ...env, SHARE_QUOTAS_ENABLED: 'true', SHARE_NETWORK_HOURLY_LIMIT: '100', SHARE_NETWORK_DAILY_LIMIT: '100',
+    ...overrides,
+  }) as WorkerEnv;
+  const request = (creds: TestCredentials, address = '2001:db8:aa:bb::1') => {
+    const body = form('Budget test', 'Poet', creds);
+    body.set('expiry', '7d');
+    return new Request(ORIGIN + '/api/shares', { method: 'POST', headers: { 'CF-Connecting-IP': address }, body });
+  };
+  const create = (config: WorkerEnv, creds = makeCredentials(), owner: string | null = null, address?: string) =>
+    publishShare(request(creds, address), config, owner);
+  beforeEach(async () => {
+    // The Worker test runtime can retain storage across cases. Site-wide
+    // budgets must not inherit legacy/unknown bytes or R2 objects seeded by
+    // earlier tests. Delete test fixtures through the real ledger triggers.
+    for (;;) {
+      const { objects } = await env.ARTWORKS.list({ prefix: 'shares/', limit: 1000 });
+      if (!objects.length) break;
+      await env.ARTWORKS.delete(objects.map(object => object.key));
+    }
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM share_reports'),
+      env.DB.prepare('DELETE FROM gallery_notifications'),
+      env.DB.prepare('DELETE FROM shared_artwork_upload_attempts'),
+      env.DB.prepare('DELETE FROM shared_artworks'),
+      // Enforce caps from the first complete UTC day after migration.
+      env.DB.prepare("UPDATE share_storage_budget SET started_day = date('now', '-1 day') WHERE id = 1"),
+      env.DB.prepare("DELETE FROM share_budget_days"),
+      env.DB.prepare("DELETE FROM rate_limits WHERE key LIKE 'publish:%'"),
+    ]);
+    expect(await readBudgetUsage(env.DB)).toMatchObject({
+      published_bytes: 0, published_unknown: 0, attempt_bytes: 0, attempt_unknown: 0,
+    });
+  });
+
+  it('admits at most one concurrent upload across accounts at the final daily slot', async () => {
+    const config = configured({ SHARE_DAILY_SHARE_LIMIT: '1' });
+    const a = makeCredentials(), b = makeCredentials();
+    const results = await Promise.all([create(config, a, 'budget-a'), create(config, b, 'budget-b')]);
+    expect(results.map(response => response.status).sort()).toEqual([201, 429]);
+    const denied = results.find(response => response.status === 429)!;
+    expect(await denied.json()).toMatchObject({ code: 'SHARE_DAILY_BUDGET_EXCEEDED' });
+    expect(Number(denied.headers.get('Retry-After'))).toBeGreaterThan(0);
+    expect(await readBudgetUsage(env.DB)).toMatchObject({ upload_attempts: 1, upload_bytes: size, published_count: 1, anonymous_attempts: 0 });
+    const rejected = results[0].status === 429 ? a : b;
+    expect(await env.DB.prepare('SELECT id FROM shared_artworks WHERE id = ?').bind(rejected.id).first()).toBeNull();
+    const winner = results[0].status === 201 ? a : b;
+    const owner = results[0].status === 201 ? 'budget-a' : 'budget-b';
+    // Successful trigger-backed admission/finalization must not leak attempts.
+    expect(await env.DB.prepare('SELECT attempt_id FROM shared_artwork_upload_attempts WHERE share_id IN (?, ?)')
+      .bind(a.id, b.id).first()).toBeNull();
+    expect(await readBudgetUsage(env.DB)).toMatchObject({ published_bytes: size, attempt_bytes: 0 });
+    expect((await create(config, winner, owner)).status).toBe(200);
+    expect(await readBudgetUsage(env.DB)).toMatchObject({ upload_attempts: 1, upload_bytes: size });
+  });
+
+  it('enforces anonymous byte/count budgets even during account-quota rollout', async () => {
+    const config = configured({ SHARE_QUOTAS_ENABLED: 'false', SHARE_ANONYMOUS_DAILY_LIMIT: '1',
+      SHARE_ANONYMOUS_DAILY_BYTES: String(size), SHARE_DAILY_UPLOAD_BYTES: String(size * 2) });
+    expect((await create(config)).status).toBe(201);
+    const rejected = makeCredentials();
+    expect(await (await create(config, rejected)).json()).toMatchObject({ code: 'SHARE_DAILY_BUDGET_EXCEEDED' });
+    expect(await env.DB.prepare('SELECT id FROM shared_artworks WHERE id = ?').bind(rejected.id).first()).toBeNull();
+    expect((await create(config, makeCredentials(), 'registered')).status).toBe(201);
+    expect(await (await create(config, makeCredentials(), 'registered')).json()).toMatchObject({ code: 'SHARE_DAILY_BUDGET_EXCEEDED' });
+    expect(await readBudgetUsage(env.DB)).toMatchObject({ upload_attempts: 2, anonymous_attempts: 1, anonymous_bytes: size, upload_bytes: size * 2 });
+  });
+
+  it('atomically limits concurrent physical storage reservations and releases only after deletion', async () => {
+    const baseline = await readBudgetUsage(env.DB);
+    expect(baseline.published_unknown + baseline.attempt_unknown).toBe(0);
+    const config = configured({ SHARE_TOTAL_STORAGE_BYTES: String(baseline.published_bytes + baseline.attempt_bytes + size) });
+    const a = makeCredentials(), b = makeCredentials();
+    const results = await Promise.all([create(config, a), create(config, b)]);
+    expect(results.map(response => response.status).sort()).toEqual([201, 503]);
+    expect(await results.find(response => response.status === 503)!.json()).toMatchObject({ code: 'SHARE_STORAGE_BUDGET_EXCEEDED' });
+    const winner = results[0].status === 201 ? a : b;
+    const after = await readBudgetUsage(env.DB);
+    expect(after.published_bytes - baseline.published_bytes).toBe(size);
+    expect(after.attempt_bytes).toBe(baseline.attempt_bytes);
+    // Logical revocation is immediate; failed physical deletion is still debt.
+    await env.DB.prepare("UPDATE shared_artworks SET revoked_at = CURRENT_TIMESTAMP WHERE id = ?").bind(winner.id).run();
+    expect(await (await create(config)).json()).toMatchObject({ code: 'SHARE_STORAGE_BUDGET_EXCEEDED' });
+    expect(await readShareHealth(env.DB, 24)).toMatchObject({ cleanupBytes: size, ledgerMismatch: 0 });
+    expect(await pruneRevokedShareAssets(config)).toBeGreaterThanOrEqual(1);
+    expect((await readBudgetUsage(env.DB)).published_bytes).toBe(baseline.published_bytes);
+    expect((await create(config)).status).toBe(201);
+    expect(await readShareHealth(env.DB, 24)).toMatchObject({ ledgerMismatch: 0 });
+  });
+
+  it('charges failed uploads against daily limits and retains orphan reservations until successful cleanup', async () => {
+    const baseline = await readBudgetUsage(env.DB);
+    const creds = makeCredentials();
+    const config = configured({ SHARE_TOTAL_STORAGE_BYTES: String(baseline.published_bytes + baseline.attempt_bytes + size),
+      SHARE_DAILY_UPLOAD_BYTES: String(size * 2) });
+    const failing = { ...config, ARTWORKS: {
+      async put(key: string, bytes: ArrayBuffer) {
+        await env.ARTWORKS.put(key, bytes);
+        throw new Error('Ambiguous PUT failure');
+      },
+      delete: async () => { throw new Error('R2 cleanup outage'); },
+    } } as unknown as WorkerEnv;
+    expect((await create(failing, creds)).status).toBe(502);
+    const failed = await readBudgetUsage(env.DB);
+    expect(failed.attempt_bytes - baseline.attempt_bytes).toBe(size);
+    expect(failed.upload_bytes).toBe(size);
+    expect(await (await create(config)).json()).toMatchObject({ code: 'SHARE_STORAGE_BUDGET_EXCEEDED' });
+    await env.DB.prepare("UPDATE shared_artwork_upload_attempts SET created_at = datetime('now', '-2 hours') WHERE share_id = ?").bind(creds.id).run();
+    expect(await pruneOrphanedShareAttempts(config)).toBeGreaterThanOrEqual(1);
+    expect((await readBudgetUsage(env.DB)).attempt_bytes).toBe(baseline.attempt_bytes);
+    expect((await create(config, creds)).status).toBe(201);
+    expect(await env.DB.prepare('SELECT attempt_id FROM shared_artwork_upload_attempts WHERE share_id = ?')
+      .bind(creds.id).first()).toBeNull();
+    expect((await readBudgetUsage(env.DB)).upload_bytes).toBe(size * 2);
+    expect(await (await create(config)).json()).toMatchObject({ code: 'SHARE_DAILY_BUDGET_EXCEEDED' });
+  });
+
+  it('preserves existing reads, replay and deletion while publication is paused', async () => {
+    const creds = makeCredentials();
+    expect((await create(configured(), creds)).status).toBe(201);
+    const paused = configured({ SHARE_PUBLISH_PAUSED: 'true' });
+    expect((await create(paused, creds)).status).toBe(200);
+    const denied = makeCredentials();
+    expect(await (await create(paused, denied)).json()).toMatchObject({ code: 'SHARE_PUBLISH_PAUSED' });
+    expect(await env.DB.prepare('SELECT id FROM shared_artworks WHERE id = ?').bind(denied.id).first()).toBeNull();
+    expect((await SELF.fetch(ORIGIN + '/s/' + creds.id)).status).toBe(200);
+    expect((await SELF.fetch(ORIGIN + '/api/shares/' + creds.id, {
+      method: 'DELETE', headers: { 'X-Share-Delete-Token': creds.deleteToken },
+    })).status).toBe(200);
+    expect((await SELF.fetch(ORIGIN + '/s/' + creds.id)).status).toBe(404);
+  });
+
+  it('fails closed on unknown physical bytes, incomplete UTC day and malformed config', async () => {
+    const creds = makeCredentials();
+    expect((await create(configured(), creds)).status).toBe(201);
+    await env.DB.prepare('UPDATE shared_artworks SET storage_bytes = NULL WHERE id = ?').bind(creds.id).run();
+    const cap = configured({ SHARE_TOTAL_STORAGE_BYTES: '999999999' });
+    expect(await (await create(cap)).json()).toMatchObject({ code: 'SHARE_STORAGE_BUDGET_EXCEEDED' });
+    expect(await measureLegacyShareBytes(cap, 100)).toBeGreaterThanOrEqual(1);
+    expect((await create(cap)).status).toBe(201);
+    await env.DB.prepare("UPDATE share_storage_budget SET started_day = date('now') WHERE id = 1").run();
+    expect(await (await create(configured({ SHARE_DAILY_SHARE_LIMIT: '100' }))).json()).toMatchObject({ code: 'SHARE_BUDGET_WARMING_UP' });
+    expect(await (await create(configured({ SHARE_DAILY_SHARE_LIMIT: '1e6' }))).json()).toMatchObject({ code: 'SHARE_BUDGET_UNAVAILABLE' });
+    expect(() => readShareBudgets(configured({ SHARE_PUBLISH_PAUSED: 'yes' }))).toThrow();
+  });
+
+  it('groups IPv6 /64 addresses for every real upload and stores only keyed identifiers', async () => {
+    const config = configured({ SHARE_NETWORK_HOURLY_LIMIT: '1' });
+    const secret = config.SHARE_REPORT_SECRET!;
+    expect(await publicationNetworkHash(secret, '2001:db8:aa:bb::1', 'publish'))
+      .toBe(await publicationNetworkHash(secret, '2001:0DB8:00AA:00BB::99', 'publish'));
+    expect(await publicationNetworkHash(secret, '2001:db8:aa:bb::1', 'publish'))
+      .not.toBe(await publicationNetworkHash(secret, '2001:db8:aa:bb::1', 'cancel'));
+    const creds = makeCredentials();
+    expect((await create(config, creds, null, '2001:db8:aa:bb::1')).status).toBe(201);
+    expect((await create(config, creds, null, '2001:db8:aa:bb::99')).status).toBe(200);
+    expect((await create(config, makeCredentials(), null, '2001:db8:aa:bb::99')).status).toBe(429);
+    expect((await create(config, makeCredentials(), null, '2001:db8:aa:bc::1')).status).toBe(201);
+    const keys = await env.DB.prepare("SELECT key FROM rate_limits WHERE key LIKE 'publish:%'").all<{ key: string }>();
+    expect(keys.results.every(row => /^publish:(hour|day):[a-f0-9]{64}$/.test(row.key))).toBe(true);
+  });
+
+  it('inventory counts actual objects without rewriting or deleting them', async () => {
+    const creds = makeCredentials();
+    expect((await create(configured(), creds)).status).toBe(201);
+    await env.DB.prepare('UPDATE share_storage_budget SET inventory_completed_at = NULL WHERE id = 1').run();
+    await advanceShareInventory(configured());
+    const inventory = await env.DB.prepare('SELECT inventory_completed_bytes, inventory_completed_objects FROM share_storage_budget WHERE id = 1')
+      .first<{ inventory_completed_bytes: number; inventory_completed_objects: number }>();
+    expect(inventory?.inventory_completed_bytes).toBeGreaterThanOrEqual(size);
+    expect(inventory?.inventory_completed_objects).toBeGreaterThanOrEqual(2);
+    expect((await SELF.fetch(ORIGIN + '/s/' + creds.id)).status).toBe(200);
+    expect(await readShareHealth(env.DB, 24)).toMatchObject({ ledgerMismatch: 0 });
   });
 });

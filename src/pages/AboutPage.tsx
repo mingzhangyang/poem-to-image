@@ -4,6 +4,7 @@ import { Logo } from '../components/logo';
 import { PageHeader, PageBackLink } from './PageHeader';
 import { useLang } from '../hooks/useLang';
 import { usePageMetadata } from '../hooks/usePageMetadata';
+import { SUPPORT_MAILTO } from '../support';
 
 function FeatureCard({ icon, title, description }: { icon: import('react').ReactNode; title: string; description: string }) {
   return (
@@ -118,7 +119,7 @@ export function AboutPage() {
           <Link to="/pricing" className="app-accent-link hover:underline">{t('pricing')}</Link>
           <Link to="/privacy" className="app-accent-link hover:underline">{t('privacyPolicy')}</Link>
           <Link to="/account" className="app-accent-link hover:underline">{t('account')}</Link>
-          <a href="mailto:contact@inkpoem.com" className="app-accent-link hover:underline">{t('contact')}</a>
+          <a href={SUPPORT_MAILTO} className="app-accent-link hover:underline">{t('contact')}</a>
         </section>
 
       </main>

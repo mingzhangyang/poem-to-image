@@ -604,6 +604,8 @@ const de: TranslationMessages = {
     poweredByStripeDesc: "Zahlungsabwicklung",
     poweredByReactDesc: "Frontend-Framework",
     contact: "Kontakt",
+    helpFeedback: "Hilfe & Feedback",
+    feedbackHint: "Melde ein Problem, schlage eine Funktion vor oder bitte per E-Mail um Hilfe.",
     allRightsReserved: "Alle Rechte vorbehalten.",
     signInToManage: "Melde dich an, um dein Konto zu verwalten",
     signInForCredits: "Zugang zu Credits, Kaufhistorie und mehr.",

@@ -1,7 +1,8 @@
 import { ElementSelectionContext } from '../elementSelection';
 import { Suspense, lazy, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Ellipsis, X } from 'lucide-react';
+import { Ellipsis, MessageSquare, X } from 'lucide-react';
+import { SUPPORT_MAILTO } from '../support';
 import { EditorRouteLink } from './sidebar/EditorRouteLink';
 import type { SidebarPanel, SidebarProps } from '../types';
 import { ContentPanel } from './sidebar/ContentPanel';
@@ -198,6 +199,13 @@ export function Sidebar({
             </li>
           ))}
           {moreButton('settings')}
+          <li>
+            <a href={SUPPORT_MAILTO}
+              className="app-nav-item flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium">
+              <MessageSquare aria-hidden="true" className="h-5 w-5 shrink-0 text-(--app-accent-600)" />
+              <span>{t('helpFeedback')}</span>
+            </a>
+          </li>
         </ul>
       </section>
     </div>

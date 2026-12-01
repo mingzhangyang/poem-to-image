@@ -196,13 +196,18 @@ for (const compact of [false, true]) {
     await expect(main.getByRole('heading', { name: 'Account', level: 1, exact: true })).toBeVisible();
     await expect(main).toHaveCSS('max-width', '672px');
     const panels = main.locator('section.app-panel-surface');
-    await expect(panels).toHaveCount(7);
-    // Assert all seven populated surfaces rather than accepting the sign-in prompt.
+    await expect(panels).toHaveCount(8);
+    // Assert all eight populated surfaces, including the new feedback panel.
     for (const panel of await panels.all()) {
       await expect(panel).toBeVisible();
       await expect(panel).toHaveCSS('border-top-left-radius', '12px');
       await expect(panel).toHaveCSS('background-color', 'rgb(255, 253, 248)');
     }
+    const feedback = main.getByRole('region', { name: 'Help & feedback', exact: true });
+    await expect(feedback).toBeVisible();
+    const email = feedback.getByRole('link', { name: 'contact@inkpoem.com', exact: true });
+    await expect(email).toBeVisible();
+    await expect(email).toHaveAttribute('href', 'mailto:contact@inkpoem.com');
     const profile = panels.filter({ has: page.getByRole('heading', { name: 'Profile', level: 2, exact: true }) });
     await expect(profile).toBeVisible();
     const creator = main.getByRole('region', { name: 'Creator benefits', exact: true });

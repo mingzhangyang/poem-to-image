@@ -16,6 +16,20 @@ export type WorkerEnv = Omit<Env, 'GALLERY_REVIEW_EMAIL' | 'GALLERY_EMAIL_FROM' 
   PRIVATE_PROJECTS?: R2Bucket;
   /** Enable only after quota-aware clients and migration 0013 are deployed. */
   SHARE_QUOTAS_ENABLED?: string;
+  SHARE_PUBLISH_PAUSED?: string;
+  SHARE_DAILY_SHARE_LIMIT?: string;
+  SHARE_DAILY_UPLOAD_BYTES?: string;
+  SHARE_ANONYMOUS_DAILY_LIMIT?: string;
+  SHARE_ANONYMOUS_DAILY_BYTES?: string;
+  SHARE_TOTAL_STORAGE_BYTES?: string;
+  SHARE_NETWORK_HOURLY_LIMIT?: string;
+  SHARE_NETWORK_DAILY_LIMIT?: string;
+  SHARE_BUDGET_ALERT_PERCENT?: string;
+  SHARE_CLEANUP_ALERT_HOURS?: string;
+  SHARE_BUDGET_ALERT_EMAIL?: string;
+  /** Weekly summary reuses the configured gallery email recipient. Set false to opt out. */
+  SHARE_WEEKLY_SUMMARY_EMAIL?: string;
+  SHARE_INVENTORY_ENABLED?: string;
   GALLERY_REVIEW_EMAIL?: SendEmail;
   GALLERY_EMAIL_FROM?: string;
   GALLERY_EMAIL_TO?: string;

@@ -613,6 +613,8 @@ const en = {
     poweredByStripeDesc: "Payment processing",
     poweredByReactDesc: "Frontend framework",
     contact: "Contact",
+    helpFeedback: "Help & feedback",
+    feedbackHint: "Report a problem, suggest a feature, or ask for help by email.",
     allRightsReserved: "All rights reserved.",
     signInToManage: "Sign in to manage your account",
     signInForCredits: "Access credits, purchase history, and more.",

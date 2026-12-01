@@ -604,6 +604,8 @@ const zhTW: TranslationMessages = {
     poweredByStripeDesc: "支付處理",
     poweredByReactDesc: "前端框架",
     contact: "聯絡我們",
+    helpFeedback: "幫助與意見回饋",
+    feedbackHint: "透過電子郵件回報問題、提出功能建議或尋求協助。",
     allRightsReserved: "版權所有。",
     signInToManage: "登入以管理你的帳戶",
     signInForCredits: "存取積分、購買記錄等功能。",

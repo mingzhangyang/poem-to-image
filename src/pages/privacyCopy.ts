@@ -70,7 +70,7 @@ const en: PrivacyCopy = {
         },
         {
           label: "Publishing abuse protection",
-          text: "We use a hashed, pseudonymous network address identifier for temporary per-hour and per-day publishing rate limits; expired counters are periodically deleted."
+          text: "We use a secret-keyed, pseudonymous network identifier (IPv4 address or IPv6 /64 prefix) for temporary publishing and unknown-link cancellation rate limits; expired counters are periodically deleted. Aggregate daily upload counts, storage sizes and sampled publication outcomes are used for capacity control and weekly operational reporting and retained for up to 90 days. We do not store raw network addresses in these counters."
         }
       ]
     },
@@ -221,7 +221,7 @@ const zhCN: PrivacyCopy = {
         },
         {
           label: "防止发布滥用",
-          text: "我们使用经过哈希处理的假名化网络地址标识符，对发布操作实施临时的每小时及每日频率限制；过期的计数记录会定期删除。"
+          text: "我们使用密钥计算的假名化网络标识符（IPv4 地址或 IPv6 /64 前缀），对发布和未知链接取消操作实施临时频率限制；过期计数定期删除。全站容量控制和每周运营汇总使用每日上传数量、存储大小及抽样发布结果的汇总统计，保留最多 90 天。计数中不存储原始网络地址。"
         }
       ]
     },
@@ -372,7 +372,7 @@ const zhTW: PrivacyCopy = {
         },
         {
           label: "防止發佈濫用",
-          text: "我們使用經過雜湊處理的假名化網路位址識別碼，對發佈操作實施暫時的每小時及每日頻率限制；過期的計數紀錄會定期刪除。"
+          text: "我們使用密鑰計算的假名化網路識別碼（IPv4 位址或 IPv6 /64 前綴），對發佈和未知連結取消操作實施暫時頻率限制；過期計數定期刪除。全站容量控制與每週營運摘要使用每日上傳數量、儲存大小及抽樣發布結果的彙總統計，保留最多 90 天。計數中不儲存原始網路位址。"
         }
       ]
     },
