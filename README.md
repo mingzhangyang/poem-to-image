@@ -33,7 +33,7 @@ Provider prices are in USD and exclude infrastructure and payment-processing cos
 
 ## Credit Packages
 
-The public [pricing page](https://inkpoem.com/pricing) explains free tools, one-time purchases, provider credit usage and generation failure handling. It reads package prices from the billing API; see [pricing implementation](docs/pricing.md). Creator R1 adds 12-month purchase-based benefits and 200 cloud templates (50 for free accounts). R2 implements private editable cloud projects with server-enforced account quotas; deployment requires the dedicated private R2 bucket and D1 migration 0011 described in [private cloud project setup](docs/private-cloud-projects.md). Historical revisions (R3) and commercial presentation changes (R4) remain future work; see the [Creator roadmap](docs/creator-entitlements-and-cloud-studio-plan.md).
+The public [pricing page](https://inkpoem.com/pricing) explains free tools, one-time purchases, provider credit usage and generation failure handling. It reads package prices from the billing API; see [pricing implementation](docs/pricing.md). Creator R1 adds 12-month purchase-based benefits and 200 cloud templates (50 for free accounts). R2 implements private editable cloud projects with server-enforced account quotas; deployment requires the dedicated private R2 bucket and D1 migration 0011 described in [private cloud project setup](docs/private-cloud-projects.md). R3-A adds the history backend and migration 0012; the user-facing history browser (R3-B) and commercial presentation changes (R4) remain future work; see the [Creator roadmap](docs/creator-entitlements-and-cloud-studio-plan.md).
 
 | Package | Credits | Price |
 |---|---|---|

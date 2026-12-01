@@ -1,4 +1,4 @@
-# R2 — private editable project storage
+# R2/R3 — private editable project storage
 
 R2-A provides the backend foundation. R2-B connects signed-in editor save,
 open and save-as-copy through a compact Cloud projects dialog. R2-C adds
@@ -86,8 +86,8 @@ signature and dimension checks. Full codec decode is a client responsibility.
 D1 records the head, revision, exact bundle byte count, digest and asset byte
 ranges; R2 holds document and materials together. Range reads avoid storing
 a duplicate thumbnail or downloading the complete bundle just to preview it.
-R2-A retains only the current revision. R3 will need to extend the quota
-accounting and retention model before keeping historical revisions.
+R3-A retains historical revisions in the same object table; every saved object
+is still a complete immutable bundle. See the R3-A contract below.
 
 ## Quota and failure semantics
 
@@ -95,8 +95,8 @@ Initial decimal quotas: free 5 projects / 50,000,000 bytes; Creator 50 /
 500,000,000 bytes. Reuse R1's verified fulfilled-order expiry SQL at both
 reservation and commit. Count the exact whole binary snapshot (document,
 assets, thumbnail and framing). Public shares and custom templates are separate.
-Existing projects remain readable/deletable after expiry; equal/smaller
-replacements remain permitted, no new project or expansion when over quota.
+Existing projects and history remain readable/deletable after expiry;
+non-growing replacements remain permitted, no new project or expansion when over quota.
 
 A conditional D1 INSERT reserves the exact bytes before uploading. One pending
 write per account serializes saves across devices. An atomic D1 batch switches
@@ -197,3 +197,56 @@ before release. No production provisioning is performed by this code change.
   Failure is not zero usage; checkout return refreshes usage and R1 benefits.
   Project count and byte caps remain enforced on the server. No migration,
   R2 binding, price change, automatic sync or historical revision UI.
+
+## R3-A version API and retention
+
+R3-A extends the existing private-project API without changing the R2 current
+revision contract. R3-B adds the history browser and confirmation UI; do not
+market history as a completed user-facing benefit until then.
+
+| Method and path under /api/me/projects/:id | Contract |
+| --- | --- |
+| GET /versions | versions, newest first, each with project metadata and isCurrent; updatedAt is the save time |
+| GET /versions/:revision/snapshot | exact retained bundle, same binary headers as current snapshot |
+| GET /versions/:revision/assets/:assetId | authenticated asset range, including thumbnail if present |
+| POST /versions/:revision/restore | X-Project-Revision: current head; copy selected historical bundle as a new monotonically increasing head; returns project and replayed |
+| DELETE /versions/:revision | X-Project-Revision: current head; retire only a historical revision, returns deleted: true |
+
+All routes use the verified owner and live project. A stale head or pending
+write is a conflict; current revision cannot be deleted via version DELETE.
+Missing/evicted history is 404. Explicit restores are normal copy-on-write
+saves: the source is validated and hashed, must still exist at reservation,
+and is protected from deletion while pending. A retry with the same base and
+source returns the already-committed head while it remains current, including
+when the source itself was rolled out. Older retries never rebase. Viewing
+history does not change the cloud head or the local draft.
+
+Free accounts save only the latest revision; Creator keeps the current plus
+the four most recent historical revisions. At the sixth effective save only
+the oldest history is retired. On expiry, already retained historical
+revisions remain untouched; a subsequent free save replaces the current
+without adding it to history. Re-upgrading resumes normal rolling retention.
+No additional history is evicted to meet quota. Usage includes every retained
+full bundle; versionCount is total retained revisions and versionLimit is the
+current per-project policy, not a clamp on grandfathered history. Reserved
+and cleanup bytes stay separate. Over-limit accounts can read, delete and
+restore when the replacement does not grow retained usage.
+
+Migration 0012_private_project_versions.sql rebuilds the private object table
+to add history state, an in-transaction retention decision, and restore-source
+revision metadata. The existing current object save timestamp is backfilled
+from the project head; pending/garbage age and all R2 keys are preserved.
+No extra bucket or data upload is required. Back up D1, apply migration 0012
+after 0011 and deploy the R3-A Worker together; briefly quiesce private writes
+during rollout. Do not roll back to R2 writer code after retaining history:
+it does not account for history or delete it with a whole project. Disable
+private writes or roll forward with a history-aware fix instead. Never drop
+retained objects or reverse the migration to roll back application code.
+
+The D1 commit batch freezes the tier at the quota recheck, changes the head,
+marks the former current as history, retires only the policy-selected rows
+and promotes the reserved object. All changes commit or roll back together.
+Garbage is terminal; existing cleanup and orphan sweep recognize tracked
+history rows and only remove garbage/untracked objects. Deleting a whole
+project retires both current and history in the same tombstone transaction.
+The private snapshot envelope and editor/local IndexedDB contracts are unchanged.
