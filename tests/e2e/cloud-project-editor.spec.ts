@@ -97,7 +97,11 @@ test('manual cloud save, exact retry, conflict copy and complete private snapsho
   });
 
   await page.goto('/');
-  await editTitle(page, 'Cloud original');
+  // Truncating the fallback project name at 120 code units must not leave a
+  // trailing space that the server strips from its acknowledged title.
+  const originalName = 'a'.repeat(119);
+  const originalTitle = originalName + ' b';
+  await editTitle(page, originalTitle);
   await openPanel(page, 'Background');
   await page.getByRole('button', { name: 'Image', exact: true }).click();
   await page.getByLabel('Upload Image').setInputFiles({ name: 'background.png', mimeType: 'image/png', buffer: PNG });
@@ -128,7 +132,9 @@ test('manual cloud save, exact retry, conflict copy and complete private snapsho
   expect(saved.size).toBe(1);
   const original = saved.get(writes[0].id)!;
   const manifest = parseProjectBundle(new Uint8Array(original.bytes)).manifest;
-  expect(manifest.document.poem.title).toBe('Cloud original');
+  expect(manifest.title).toBe(originalName);
+  expect(original.project.title).toBe(originalName);
+  expect(manifest.document.poem.title).toBe(originalTitle);
   expect(manifest.document.background.backgroundImage).toMatch(/^draft-asset:/);
   expect(manifest.document.decorations.logos[0].imageUrl).toMatch(/^draft-asset:/);
 
@@ -146,14 +152,14 @@ test('manual cloud save, exact retry, conflict copy and complete private snapsho
   expect(writes[3].id).not.toBe(writes[0].id);
   expect(writes[3].base).toBe(0);
   expect(original.project.revision).toBe(2);
-  expect(parseProjectBundle(new Uint8Array(original.bytes)).manifest.document.poem.title).toBe('Cloud original');
+  expect(parseProjectBundle(new Uint8Array(original.bytes)).manifest.document.poem.title).toBe(originalTitle);
 
   await dialog.getByRole('button', { name: 'Load cloud projects' }).click();
-  await expect(dialog.getByRole('button', { name: 'Open: Cloud original' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Open: ' + originalName })).toBeVisible();
   page.once('dialog', confirmation => confirmation.accept());
-  await dialog.getByRole('button', { name: 'Open: Cloud original' }).click();
+  await dialog.getByRole('button', { name: 'Open: ' + originalName }).click();
   await expect(dialog).toBeHidden({ timeout: 15_000 });
-  await expect.poll(async () => (await readDraft(page))?.scene.poem.title).toBe('Cloud original');
+  await expect.poll(async () => (await readDraft(page))?.scene.poem.title).toBe(originalTitle);
   await expect.poll(async () => (await readDraft(page))?.scene.decorations.logos[0]?.imageUrl).toMatch(/^draft-asset:/);
   await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
   await expect.poll(() => page.locator('[data-export-layer="background"]').first().evaluate(async el => {
@@ -163,6 +169,21 @@ test('manual cloud save, exact retry, conflict copy and complete private snapsho
     image.src = match[1];
     try { await image.decode(); return image.naturalWidth > 0; } catch { return false; }
   })).toBe(true);
+  // A structurally plausible PNG (IHDR + IEND, no IDAT) is not decodable.
+  // Uploading it as a required logo must never replace the retained revision.
+  const corruptPng = Buffer.concat([PNG.subarray(0, 33), PNG.subarray(PNG.length - 12)]);
+  await openPanel(page, 'Decor');
+  await page.getByLabel('Upload Logo').setInputFiles({ name: 'corrupt.png', mimeType: 'image/png', buffer: corruptPng });
+  await expect.poll(async () => (await readDraft(page))?.scene.decorations.logos[1]?.imageUrl).toMatch(/^draft-asset:/);
+  await closeDrawer(page);
+  await trigger.click();
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('image could not be validated', { timeout: 25_000 });
+  expect(writes).toHaveLength(4);
+  expect(original.project.revision).toBe(2);
+  await expect(dialog.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+  await expect(dialog.getByRole('button', { name: 'Retry exact save' })).toHaveCount(0);
+  await expect.poll(async () => (await readDraft(page))?.scene.decorations.logos[1]?.imageUrl).toMatch(/^draft-asset:/);
   // A newly mounted editor retains its local draft but is not silently bound
   // to the last cloud ID/revision. Explicitly reopen before updating.
   await page.reload();

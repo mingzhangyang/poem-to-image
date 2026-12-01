@@ -5,7 +5,7 @@ import type { Language } from '../translations';
 import type { CanvasExportScene } from '../export/renderCanvasExport';
 import { renderCanvasExport } from '../export/renderCanvasExport';
 import { prepareStoredScene, pinDraftAssetSnapshot, releaseDraftObjectUrls } from '../editorDraft/assetRegistry';
-import { abortable, decodeProjectSnapshot, encodeProjectSnapshot } from './codec';
+import { abortable, decodeProjectSnapshot, encodeVerifiedProjectSnapshot } from './codec';
 import { listCloudProjects, putCloudProject, readCloudProject, requireCloudOwner, type CloudProject, type CloudRequestOwner, type PendingProjectSave } from './api';
 import { cloudErrorText, cloudProjectCopy } from './copy';
 
@@ -71,7 +71,7 @@ async function prepareSnapshot(doc: EditorDocument, scene: Props['exportScene'],
       // document's image URLs indefinitely. Its late failure is harmless.
       unpinPreview();
     }
-    return await abortable(encodeProjectSnapshot(stored, title, assets, preview), signal);
+    return await abortable(encodeVerifiedProjectSnapshot(stored, title, assets, signal, preview), signal);
   } finally {
     unpin();
   }
@@ -153,7 +153,7 @@ export function CloudProjectDialog({ language, editorDocument, exportScene, onRe
     }
   };
 
-  const projectName = name.trim() || active?.title || editorDocument.poem.title.trim().slice(0, 120) || copy.untitled;
+  const projectName = name.trim() || active?.title || editorDocument.poem.title.trim().slice(0, 120).trim() || copy.untitled;
   const save = (asCopy: boolean) => {
     if (operation.current || (!asCopy && pending)) return;
     if (asCopy && pending && !window.confirm(copy.confirmCopy)) return;

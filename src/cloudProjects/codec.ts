@@ -101,20 +101,17 @@ export function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> 
   });
 }
 
-/** Decode every required raster before mounting any of the new document.
- * The existing draft asset registry owns hydrated URLs until editor adoption.
- * A cancelled/failed open releases them without changing the current scene.
+/** Apply the same required-image and canvas validation to save and open.
+ * The optional thumbnail is never a required document asset.
  */
-export async function decodeProjectSnapshot(
-  bytes: Uint8Array, expectedTitle: string, signal: AbortSignal,
-): Promise<{ document: EditorDocument; objectUrls: string[] }> {
+async function readVerifiedAssets(bytes: Uint8Array, expectedTitle: string, signal: AbortSignal) {
   const { manifest, assetIndex } = parseProjectBundle(bytes);
   if (manifest.title !== expectedTitle || manifest.document.canvasWidth < 100
     || manifest.document.canvasHeight < 100 || manifest.document.canvasWidth > 4000
     || manifest.document.canvasHeight > 4000) throw new Error('INVALID_PROJECT_BUNDLE');
   // Built-ins remain same-origin static assets, not uploads. Verify they
   // still exist (including the existing legacy background path migration)
-  // before replacing a readable local draft with missing-image content.
+  // before committing a cloud revision or replacing the local draft.
   const builtinUrls = new Set([
     migrateLegacyTemplateBackground(manifest.document.background.backgroundImage),
     ...manifest.document.decorations.logos.map(logo => logo.imageUrl),
@@ -129,6 +126,29 @@ export async function decodeProjectSnapshot(
     await verifyImage(blob, signal);
     assets.set(asset.id, blob);
   }
+  if (signal.aborted) throw new Error('PROJECT_REQUEST_ABORTED');
+  return { manifest, assets };
+}
+
+/** The pure encoder is useful for envelope tests; the editor must validate
+ * the exact bytes before any PUT can replace the retained cloud revision.
+ */
+export async function encodeVerifiedProjectSnapshot(
+  document: EditorDraftState, title: string, assets: ReadonlyMap<string, Blob>, signal: AbortSignal, thumbnail?: Blob | null,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const bytes = await encodeProjectSnapshot(document, title, assets, thumbnail);
+  await readVerifiedAssets(bytes, title, signal);
+  return bytes;
+}
+
+/** Decode every required raster before mounting any of the new document.
+ * The existing draft asset registry owns hydrated URLs until editor adoption.
+ * A cancelled/failed open releases them without changing the current scene.
+ */
+export async function decodeProjectSnapshot(
+  bytes: Uint8Array, expectedTitle: string, signal: AbortSignal,
+): Promise<{ document: EditorDocument; objectUrls: string[] }> {
+  const { manifest, assets } = await readVerifiedAssets(bytes, expectedTitle, signal);
   if (signal.aborted) throw new Error('PROJECT_REQUEST_ABORTED');
   // Cloud revision is deliberately not an IndexedDB revision.
   const hydrated = hydrateStoredDraft({ version: 2, revision: 1, scene: manifest.document }, assets);
