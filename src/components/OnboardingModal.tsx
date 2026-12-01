@@ -1,15 +1,17 @@
 import { useEffect, useRef, type PointerEvent } from 'react';
 import { Download, LayoutTemplate, PencilLine, Sparkles, X } from 'lucide-react';
 import type { TranslateFn } from '../types';
+import { EditorRouteLink } from './sidebar/EditorRouteLink';
 
 interface OnboardingModalProps {
   isOpen: boolean;
   onClose: () => void;
   onStartEditing: () => void;
+  canLeaveEditor: () => boolean;
   t: TranslateFn;
 }
 
-export function OnboardingModal({ isOpen, onClose, onStartEditing, t }: OnboardingModalProps) {
+export function OnboardingModal({ isOpen, onClose, onStartEditing, canLeaveEditor, t }: OnboardingModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const startButtonRef = useRef<HTMLButtonElement>(null);
   const pressedOutside = useRef(false);
@@ -84,7 +86,7 @@ export function OnboardingModal({ isOpen, onClose, onStartEditing, t }: Onboardi
           </ol>
         </div>
 
-        <p className="mt-4 text-xs leading-relaxed text-(--app-accent-600) [@media(max-height:32rem)]:mt-2">{t('onboardingPricingNote')}</p>
+        <p className="mt-4 text-xs leading-relaxed text-(--app-accent-600) [@media(max-height:32rem)]:mt-2"><EditorRouteLink to="/pricing" canLeaveEditor={canLeaveEditor} className="app-accent-link underline underline-offset-2">{t('onboardingPricingNote')}</EditorRouteLink></p>
         <button
           type="button"
           ref={startButtonRef}

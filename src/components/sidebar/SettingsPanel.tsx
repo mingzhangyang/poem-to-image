@@ -1,5 +1,6 @@
 import { ChevronRight, CreditCard, Globe, Info, Loader2, LogIn, Shield } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { EditorRouteLink } from './EditorRouteLink';
 import { AuthSignInButton, AuthUserButton } from '../auth/ClerkUi';
 import { useAppAuth } from '../../context/auth';
 import type { BillingSectionProps, TranslateFn } from '../../types';
@@ -23,6 +24,7 @@ interface SettingsPanelProps {
   language: Language;
   onLanguageChange: (value: Language) => void;
   billing: Pick<BillingSectionProps, 'balance' | 'isLoadingBalance'>;
+  canLeaveEditor: () => boolean;
 }
 
 function SectionTitle({ icon, label }: { icon: import('react').ReactNode; label: string }) {
@@ -34,7 +36,7 @@ function SectionTitle({ icon, label }: { icon: import('react').ReactNode; label:
   );
 }
 
-export function SettingsPanel({ t, language, onLanguageChange, billing }: SettingsPanelProps) {
+export function SettingsPanel({ t, language, onLanguageChange, billing, canLeaveEditor }: SettingsPanelProps) {
   const { isSignedIn, user } = useAppAuth();
   const email = user?.primaryEmailAddress?.emailAddress;
 
@@ -101,6 +103,11 @@ export function SettingsPanel({ t, language, onLanguageChange, billing }: Settin
 
       {/* Pages */}
       <section className="space-y-1">
+        <EditorRouteLink to="/pricing" canLeaveEditor={canLeaveEditor}
+          className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-(--app-accent-50) transition-colors text-sm text-(--app-accent-800)">
+          <CreditCard aria-hidden="true" className="w-4 h-4 text-(--app-accent-500) shrink-0" />
+          <span>{t('pricing')}</span>
+        </EditorRouteLink>
         <Link
           to="/privacy"
           className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[rgba(237,244,243,0.6)] transition-colors text-sm text-(--app-accent-800)"

@@ -115,6 +115,7 @@ export function AboutPage() {
 
         {/* Links */}
         <section className="flex flex-wrap gap-3 text-sm">
+          <Link to="/pricing" className="app-accent-link hover:underline">{t('pricing')}</Link>
           <Link to="/privacy" className="app-accent-link hover:underline">{t('privacyPolicy')}</Link>
           <Link to="/account" className="app-accent-link hover:underline">{t('account')}</Link>
           <a href="mailto:contact@inkpoem.com" className="app-accent-link hover:underline">{t('contact')}</a>

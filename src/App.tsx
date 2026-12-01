@@ -68,6 +68,7 @@ function EditorApp(initial: EditorSessionInitialState) {
           isOpen={isOnboardingOpen}
           onClose={handleCloseOnboarding}
           onStartEditing={handleStartFromOnboarding}
+          canLeaveEditor={canLeaveEditor}
           t={t}
         />
       </Suspense>

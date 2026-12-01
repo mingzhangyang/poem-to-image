@@ -1,0 +1,76 @@
+import { expect, test } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('poem-to-image.language', 'en');
+  });
+});
+
+const packages = [{ id: 'live', name: 'Live package', credits: 23, priceCents: 249, currency: 'usd' }];
+
+test('public pricing uses the live package API, without account or checkout access', async ({ page }) => {
+  let protectedRequests = 0;
+  await page.route('**/api/**', route => {
+    if (new URL(route.request().url()).pathname === '/api/billing/packages') return route.fulfill({ json: { packages } });
+    protectedRequests++;
+    return route.fulfill({ status: 401, json: {} });
+  });
+  await page.goto('/pricing');
+  await expect(page.getByRole('heading', { level: 1, name: 'Pricing' })).toBeVisible();
+  await expect(page.getByText('Live package', { exact: true })).toBeVisible();
+  await expect(page.getByText('$2.49', { exact: true })).toBeVisible();
+  await expect(page.getByText('23 images', { exact: true })).toBeVisible();
+  await expect(page.getByText('11 images', { exact: true })).toBeVisible();
+  await expect(page.getByText(/No subscription or automatic renewal/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Go to account to buy credits' })).toHaveAttribute('href', '/account');
+  expect(protectedRequests).toBe(0);
+  await expect(page).toHaveTitle('Pricing – InkPoem');
+});
+
+test('unavailable prices are explicit and recover on retry', async ({ page }) => {
+  let available = false;
+  await page.route('**/api/billing/packages', route => available
+    ? route.fulfill({ json: { packages } })
+    : route.fulfill({ status: 503, json: { error: 'Unavailable' } }));
+  await page.goto('/pricing');
+  await expect(page.getByRole('status')).toContainText('Prices are temporarily unavailable');
+  await expect(page.getByText('$2.49', { exact: true })).toHaveCount(0);
+  available = true;
+  await page.getByRole('button', { name: 'Retry loading prices' }).click();
+  await expect(page.getByText('$2.49', { exact: true })).toBeVisible();
+});
+
+test('signed-out account and about page link to public pricing', async ({ page }) => {
+  await page.route('**/api/billing/packages', route => route.fulfill({ json: { packages } }));
+  for (const path of ['/about', '/account']) {
+    await page.goto(path);
+    await expect(page.getByRole('link', { name: 'Pricing', exact: true })).toHaveAttribute('href', '/pricing');
+  }
+});
+
+test('onboarding pricing link is public and preserves normal editor navigation', async ({ page }) => {
+  await page.route('**/api/billing/packages', route => route.fulfill({ json: { packages } }));
+  await page.goto('/');
+  const dialog = page.locator('dialog[aria-labelledby="onboarding-modal-title"]');
+  await expect(dialog).toBeVisible();
+  const pricing = dialog.locator('a[href="/pricing"]');
+  await expect(pricing).toBeVisible();
+  await pricing.click();
+  await expect(page).toHaveURL(/\/pricing$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Pricing' })).toBeVisible();
+});
+
+test('simplified Chinese pricing is localized without changing USD checkout prices', async ({ page }) => {
+  await page.route('**/api/billing/packages', route => route.fulfill({ json: { packages } }));
+  await page.goto('/pricing');
+  await expect(page.getByRole('heading', { level: 1, name: 'Pricing' })).toBeVisible();
+  await page.evaluate(() => {
+    localStorage.setItem('poem-to-image.language', 'zh-CN');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'poem-to-image.language', newValue: 'zh-CN' }));
+  });
+  await expect(page.getByRole('heading', { level: 1, name: '定价' })).toBeVisible();
+  await expect(page.getByText('$2.49', { exact: true })).toBeVisible();
+  await expect(page.getByText('23 张', { exact: true })).toBeVisible();
+  await expect(page.getByText(/不自动续费/)).toBeVisible();
+  await expect(page).toHaveTitle('定价 – InkPoem');
+});

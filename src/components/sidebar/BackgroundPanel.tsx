@@ -10,6 +10,7 @@ import { BackgroundAdjustments } from './BackgroundAdjustments';
 import { MAX_AI_POEM_LENGTH, MAX_AI_PROMPT_LENGTH } from '../../aiBackgroundPrompt';
 import { useAppAuth } from '../../context/auth';
 import { AuthSignInButton } from '../auth/ClerkUi';
+import { EditorRouteLink } from './EditorRouteLink';
 
 const CLERK_CONFIGURED = !!import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
@@ -51,9 +52,10 @@ interface BackgroundPanelProps {
   language: Language;
   background: BackgroundSectionProps;
   balance: number | null;
+  canLeaveEditor: () => boolean;
 }
 
-export function BackgroundPanel({ t, language, background, balance }: BackgroundPanelProps) {
+export function BackgroundPanel({ t, language, background, balance, canLeaveEditor }: BackgroundPanelProps) {
   const { isSignedIn } = useAppAuth();
   const promptDisclosureId = useId();
   const [isPromptHelpOpen, setIsPromptHelpOpen] = useState(false);
@@ -408,6 +410,10 @@ export function BackgroundPanel({ t, language, background, balance }: Background
                 ) : null}
               </div>
             ) : null}
+            <p className="text-xs leading-5 text-(--app-muted)">
+              {t('pricingGenerationShort')}{' '}
+              <EditorRouteLink to="/pricing" canLeaveEditor={canLeaveEditor} className="app-accent-link underline underline-offset-2">{t('pricing')}</EditorRouteLink>
+            </p>
             {background.aiError ? <p className="mt-2 text-xs text-red-600" role="alert">{background.aiError}</p> : null}
           </div>
         ) : null}

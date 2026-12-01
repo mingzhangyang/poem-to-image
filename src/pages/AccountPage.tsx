@@ -6,6 +6,7 @@ import { PageSignInAction } from './PageSignInAction';
 import { useAppAuth } from '../context/auth';
 import { useBalance } from '../hooks/useBalance';
 import { useBillingPackages } from '../hooks/useBillingPackages';
+import { formatBillingPackagePrice } from '../billingPackages';
 import { useBillingHistory, type TransactionItem } from '../hooks/useBillingHistory';
 import { useCheckoutReturn } from '../hooks/useCheckoutReturn';
 import { useLang } from '../hooks/useLang';
@@ -25,7 +26,7 @@ function formatDate(dateStr: string) {
 export function AccountPage() {
   const { isSignedIn, getToken } = useAppAuth();
   const { balance, isLoading: isLoadingBalance, refetch: refetchBalance } = useBalance();
-  const { packages, isLoading: isLoadingPackages } = useBillingPackages();
+  const { packages, isLoading: isLoadingPackages, hasError: packagesError, retry: retryPackages } = useBillingPackages();
   const { items: history, isLoading: isLoadingHistory, refetch: refetchHistory } = useBillingHistory();
   const [isPurchasing, setIsPurchasing] = useState(false);
   const [purchaseError, setPurchaseError] = useState<string | null>(null);
@@ -77,7 +78,12 @@ export function AccountPage() {
       </PageHeader>
 
       <main className="app-page-container app-page-main space-y-8">
-        <h1 className="app-page-title">{t('account')}</h1>
+        <div className="space-y-2">
+          <h1 className="app-page-title">{t('account')}</h1>
+          <p className="text-sm leading-relaxed text-(--app-muted)">{t('onboardingPricingNote')}{' '}
+            <Link to="/pricing" className="app-accent-link underline underline-offset-2">{t('pricing')}</Link>
+          </p>
+        </div>
 
         {!isSignedIn ? (
           <div className="app-panel-surface p-8 text-center space-y-4">
@@ -124,9 +130,15 @@ export function AccountPage() {
                 </div>
               </div>
 
-              <p className="text-xs font-medium text-(--app-muted) mb-3">{t('purchaseCredits')}</p>
+              <p className="text-xs font-medium text-(--app-muted) mb-2">{t('purchaseCredits')} (USD)</p>
+              <p className="mb-3 text-xs leading-relaxed text-(--app-muted)">{t('pricingOneTime')}</p>
               {isLoadingPackages ? (
                 <div className="flex justify-center py-4"><Loader2 className="w-5 h-5 animate-spin text-(--app-muted)" /></div>
+              ) : packagesError || packages.length === 0 ? (
+                <div className="space-y-2">
+                  <p role="status" className="text-sm text-(--app-muted)">{t('pricingUnavailable')}</p>
+                  <button type="button" onClick={retryPackages} className="app-button-secondary min-h-11 px-4 text-sm">{t('pricingRetry')}</button>
+                </div>
               ) : (
                 <div className="grid sm:grid-cols-3 gap-3">
                   {packages.map((pkg) => (
@@ -141,7 +153,7 @@ export function AccountPage() {
                         disabled={isPurchasing}
                         className="app-button-primary mt-auto w-full py-2 rounded-lg text-sm font-medium disabled:opacity-60 disabled:cursor-not-allowed"
                       >
-                        {isPurchasing ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : `$${(pkg.priceCents / 100).toFixed(2)}`}
+                        {isPurchasing ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : formatBillingPackagePrice(pkg)}
                       </button>
                     </div>
                   ))}
@@ -153,6 +165,7 @@ export function AccountPage() {
               <p className="text-xs text-(--app-muted) mt-3">
                 {t('creditCostInfo')}
               </p>
+              <p className="mt-2 text-xs leading-relaxed text-(--app-muted)">{t('pricingGenerationShort')}</p>
             </section>
 
             {/* Published artworks, manageable from any device */}

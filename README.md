@@ -32,6 +32,8 @@ Provider prices are in USD and exclude infrastructure and payment-processing cos
 
 ## Credit Packages
 
+The public [pricing page](https://inkpoem.com/pricing) explains free tools, one-time purchases, provider credit usage and generation failure handling. It reads package prices from the billing API; see [pricing implementation](docs/pricing.md).
+
 | Package | Credits | Price |
 |---|---|---|
 | Starter | 20 | $1.99 |

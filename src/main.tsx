@@ -24,6 +24,7 @@ if (typeof window !== 'undefined' && /^\/library(?:\/|$)/.test(window.location.p
   void loadLibraryPage().catch(() => { /* The lazy route still handles failures. */ });
 }
 const AboutPage = lazy(async () => ({ default: (await import('./pages/AboutPage.tsx')).AboutPage }));
+const PricingPage = lazy(async () => ({ default: (await import('./pages/PricingPage.tsx')).PricingPage }));
 
 const ShareViewerPage = lazy(async () => ({ default: (await import('./pages/ShareViewerPage.tsx')).default }));
 const GalleryPage = lazy(async () => ({ default: (await import('./pages/GalleryPage.tsx')).default }));
@@ -105,6 +106,7 @@ createRoot(document.getElementById('root')!).render(
         <Routes>
           <Route path="/s/:id" element={<Suspense fallback={<RouteFallback />}><ShareViewerPage /></Suspense>} />
           <Route path="/gallery" element={<Suspense fallback={<RouteFallback />}><GalleryPage /></Suspense>} />
+          <Route path="/pricing" element={<Suspense fallback={<RouteFallback />}><PricingPage /></Suspense>} />
           <Route path="/*" element={<EditorWithAuth />} />
         </Routes>
       </ToastProvider>
