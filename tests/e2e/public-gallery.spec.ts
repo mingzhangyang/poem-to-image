@@ -27,10 +27,12 @@ async function openPublishDialog(page: Page, isMobile: boolean) {
   return dialog;
 }
 
-async function mockPublish(page: Page) {
+async function mockPublish(page: Page, authorization: string | undefined, expiry: '7d' | 'never') {
   const published = { id: '', token: '' };
   await page.route('**/api/shares', async (route) => {
     const bytes = route.request().postDataBuffer();
+    expect(route.request().headers().authorization).toBe(authorization);
+    expect(multipartValue(bytes, 'expiry')).toBe(expiry);
     published.id = multipartValue(bytes, 'id');
     published.token = multipartValue(bytes, 'deleteToken');
     await route.fulfill({
@@ -43,7 +45,7 @@ async function mockPublish(page: Page) {
 
 test('anonymous creators publish without an account and are not offered the gallery', async ({ page }, testInfo) => {
   test.setTimeout(90_000);
-  const published = await mockPublish(page);
+  const published = await mockPublish(page, undefined, '7d');
   const accountCalls: string[] = [];
   await page.route('**/api/me/**', async (route) => {
     accountCalls.push(route.request().url());
@@ -51,7 +53,10 @@ test('anonymous creators publish without an account and are not offered the gall
   });
 
   const dialog = await openPublishDialog(page, testInfo.project.name === 'chromium-mobile');
-  await dialog.getByRole('combobox').selectOption('never');
+  const expiry = dialog.getByRole('combobox');
+  await expect(expiry).toBeDisabled();
+  await expect(expiry).toHaveValue('7d');
+  await expect(expiry.locator('option')).toHaveCount(1);
   await expect(dialog.getByRole('checkbox', { name: /Also publish in the public gallery/ })).toBeDisabled();
   await expect(dialog.getByText('Sign in to submit artworks to the public gallery.')).toBeVisible();
 
@@ -84,7 +89,15 @@ test('signed-in creators save shares to their account and can submit them to the
   }));
   await page.route('**/api/templates', (route) => route.fulfill({ contentType: 'application/json', body: '{"templates":[]}' }));
   await page.route('**/api/billing/**', (route) => route.fulfill({ contentType: 'application/json', body: '{"packages":[],"balance":0,"items":[]}' }));
-  const published = await mockPublish(page);
+  await page.route('**/api/shares/entitlements', route => {
+    expect(route.request().headers().authorization).toBe('Bearer e2e-token');
+    return route.fulfill({ json: {
+      enforced: true, tier: 'free', countLimit: 10, byteLimit: 25_000_000, shareCount: 0,
+      usedBytes: 0, reservedCount: 0, reservedBytes: 0, unknownShareCount: 0, unknownAttemptCount: 0,
+      cleanupBytes: 0, unknownCleanupCount: 0, allowedExpiries: ['7d', '30d', 'never'], defaultExpiry: '30d', galleryEligible: true,
+    } });
+  });
+  const published = await mockPublish(page, 'Bearer e2e-token', 'never');
   const calls: { method: string; path: string; auth: string | undefined; body: string | null }[] = [];
   let galleryStatus = 'none';
   let claimedOnce = false;
@@ -120,6 +133,9 @@ test('signed-in creators save shares to their account and can submit them to the
 
   const dialog = await openPublishDialog(page, testInfo.project.name === 'chromium-mobile');
   const optIn = dialog.getByRole('checkbox', { name: /Also publish in the public gallery/ });
+  // Wait for the verified free-tier policy before testing its default.
+  await expect(dialog.getByRole('combobox')).toBeEnabled();
+  await expect(dialog.getByRole('combobox')).toHaveValue('30d');
   // The default one-month expiry cannot be listed.
   await expect(optIn).toBeDisabled();
   await expect(dialog.getByText('Only shares that never expire can be submitted to the gallery.')).toBeVisible();

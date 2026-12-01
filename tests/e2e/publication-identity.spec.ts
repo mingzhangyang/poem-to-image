@@ -27,11 +27,17 @@ async function reopen(page: Page, userId: string | null) {
   await page.evaluate(() => window.dispatchEvent(new Event('test-open')));
 }
 
-async function publish(page: Page, pending = false) {
+async function publish(page: Page, { pending = false, anonymous = false } = {}) {
   const dialog = page.getByRole('dialog', { name: 'Publish this artwork' });
   const expiry = dialog.getByRole('combobox');
-  await expect(expiry).toBeEnabled();
-  await expiry.selectOption('7d');
+  if (anonymous) {
+    await expect(expiry).toBeDisabled();
+    await expect(expiry.locator('option')).toHaveCount(1);
+  } else {
+    await expect(expiry).toBeEnabled();
+    await expiry.selectOption('7d');
+  }
+  await expect(expiry).toHaveValue('7d');
   await dialog.getByRole('button', { name: 'Publish artwork', exact: true }).click();
   const result = page.getByRole('dialog', { name: pending ? 'Publication status uncertain' : 'Your artwork is published' });
   await expect(result).toBeVisible();
@@ -81,7 +87,7 @@ for (const initial of ['pending', 'published'] as const) {
   test(`${initial} publication replays only for the original account or anonymous intent`, async ({ page }) => {
     const uploads = await mockPublication(page, initial === 'pending');
     await page.goto(fixture);
-    await publish(page, initial === 'pending');
+    await publish(page, { pending: initial === 'pending' });
     const a = uploads[0];
     expect(a.authorization).toBe('Bearer account-a');
     expect((await readSaved(page, a.id))?.state).toBe(initial);
@@ -95,7 +101,7 @@ for (const initial of ['pending', 'published'] as const) {
     expect((await readSaved(page, a.id))?.state).toBe(initial);
 
     await reopen(page, null);
-    await publish(page);
+    await publish(page, { anonymous: true });
     const anonymous = uploads[2];
     expect(anonymous.authorization).toBeUndefined();
     expect(anonymous.id).not.toBe(a.id);
@@ -113,7 +119,7 @@ for (const initial of ['pending', 'published'] as const) {
     await publish(page);
     expect(uploads[5]).toEqual(b);
     await reopen(page, null);
-    await publish(page);
+    await publish(page, { anonymous: true });
     expect(uploads[6]).toEqual(anonymous);
   });
 }
@@ -121,7 +127,7 @@ for (const initial of ['pending', 'published'] as const) {
 test('unknown legacy pending identity retains its capability but never replays under a current account', async ({ page }) => {
   const uploads = await mockPublication(page, true);
   await page.goto(fixture);
-  await publish(page, true);
+  await publish(page, { pending: true });
   const old = uploads[0];
   await page.evaluate(id => new Promise<void>((resolve, reject) => {
     const request = indexedDB.open('inkpoem-share-library', 1);
