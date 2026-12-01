@@ -16,6 +16,7 @@ import { runOperationalChecks } from './maintenance';
 import { publishShare, getShareApi, deleteShare, getShareImage, getShareHtml, getShareReadiness, verifyShareForRecovery } from './shares';
 import { listGallery, reportShare } from './gallery';
 import { routeAccountShares } from './accountShares';
+import { routePrivateProjects } from './privateProjects/routes';
 
 import { buildAiBackgroundPrompt } from '../src/aiBackgroundPrompt';
 
@@ -64,6 +65,8 @@ function accountConfigUnavailable(): Response {
 function isAccountConfigRoute(pathname: string): boolean {
   return pathname === '/api/me'
     || pathname === '/api/me/entitlements'
+    || pathname === '/api/me/projects'
+    || pathname.startsWith('/api/me/projects/')
     || pathname === '/api/me/shares'
     || pathname.startsWith('/api/me/shares/')
     || pathname === '/api/templates'
@@ -422,6 +425,16 @@ async function routeRequest(request: Request, env: WorkerEnv, ctx?: ExecutionCon
       if (request.method === 'DELETE') return handleDeleteTemplate(templateId, request, env);
       if (request.method === 'PATCH') return handleRenameTemplate(templateId, request, env);
       return methodNotAllowed(['DELETE', 'PATCH']);
+    }
+
+    // ── Private editable projects (never routed to public shares) ────────
+    if (pathname === '/api/me/projects' || pathname.startsWith('/api/me/projects/')) {
+      if (!hasRequiredAuthConfig(env) || !env.DB) return accountConfigUnavailable();
+      const user = await getAuthenticatedRequestUser(request, env);
+      if (!user) return unauthorized();
+      if (!env.PRIVATE_PROJECTS) return json({ code: 'PROJECT_STORAGE_UNAVAILABLE', error: 'Private project storage is not configured.' }, 503);
+      if (request.method === 'PUT') await ensureUser(env.DB, user.userId, user.email);
+      return routePrivateProjects(request, env.DB, env.PRIVATE_PROJECTS, user.userId);
     }
 
     // ── Shares owned by the signed-in account ───────────────────────────

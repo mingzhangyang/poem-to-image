@@ -1,0 +1,220 @@
+import { env } from 'cloudflare:workers';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ensureUser, createPendingStripeOrder, fulfillStripeOrder } from '../../worker/db';
+import { DEFAULT_POEM_STYLE } from '../../src/poemStyle';
+import type { EditorDraftState } from '../../src/editorDraft/format';
+import { routePrivateProjects } from '../../worker/privateProjects/routes';
+import {
+  abandonSnapshot, commitSnapshot, getProjectUsage, reserveSnapshot, snapshotKey,
+  type ProjectCandidate,
+} from '../../worker/privateProjects/store';
+import { cleanupProjectGarbage, maintainPrivateProjects, sweepUntrackedProjectObjects } from '../../worker/privateProjects/cleanup';
+
+const A = 'private-project-user-a';
+const B = 'private-project-user-b';
+const ROOT = 'https://inkpoem.test/api/me/projects';
+const PROJECT = '00000000-0000-4000-8000-000000000001';
+const ASSET = '00000000-0000-4000-8000-000000000002';
+const ONE_PIXEL_PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf8sAAAAASUVORK5CYII='), c => c.charCodeAt(0));
+
+function scene(): EditorDraftState {
+  return {
+    poem: { title: 'Ink', author: '', body: 'A poem', sourceNote: '' },
+    poemStyle: { ...DEFAULT_POEM_STYLE },
+    canvasWidth: 1080, canvasHeight: 1350, presetSize: 'custom',
+    background: {
+      backgroundType: 'image', backgroundColor: '#fff',
+      gradientColor1: '#fff', gradientColor2: '#eee', gradientDirection: 'to bottom',
+      bgBrightness: 100, bgBlur: 0, backgroundImage: 'draft-asset:' + ASSET,
+    },
+    typography: {
+      fontFamily: 'serif', fontSize: 42, textColor: '#000', textAlign: 'center',
+      writingMode: 'horizontal-tb', padding: 40, lineHeight: 1.5,
+      letterSpacing: 0, columns: 1, columnGap: 0,
+      textShadowEnabled: false, textShadowColor: '#000', textShadowBlur: 0,
+      textShadowOffsetX: 0, textShadowOffsetY: 0,
+    },
+    decorations: {
+      showBorder: false, borderStyle: 'solid', showStamp: true,
+      stamp: { text: '印', style: 'brush', fontFamily: 'serif', positionX: 80, positionY: 80, size: 120, rotation: 0, opacity: 1 },
+      poemPosition: { positionX: 50, positionY: 50 }, customTexts: [], logos: [], signatures: [],
+    },
+  };
+}
+
+function bundle(title = 'Ink', doc = scene(), raw = ONE_PIXEL_PNG) {
+  const manifest = new TextEncoder().encode(JSON.stringify({
+    schemaVersion: 1, title, document: doc,
+    assets: [{ id: ASSET, mime: 'image/png', bytes: raw.byteLength }],
+  }));
+  const bytes = new Uint8Array(4 + manifest.length + raw.length);
+  new DataView(bytes.buffer).setUint32(0, manifest.length);
+  bytes.set(manifest, 4);
+  bytes.set(raw, 4 + manifest.length);
+  return bytes;
+}
+
+function req(path = '', method = 'GET', bytes?: Uint8Array<ArrayBuffer>, rev?: number, owner = A, bucket = env.PRIVATE_PROJECTS) {
+  const headers = new Headers();
+  if (bytes) headers.set('content-type', 'application/octet-stream');
+  if (rev !== undefined) headers.set('X-Project-Revision', String(rev));
+  return routePrivateProjects(new Request(ROOT + path, { method, headers, body: bytes }), env.DB, bucket, owner);
+}
+
+async function reset() {
+  const objects = await env.PRIVATE_PROJECTS.list({ prefix: 'snapshots/' });
+  if (objects.objects.length) await env.PRIVATE_PROJECTS.delete(objects.objects.map(obj => obj.key));
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM private_projects'),
+    env.DB.prepare('DELETE FROM private_project_objects'),
+    env.DB.prepare('DELETE FROM private_project_gc_state'),
+    env.DB.prepare('DELETE FROM rate_limits WHERE key IN (?, ?)').bind('private-project:' + A, 'private-project:' + B),
+    env.DB.prepare('DELETE FROM credit_transactions WHERE user_id IN (?, ?)').bind(A, B),
+    env.DB.prepare('DELETE FROM orders WHERE user_id IN (?, ?)').bind(A, B),
+    env.DB.prepare('DELETE FROM credit_accounts WHERE user_id IN (?, ?)').bind(A, B),
+    env.DB.prepare('DELETE FROM users WHERE id IN (?, ?)').bind(A, B),
+  ]);
+}
+beforeEach(async () => {
+  await reset();
+  await ensureUser(env.DB, A, 'a@example.test');
+  await ensureUser(env.DB, B, 'b@example.test');
+});
+afterEach(reset);
+
+function candidate(projectId: string, bytes: number, baseRevision = 0, userId = A): ProjectCandidate {
+  return { projectId, baseRevision, userId, byteSize: bytes, objectId: crypto.randomUUID(), title: 'Ink', digest: 'test-digest', assetIndex: {} };
+}
+
+async function seed(c: ProjectCandidate) {
+  expect(await reserveSnapshot(env.DB, c)).toBe(true);
+  expect(await commitSnapshot(env.DB, c)).toBe(true);
+}
+
+async function upgrade() {
+  const order = await createPendingStripeOrder(env.DB, {
+    userId: A, stripeSessionId: 'cs_private_creator', packageId: 'starter_20',
+    amountPaidCents: 199, currency: 'usd', creditsGranted: 20,
+  });
+  await fulfillStripeOrder(env.DB, order.stripe_session_id, 'pi_private_creator');
+  return order;
+}
+
+describe('private projects against D1 and R2', () => {
+  it('writes a recoverable snapshot, replays identical saves, and keeps reads owner-only and uncached', async () => {
+    const original = bundle();
+    const created = await req('/' + PROJECT, 'PUT', original, 0);
+    expect(created.status).toBe(201);
+    expect(await created.json()).toMatchObject({ project: { id: PROJECT, title: 'Ink', revision: 1, byteSize: original.length } });
+    expect(await (await req('/' + PROJECT, 'PUT', original, 0)).json()).toMatchObject({ replayed: true });
+    expect((await env.PRIVATE_PROJECTS.list()).objects).toHaveLength(1);
+    expect(await (await req()).json()).toMatchObject({ projects: [{ id: PROJECT }] });
+    expect(await (await req('', 'GET', undefined, undefined, B)).json()).toEqual({ projects: [] });
+    expect((await req('/' + PROJECT, 'GET', undefined, undefined, B)).status).toBe(404);
+    expect((await req('/' + PROJECT + '/snapshot?revision=1', 'GET', undefined, undefined, B)).status).toBe(404);
+    expect((await req('/' + PROJECT + '/assets/' + ASSET + '?revision=1', 'GET', undefined, undefined, B)).status).toBe(404);
+    expect((await req('/' + PROJECT, 'DELETE', undefined, 1, B)).status).toBe(404);
+    const read = await req('/' + PROJECT + '/snapshot?revision=1');
+    expect(read.headers.get('cache-control')).toBe('no-store');
+    expect(new Uint8Array(await read.arrayBuffer())).toEqual(original);
+    const asset = await req('/' + PROJECT + '/assets/' + ASSET + '?revision=1');
+    expect(asset.headers.get('content-type')).toBe('image/png');
+    expect(new Uint8Array(await asset.arrayBuffer())).toEqual(ONE_PIXEL_PNG);
+    expect(await getProjectUsage(env.DB, A)).toMatchObject({ projectCount: 1, usedBytes: original.length, reservedBytes: 0, cleanupBytes: 0, projectLimit: 5 });
+    expect((await env.ARTWORKS.list({ prefix: 'snapshots/' })).objects).toHaveLength(0);
+  });
+
+  it('rejects stale overwrites, releases superseded bytes and prevents delayed resurrection after deletion', async () => {
+    expect((await req('/' + PROJECT, 'PUT', bundle(), 0)).status).toBe(201);
+    expect((await req('/' + PROJECT, 'PUT', bundle('Updated'), 1)).status).toBe(200);
+    expect((await req('/' + PROJECT, 'PUT', bundle('Stale'), 1)).status).toBe(409);
+    expect((await req('/' + PROJECT + '/snapshot?revision=1')).status).toBe(409);
+    expect((await env.PRIVATE_PROJECTS.list()).objects).toHaveLength(1);
+    expect((await req('/' + PROJECT, 'DELETE', undefined, 1)).status).toBe(409);
+    expect((await req('/' + PROJECT, 'DELETE', undefined, 2)).status).toBe(200);
+    expect((await req('/' + PROJECT, 'DELETE', undefined, 2)).status).toBe(200);
+    expect((await req('/' + PROJECT, 'PUT', bundle(), 0)).status).toBe(409);
+    expect((await req('/' + PROJECT)).status).toBe(404);
+    expect(await getProjectUsage(env.DB, A)).toMatchObject({ projectCount: 0, usedBytes: 0, cleanupBytes: 0 });
+    expect((await env.PRIVATE_PROJECTS.list()).objects).toHaveLength(0);
+  });
+
+  it('validates references, image signatures and exact bundle framing before reserving', async () => {
+    const doc = scene();
+    doc.background.backgroundImage = 'https://example.test/private.png';
+    expect((await req('/' + PROJECT, 'PUT', bundle('Bad', doc), 0)).status).toBe(400);
+    expect((await req('/' + PROJECT, 'PUT', bundle('Bad', scene(), new Uint8Array(100)), 0)).status).toBe(400);
+    expect((await req('/' + PROJECT, 'PUT', bundle().slice(0, -1), 0)).status).toBe(400);
+    expect(await getProjectUsage(env.DB, A)).toMatchObject({ projectCount: 0, reservedBytes: 0 });
+    expect((await env.PRIVATE_PROJECTS.list()).objects).toHaveLength(0);
+  });
+
+  it('atomically reserves project count and bytes across concurrent saves and scopes usage per user', async () => {
+    for (let i = 0; i < 4; i++) await seed(candidate(crypto.randomUUID(), 10_000_000));
+    const attempts = Array.from({ length: 8 }, () => candidate(crypto.randomUUID(), 10_000_000));
+    const results = await Promise.all(attempts.map(c => reserveSnapshot(env.DB, c)));
+    expect(results.filter(Boolean)).toHaveLength(1);
+    const winner = attempts[results.indexOf(true)];
+    expect(await commitSnapshot(env.DB, winner)).toBe(true);
+    expect(await reserveSnapshot(env.DB, candidate(crypto.randomUUID(), 1))).toBe(false);
+    expect(await getProjectUsage(env.DB, A)).toMatchObject({ projectCount: 5, usedBytes: 50_000_000, byteLimit: 50_000_000 });
+    expect(await reserveSnapshot(env.DB, candidate(crypto.randomUUID(), 1, 0, B))).toBe(true);
+  });
+
+  it('uses Creator limits at reserve and commit; expiry retains projects and only permits non-growth', async () => {
+    const order = await upgrade();
+    expect(await getProjectUsage(env.DB, A)).toMatchObject({ tier: 'creator', projectLimit: 50, byteLimit: 500_000_000 });
+    const existing = candidate(PROJECT, 15_000_000);
+    await seed(existing);
+    for (let i = 0; i < 4; i++) await seed(candidate(crypto.randomUUID(), 15_000_000));
+    const pending = candidate(crypto.randomUUID(), 1_000);
+    expect(await reserveSnapshot(env.DB, pending)).toBe(true);
+    await env.DB.prepare("UPDATE orders SET fulfilled_at = datetime('now', '-2 years') WHERE id = ?").bind(order.id).run();
+    expect(await commitSnapshot(env.DB, pending)).toBe(false);
+    await abandonSnapshot(env.DB, pending.objectId);
+    await cleanupProjectGarbage(env.DB, env.PRIVATE_PROJECTS, A);
+    expect(await getProjectUsage(env.DB, A)).toMatchObject({ tier: 'free', projectCount: 5, usedBytes: 75_000_000, projectLimit: 5 });
+    expect(await reserveSnapshot(env.DB, candidate(PROJECT, 15_000_001, 1))).toBe(false);
+    const smaller = candidate(PROJECT, 14_999_999, 1);
+    expect(await reserveSnapshot(env.DB, smaller)).toBe(true);
+    expect(await commitSnapshot(env.DB, smaller)).toBe(true);
+    expect(await getProjectUsage(env.DB, A)).toMatchObject({ usedBytes: 74_999_999, cleanupBytes: 15_000_000 });
+  });
+
+  it('retains durable debt on failed object cleanup and recovers expired reservations and late orphan writes', async () => {
+    const c = candidate(PROJECT, 100);
+    expect(await reserveSnapshot(env.DB, c)).toBe(true);
+    await env.PRIVATE_PROJECTS.put(snapshotKey(c.objectId), new Uint8Array(100));
+    await abandonSnapshot(env.DB, c.objectId);
+    const failing = { delete: async () => { throw new Error('injected'); } } as unknown as R2Bucket;
+    await expect(cleanupProjectGarbage(env.DB, failing, A)).rejects.toThrow('injected');
+    expect(await getProjectUsage(env.DB, A)).toMatchObject({ cleanupBytes: 100 });
+    expect(await reserveSnapshot(env.DB, candidate(crypto.randomUUID(), 1))).toBe(false);
+    expect(await cleanupProjectGarbage(env.DB, env.PRIVATE_PROJECTS, A)).toBe(1);
+    const stalled = candidate(PROJECT, 100);
+    expect(await reserveSnapshot(env.DB, stalled)).toBe(true);
+    await env.DB.prepare("UPDATE private_project_objects SET created_at = datetime('now', '-2 hours') WHERE id = ?").bind(stalled.objectId).run();
+    await maintainPrivateProjects(env.DB, env.PRIVATE_PROJECTS);
+    expect(await getProjectUsage(env.DB, A)).toMatchObject({ reservedBytes: 0, cleanupBytes: 0 });
+    expect(await commitSnapshot(env.DB, stalled)).toBe(false);
+    await env.PRIVATE_PROJECTS.put(snapshotKey(stalled.objectId), new Uint8Array(100));
+    expect(await sweepUntrackedProjectObjects(env.DB, env.PRIVATE_PROJECTS, Date.now() + 3 * 60 * 60 * 1000)).toBe(1);
+    expect(await env.PRIVATE_PROJECTS.get(snapshotKey(stalled.objectId))).toBeNull();
+  });
+
+  it('does not lose a previous snapshot on R2 put failure or ambiguous abandon', async () => {
+    expect((await req('/' + PROJECT, 'PUT', bundle(), 0)).status).toBe(201);
+    const failing = {
+      put: async () => { throw new Error('injected'); },
+      delete: (keys: string | string[]) => env.PRIVATE_PROJECTS.delete(keys),
+    } as unknown as R2Bucket;
+    expect((await req('/' + PROJECT, 'PUT', bundle('Failed'), 1, A, failing)).status).toBe(503);
+    const read = await req('/' + PROJECT + '/snapshot?revision=1');
+    expect(new Uint8Array(await read.arrayBuffer())).toEqual(bundle());
+    const current = await env.DB.prepare('SELECT snapshot_id FROM private_projects WHERE user_id = ? AND id = ?')
+      .bind(A, PROJECT).first<{ snapshot_id: string }>();
+    await abandonSnapshot(env.DB, current!.snapshot_id);
+    expect(await cleanupProjectGarbage(env.DB, env.PRIVATE_PROJECTS, A)).toBe(0);
+    expect(await env.PRIVATE_PROJECTS.get(snapshotKey(current!.snapshot_id))).not.toBeNull();
+  });
+});

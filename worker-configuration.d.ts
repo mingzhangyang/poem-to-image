@@ -4,6 +4,7 @@
 interface __BaseEnv_Env {
 	GALLERY_REVIEW_EMAIL: SendEmail;
 	ARTWORKS: R2Bucket;
+	PRIVATE_PROJECTS: R2Bucket;
 	DB: D1Database;
 	ASSETS: Fetcher;
 	GALLERY_EMAIL_FROM: string;

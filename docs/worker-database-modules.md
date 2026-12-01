@@ -29,7 +29,7 @@ order, ledger and balance, or split generation reservation/finalization
 into separate commits for request, ledger and balance. Preserve the batch
 statement order, predicates, result checks, retry and error semantics.
 
-Creator R1 replaces the separate count check and insert with one conditional SQL write using the same entitlement query as the account API. Reads are not quota-limited, so expired accounts retain access to every existing template. Creator needs no new D1 tables: eligibility is a projection of the transactional order and credit ledger. Sharing and gallery persistence remain out of scope.
+Creator R1 replaces the separate count check and insert with one conditional SQL write using the same entitlement query as the account API. Reads are not quota-limited, so expired accounts retain access to every existing template. Creator needs no new D1 tables: eligibility is a projection of the transactional order and credit ledger. Private projects use a separate domain in `worker/privateProjects/` (not the shared-artworks persistence). See [R2-A storage](private-cloud-projects.md) for the reservation/CAS transaction and R2 reconciliation. Sharing and gallery persistence remain independent.
 
 ## Verification
 
