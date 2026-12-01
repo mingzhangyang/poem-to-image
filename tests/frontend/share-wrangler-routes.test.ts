@@ -39,3 +39,14 @@ test('production deploy carries the Clerk verification variables', () => {
   }
   assert.equal(config.keep_vars, true, 'Deploys must keep variables added in the Dashboard (e.g. CLERK_JWT_AUDIENCE)');
 });
+
+test('private project storage is a distinct binding from public share snapshots', () => {
+  const config = JSON.parse(readFileSync('wrangler.jsonc', 'utf8')) as {
+    r2_buckets?: { binding: string; bucket_name: string }[];
+  };
+  const shares = config.r2_buckets?.find(bucket => bucket.binding === 'ARTWORKS');
+  const projects = config.r2_buckets?.find(bucket => bucket.binding === 'PRIVATE_PROJECTS');
+  assert.ok(shares && projects);
+  assert.equal(projects.bucket_name, 'inkpoem-private-projects');
+  assert.notEqual(shares.bucket_name, projects.bucket_name);
+});

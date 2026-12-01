@@ -53,6 +53,12 @@ describe('Account runtime configuration', () => {
   const routes = [
     ['/api/me', 'GET'],
     ['/api/me/entitlements', 'GET'],
+    ['/api/me/projects', 'GET'],
+    ['/api/me/projects/usage', 'GET'],
+    ['/api/me/projects/00000000-0000-4000-8000-000000000001', 'PUT'],
+    ['/api/me/projects/00000000-0000-4000-8000-000000000001', 'DELETE'],
+    ['/api/me/projects/00000000-0000-4000-8000-000000000001/snapshot', 'GET'],
+    ['/api/me/projects/00000000-0000-4000-8000-000000000001/assets/thumbnail', 'GET'],
     ['/api/me/shares', 'GET'],
     ['/api/me/shares/owned', 'POST'],
     ['/api/me/shares/claim', 'POST'],

@@ -31,6 +31,10 @@
     {
       "binding": "ARTWORKS",
       "bucket_name": "inkpoem-shared-artworks"
+    },
+    {
+      "binding": "PRIVATE_PROJECTS",
+      "bucket_name": "inkpoem-private-projects"
     }
   ],
   "d1_databases": [
