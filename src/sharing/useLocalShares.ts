@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Language } from '../translations';
 import { shareCopy } from './copy';
 import { removePublishCredentialsSafely } from './publishProtocol';
-import { checkLocalShareStatus, listLocalShares, markLocalShareRevokedSafely, type LocalShare } from './shareLibrary';
+import { libraryDeletionCopy } from './libraryDeletionCopy';
+import { checkLocalShareStatus, forgetLocalShare, listLocalShares, markLocalShareRevoked, type LocalShare } from './shareLibrary';
 
 export interface UseLocalSharesOptions {
   language: Language;
@@ -23,6 +24,7 @@ export function useLocalShares({ language, enabled = true, readLocalShares = lis
   const [loaded, setLoaded] = useState(false);
   const [action, setAction] = useState('');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [confirmingId, setConfirmingId] = useState('');
   const [exposedKey, setExposedKey] = useState<string | null>(null);
   const loadTicket = useRef(0);
@@ -49,6 +51,7 @@ export function useLocalShares({ language, enabled = true, readLocalShares = lis
       void refresh();
     } else {
       setError('');
+      setNotice('');
       setConfirmingId('');
       setExposedKey(null);
     }
@@ -74,20 +77,55 @@ export function useLocalShares({ language, enabled = true, readLocalShares = lis
     }
   };
 
+  // A committed local removal must not be undone by an older reader.
+  const finishRemoval = (share: LocalShare) => {
+    ++loadTicket.current;
+    setLoading(false);
+    setRecords((current) => current.filter((item) => item.id !== share.id));
+    setExposedKey(null);
+  };
+
+  const forget = async (share: LocalShare) => {
+    if (action) return;
+    setConfirmingId('');
+    setAction(share.id);
+    setError('');
+    setNotice('');
+    try {
+      await forgetLocalShare(share.id, share.deleteToken);
+      removePublishCredentialsSafely(share.id, share.deleteToken);
+      finishRemoval(share);
+      setNotice(libraryDeletionCopy[language].forgotten);
+    } catch {
+      setError(libraryDeletionCopy[language].forgetFailed);
+    } finally {
+      setAction('');
+    }
+  };
+
   const remove = async (share: LocalShare) => {
     if (action) return;
     setConfirmingId('');
     setAction(share.id);
     setError('');
+    setNotice('');
     try {
       const response = await fetch('/api/shares/' + encodeURIComponent(share.id), {
         method: 'DELETE', headers: { 'X-Share-Delete-Token': share.deleteToken },
       });
       if (!response.ok) throw new Error('HTTP ' + response.status);
-      await markLocalShareRevokedSafely(share.id, share.deleteToken);
+      // The remote DELETE succeeded. If browser storage fails, keep the
+      // local record visible for an explicit cleanup retry, not a false
+      // remote failure. The server DELETE is idempotent.
+      try {
+        await markLocalShareRevoked(share.id, share.deleteToken);
+      } catch {
+        setError(libraryDeletionCopy[language].forgetFailed);
+        return;
+      }
       removePublishCredentialsSafely(share.id, share.deleteToken);
-      setRecords((current) => current.filter((item) => item.id !== share.id));
-      setExposedKey(null);
+      finishRemoval(share);
+      setNotice(libraryDeletionCopy[language].deleted);
     } catch (caught) {
       const detail = caught instanceof Error ? caught.message : '';
       setError(copy.recoveryRevokeFailed + (detail ? ' (' + detail + ')' : ''));
@@ -110,8 +148,8 @@ export function useLocalShares({ language, enabled = true, readLocalShares = lis
   };
 
   return {
-    records, loading, loaded, action, error, confirmingId, setConfirmingId, exposedKey,
-    refresh, check, remove, copyText,
+    records, loading, loaded, action, error, notice, confirmingId, setConfirmingId, exposedKey,
+    refresh, check, remove, forget, copyText,
   };
 }
 

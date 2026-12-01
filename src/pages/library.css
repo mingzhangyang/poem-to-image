@@ -89,3 +89,19 @@
 @media (min-width: 1024px) { .library-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; } }
 @media (max-width: 340px) { .library-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .library-item { transition: none; } }
+
+/* Accessible, non-nested actions in both collection layouts. The compact
+ * trigger never depends on hover; expanded confirmations stay in the row. */
+.library-grid > li { position: relative; display: grid; grid-template-rows: 1fr auto; }
+.library-list > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.library-card-action-trigger {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 44px; min-height: 44px; border-radius: var(--app-radius-control);
+  color: var(--app-accent-800); background: var(--app-surface-strong); cursor: pointer;
+}
+.library-grid .library-card-action-trigger { position: absolute; top: 5px; right: 5px; border: 1px solid var(--library-line); }
+.library-list .library-card-action-trigger { margin-right: 6px; }
+.library-card-action-trigger:disabled { opacity: .5; cursor: default; }
+.library-card-action-trigger:focus-visible { outline: 2px solid var(--app-brand); outline-offset: 2px; }
+.library-card-action-panel { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; padding: 8px; }
+.library-grid .library-card-action-panel { border: 1px solid var(--library-line); border-radius: var(--app-radius-card); background: var(--app-surface-strong); margin-top: 4px; }

@@ -8,7 +8,7 @@ import type { Group, Item } from './libraryCollectionModel';
 import { useLibraryNavigation } from './useLibraryNavigation';
 
 /** Stable route shell: the source and navigation hooks outlive either branch of the view. */
-export function LibraryLayout({ language, loading, collectionPending = false, detailUnavailable = false, promos, alerts, groups, empty, renderDetail }: {
+export function LibraryLayout({ language, loading, collectionPending = false, detailUnavailable = false, promos, alerts, groups, empty, renderDetail, renderRemoval }: {
   language: Language;
   loading: boolean;
   collectionPending?: boolean;
@@ -18,6 +18,7 @@ export function LibraryLayout({ language, loading, collectionPending = false, de
   groups: Group[];
   empty: string | null;
   renderDetail: (item: Item) => ReactNode;
+  renderRemoval: (item: Item, compact?: boolean) => ReactNode;
 }) {
   const gallery = galleryCopy[language];
   const all = groups.flatMap((group) => group.items);
@@ -61,7 +62,7 @@ export function LibraryLayout({ language, loading, collectionPending = false, de
       ) : (
         <LibraryCollection language={language} groups={groups} empty={empty}
           view={view} chooseView={chooseView} collectionKey={collectionKey}
-          rememberOpen={rememberOpen} collectionPending={collectionPending} />
+          rememberOpen={rememberOpen} collectionPending={collectionPending} renderRemoval={renderRemoval} />
       )}
     </div>
   );

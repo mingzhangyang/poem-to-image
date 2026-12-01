@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, ImageOff, LayoutGrid, List, Loader2 } from 'lucide-react';
 import { galleryCopy } from '../../sharing/galleryCopy';
@@ -16,11 +16,12 @@ interface LibraryCollectionProps {
   collectionKey: string;
   rememberOpen: (artworkId: string) => void;
   collectionPending: boolean;
+  renderRemoval: (item: Item, compact?: boolean) => ReactNode;
 }
 
 /** Only collection presentation: keep thumbnails, paging and link semantics intact. */
 export function LibraryCollection({
-  language, groups, empty, view, chooseView, collectionKey, rememberOpen, collectionPending,
+  language, groups, empty, view, chooseView, collectionKey, rememberOpen, collectionPending, renderRemoval,
 }: LibraryCollectionProps) {
   const gallery = galleryCopy[language];
   if (!groups.some((group) => group.items.length || group.footer)) {
@@ -48,6 +49,7 @@ export function LibraryCollection({
                 <LibraryListItem item={item} language={language} collectionKey={collectionKey}
                   eager={index === 0 && itemIndex < 4} priority={index === 0 && itemIndex === 0}
                   onOpen={() => rememberOpen(item.share.id)} />
+                {renderRemoval(item, true)}
               </li>
             ))}
           </ul>

@@ -45,3 +45,7 @@ claim transitions, account-list failure and standalone artwork detail.
 The existing Library browser suite covers slow ownership reconciliation,
 thumbnail priority, detail lookup failures, delayed pagination/mutations,
 grid/list preference, scroll/focus restoration, local claims and removal.
+
+## Artwork removal
+
+Both collection layouts and detail pages use the same removal actions. Permanent deletion invokes the existing authorized DELETE endpoint, then retires local credentials. Browser-only items also offer explicit local removal without a network call; the confirmation warns that a live share may remain accessible and that its private key may be lost. A forgotten record retains only an ID-only tombstone with blank metadata and credentials to prevent legacy migration and late callbacks from recreating it. Gallery withdrawal remains a distinct action that preserves the artwork and link.
