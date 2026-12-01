@@ -14,6 +14,8 @@ import { usePageMetadata } from '../hooks/usePageMetadata';
 import { PageHeader, PageBackLink } from './PageHeader';
 import { AccountShareList } from '../sharing/AccountShareList';
 import { galleryCopy } from '../sharing/galleryCopy';
+import { useCreatorEntitlements } from '../hooks/useCreatorEntitlements';
+import { creatorCopy } from './creatorCopy';
 
 function formatDate(dateStr: string) {
   try {
@@ -24,6 +26,14 @@ function formatDate(dateStr: string) {
 }
 
 export function AccountPage() {
+  const { isLoaded, isSignedIn, userId } = useAppAuth();
+  // Never render account A's entitlement or billing state after switching
+  // identity, including A -> B -> A and sign-out during a request.
+  const accountId = isLoaded && isSignedIn ? userId : null;
+  return <AccountPageContent key={accountId ?? 'signed-out'} accountId={accountId} />;
+}
+
+function AccountPageContent({ accountId }: { accountId: string | null }) {
   const { isSignedIn, getToken } = useAppAuth();
   const { balance, isLoading: isLoadingBalance, refetch: refetchBalance } = useBalance();
   const { packages, isLoading: isLoadingPackages, hasError: packagesError, retry: retryPackages } = useBillingPackages();
@@ -31,12 +41,17 @@ export function AccountPage() {
   const [isPurchasing, setIsPurchasing] = useState(false);
   const [purchaseError, setPurchaseError] = useState<string | null>(null);
   const { t, language } = useLang();
+  const { data: entitlements, isLoading: loadingEntitlements, hasError: entitlementsError, refetch: refetchEntitlements } = useCreatorEntitlements(accountId, getToken);
+  const benefits = creatorCopy[language];
+  const refreshAccountBalance = useCallback(async () => {
+    await Promise.all([refetchBalance(), refetchEntitlements()]);
+  }, [refetchBalance, refetchEntitlements]);
   usePageMetadata({
     title: t('account') + ' – InkPoem',
     robots: 'noindex, nofollow',
   });
 
-  useCheckoutReturn({ getToken, refetchBalance, refetchHistory });
+  useCheckoutReturn({ getToken, refetchBalance: refreshAccountBalance, refetchHistory });
 
   function typeLabel(type: TransactionItem['type']) {
     if (type === 'topup') return t('topup');
@@ -112,6 +127,34 @@ export function AccountPage() {
                 </div>
               </div>
             </section>
+
+            {/* Creator — only the R1 cloud-template benefit is live. */}
+            {accountId && (
+              <section className="app-panel-surface p-6" aria-labelledby="creator-benefits-title" aria-busy={loadingEntitlements}>
+                <h2 id="creator-benefits-title" className="app-page-section-label mb-4">{benefits.heading}</h2>
+                {loadingEntitlements ? (
+                  <Loader2 aria-label={benefits.heading} className="w-5 h-5 animate-spin text-(--app-muted)" />
+                ) : entitlementsError || !entitlements ? (
+                  <div className="space-y-2">
+                    <p role="status" className="text-sm text-(--app-muted)">{benefits.loadFailed}</p>
+                    <button type="button" onClick={() => { void refetchEntitlements(); }} className="app-button-secondary min-h-11 px-4 text-sm">{benefits.retry}</button>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <p className="font-semibold text-(--app-ink)">{entitlements.tier === 'creator' ? 'InkPoem Creator' : benefits.free}</p>
+                    {entitlements.expiresAt && (
+                      <p className="text-sm text-(--app-muted)">
+                        {entitlements.tier === 'creator' ? benefits.expires : benefits.expired}{' '}
+                        <time dateTime={entitlements.expiresAt}>{new Date(entitlements.expiresAt).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })}</time>
+                      </p>
+                    )}
+                    <p className="text-sm text-(--app-ink)">{benefits.templates}: <strong>{entitlements.templateCount} / {entitlements.templateLimit}</strong></p>
+                    {entitlements.templateCount > entitlements.templateLimit && <p role="status" className="text-xs text-(--app-muted)">{benefits.overLimit}</p>}
+                    <p className="text-xs leading-relaxed text-(--app-muted)">{benefits.upgrade}</p>
+                  </div>
+                )}
+              </section>
+            )}
 
             {/* Credits */}
             <section className="app-panel-surface p-6">

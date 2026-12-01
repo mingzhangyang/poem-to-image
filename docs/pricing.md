@@ -14,7 +14,9 @@ failure, and that leaving the editor does not cancel an already accepted
 request. It links to Account for authentication and actual checkout.
 No credit expiration guarantee or cash-refund policy is asserted; contact
 support for those questions until a policy is approved. Existing model
-IDs, package prices, charging and Stripe/D1 behavior are unchanged.
+IDs, package prices, charging and Stripe/D1 fulfillment behavior are unchanged.
+
+Creator R1 adds an authenticated account panel, separate from public pricing: any eligible one-time credit purchase unlocks or renews 12 months of Creator (200 rather than 50 cloud templates). Expiry is derived from the existing fulfilled order and verified ledger, independent of remaining credits. The account page shows the current template count and quota, and does not promise planned cloud projects, storage or version history. Refund/dispute automation and wider public pricing copy remain deferred. See [Creator roadmap](creator-entitlements-and-cloud-studio-plan.md).
 
 Entry points: About, Account (also signed out), editor Settings, AI background
 controls and the onboarding pricing note. New editor navigation uses

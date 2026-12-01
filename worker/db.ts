@@ -40,3 +40,5 @@ export {
   renameUserTemplate,
   type CloudTemplateRow,
 } from './db/customTemplates';
+
+export { getCreatorEntitlements } from './db/creatorEntitlements';

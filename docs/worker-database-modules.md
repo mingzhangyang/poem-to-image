@@ -11,13 +11,14 @@ The actual operations live under `worker/db/`, grouped by business domain.
 | `generation.ts` | Reserve credits, finalize success, refund failure and typed generation errors. |
 | `rateLimits.ts` | Fixed-window consumption and pruning expired buckets. |
 | `operationalHealth.ts` | Read-only cross-domain reconciliation metrics. |
-| `customTemplates.ts` | User-scoped cloud template CRUD and existing count limit. |
+| `creatorEntitlements.ts` | Derive Creator expiry and cloud-template quota from verified fulfilled orders and their matching top-ups. |
+| `customTemplates.ts` | User-scoped cloud template CRUD and atomic entitlement-aware creation quota. |
 | `ids.ts` | Internal UUID helper shared by the domains that already used it. |
 
 ## Dependency direction and transaction boundaries
 
 Stripe orders and generation depend directly on the account balance reader
-and ID helper. Custom templates depend only on the ID helper. Health and rate
+and ID helper. Custom templates depend on the ID helper and the Creator entitlement query. Health and rate
 limits have no domain-module dependencies. No domain module imports the
 entry-point barrel.
 
@@ -28,9 +29,7 @@ order, ledger and balance, or split generation reservation/finalization
 into separate commits for request, ledger and balance. Preserve the batch
 statement order, predicates, result checks, retry and error semantics.
 
-The template count-check and insert retain their existing behavior; this
-refactor does not introduce stronger concurrency guarantees for templates.
-Sharing and gallery persistence remain out of scope.
+Creator R1 replaces the separate count check and insert with one conditional SQL write using the same entitlement query as the account API. Reads are not quota-limited, so expired accounts retain access to every existing template. Creator needs no new D1 tables: eligibility is a projection of the transactional order and credit ledger. Sharing and gallery persistence remain out of scope.
 
 ## Verification
 

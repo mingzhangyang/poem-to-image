@@ -3,6 +3,8 @@ import type { UserCustomTemplate } from './types';
 
 type GetToken = () => Promise<string | null>;
 
+export class TemplateLimitReachedError extends Error {}
+
 export interface TemplateRequestOwner {
   getToken: GetToken;
   isCurrent: () => boolean;
@@ -28,7 +30,15 @@ async function request(
     signal: owner.signal,
     headers,
   });
-  if (!response.ok) throw new Error(`TEMPLATE_HTTP_${response.status}`);
+  if (!response.ok) {
+    if (response.status === 400) {
+      const failure: unknown = await response.json().catch(() => null);
+      if (failure && typeof failure === 'object' && 'code' in failure && failure.code === 'TEMPLATE_LIMIT_REACHED') {
+        throw new TemplateLimitReachedError('TEMPLATE_LIMIT_REACHED');
+      }
+    }
+    throw new Error(`TEMPLATE_HTTP_${response.status}`);
+  }
   if (!owner.isCurrent() || owner.signal.aborted) throw new Error('STALE_TEMPLATE_SCOPE');
   return response;
 }
