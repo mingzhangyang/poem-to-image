@@ -8,6 +8,7 @@ import {
 } from './accountSharesApi';
 import { shareCopy } from './copy';
 import { galleryCopy } from './galleryCopy';
+import { libraryDeletionCopy } from './libraryDeletionCopy';
 import { removePublishCredentialsSafely } from './publishProtocol';
 import { checkLocalShareStatus, listLocalShares, markLocalShareRevokedSafely, type LocalShare } from './shareLibrary';
 
@@ -227,6 +228,7 @@ export function useAccountShares({ language, detailId, onAccountIds, disabled = 
       setRemovedId(share.id);
       setShares((current) => current?.filter((item) => item.id !== share.id) ?? null);
       setDetailLookup((current) => current?.id === share.id ? null : current);
+      setNotice(libraryDeletionCopy[language].deleted);
     }, copy.revokeError);
   };
 

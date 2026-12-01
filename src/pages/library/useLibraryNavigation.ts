@@ -16,10 +16,12 @@ interface LibraryNavigationOptions {
   loading: boolean;
   collectionPending: boolean;
   detailUnavailable: boolean;
+  /** Explicitly completed local removal, independent of account lookup errors. */
+  removedId: string;
 }
 
 /** One mounted library owns view preference and collection history across detail routes. */
-export function useLibraryNavigation({ items, loading, collectionPending, detailUnavailable }: LibraryNavigationOptions) {
+export function useLibraryNavigation({ items, loading, collectionPending, detailUnavailable, removedId }: LibraryNavigationOptions) {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -102,11 +104,11 @@ export function useLibraryNavigation({ items, loading, collectionPending, detail
   useEffect(() => {
     if (selected) shownId.current = selected.share.id;
     else if (!id) shownId.current = '';
-    else if (!loading && !detailUnavailable && shownId.current === id) {
+    else if (shownId.current === id && (removedId === id || (!loading && !detailUnavailable))) {
       shownId.current = '';
       void navigate('/library', { replace: true, state: { collectionKey: originKey } });
     }
-  }, [id, loading, detailUnavailable, navigate, originKey, selected]);
+  }, [id, loading, detailUnavailable, removedId, navigate, originKey, selected]);
 
   return { id, originKey, view, chooseView, layoutRef, selected, collectionKey: location.key, rememberOpen };
 }

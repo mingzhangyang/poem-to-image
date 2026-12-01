@@ -229,8 +229,8 @@ test('a direct artwork lookup distinguishes a transient failure from not found',
 
   await detail.getByRole('button', { name: 'Submit to gallery' }).click();
   await expect(detail.getByText('Public gallery: In the gallery')).toBeVisible();
-  await detail.getByRole('button', { name: 'Remove this share' }).click();
-  await detail.getByRole('button', { name: 'Remove share', exact: true }).click();
+  await detail.getByRole('button', { name: 'Delete artwork' }).click();
+  await detail.getByRole('button', { name: 'Confirm deletion', exact: true }).click();
   await expect(page).not.toHaveURL(new RegExp('/library/' + oldestId + '$'));
   expect(state.revoked).toEqual([oldestId]);
 
@@ -268,8 +268,8 @@ for (const operation of ['revoke', 'submit', 'withdraw'] as const) {
       await page.goBack();
       await expect(detail.getByRole('heading', { name: 'Artwork 51' })).toBeVisible();
       if (operation === 'revoke') {
-        await detail.getByRole('button', { name: 'Remove this share' }).click();
-        await detail.getByRole('button', { name: 'Remove share', exact: true }).click();
+        await detail.getByRole('button', { name: 'Delete artwork' }).click();
+        await detail.getByRole('button', { name: 'Confirm deletion', exact: true }).click();
         await expect(page).toHaveURL(/\/library$/);
         expect(state.revoked).toEqual([oldestId]);
         await expect(oldest).toHaveCount(0);
@@ -317,8 +317,8 @@ test('signed-in creators manage account shares in a standalone detail view', asy
   await detail.getByRole('button', { name: 'Submit to gallery' }).click();
   await expect(detail.getByText('Public gallery: In the gallery')).toBeVisible();
 
-  await detail.getByRole('button', { name: 'Remove this share' }).click();
-  await detail.getByRole('button', { name: 'Remove share', exact: true }).click();
+  await detail.getByRole('button', { name: 'Delete artwork' }).click();
+  await detail.getByRole('button', { name: 'Confirm deletion', exact: true }).click();
   await expect(page).toHaveURL(/\/library$/);
   expect(state.revoked).toEqual(['OLDERSHARE01']);
   await expect(list.getByRole('link', { name: /Moon Over the Mountain/ })).toHaveCount(0);
@@ -410,6 +410,8 @@ test('keyboard navigation restores the originating artwork and direct entry fall
   await page.keyboard.press('Enter');
   await expect(item).toBeFocused();
   await page.keyboard.press('Tab');
+  await expect(list.getByRole('button', { name: 'Artwork actions: Artwork 20', exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(list.getByRole('link', { name: /^Artwork 21\b/ })).toBeFocused();
 
   await page.goto('/library/' + oldestId, { waitUntil: 'domcontentloaded' });
@@ -490,8 +492,8 @@ test('signed out, the library lists and removes this browser\'s shares', async (
   await detail.getByText('Back up removal key (for another device)').click();
   await expect(copyKey).toBeVisible();
 
-  await detail.getByRole('button', { name: 'Remove this share' }).click();
-  await detail.getByRole('button', { name: 'Remove share', exact: true }).click();
+  await detail.getByRole('button', { name: 'Delete artwork' }).click();
+  await detail.getByRole('button', { name: 'Confirm deletion', exact: true }).click();
   await expect(page).toHaveURL(/\/library$/);
   await expect(page.getByText('No saved shares yet.')).toBeVisible();
   expect(deleted).toBe(KEY_A);
@@ -503,4 +505,118 @@ test('an unknown share ID says it is not in the library', async ({ page }) => {
   await mockAccount(page);
   await page.goto('/library/MISSINGSHARE', { waitUntil: 'domcontentloaded' });
   await expect(page.getByText('This artwork is not in your account, or it was removed.')).toBeVisible();
+});
+
+for (const view of ['Cards', 'List'] as const) {
+  test(`local removal in ${view} works without a network and survives reload`, async ({ page }) => {
+    await setUp(page, false);
+    const id = 'LOCALSHARE01';
+    await seedLocalShares(page, [
+      localShare(id, KEY_A, 'Expired artwork', 'expired'),
+      localShare('LOCALSHARE02', KEY_B, 'Keep me', 'pending'),
+    ]);
+    const deletes: string[] = [];
+    await page.route('**/api/shares/**', async (route) => {
+      if (route.request().method() === 'DELETE') deletes.push(route.request().url());
+      await route.abort();
+    });
+    await page.goto('/library', { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: view, exact: true }).click();
+    const row = page.locator('li').filter({ has: page.getByRole('link', { name: /Expired artwork/ }) });
+    await row.getByRole('button', { name: 'Artwork actions: Expired artwork' }).click();
+    await row.getByRole('button', { name: 'Remove from this device' }).click();
+    await row.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(row).toBeVisible();
+    await row.getByRole('button', { name: 'Remove from this device' }).click();
+    await expect(row.getByText(/may lose the ability to delete it online/)).toBeVisible();
+    await row.getByRole('button', { name: 'Confirm local removal' }).click();
+    await expect(page.getByRole('link', { name: /Expired artwork/ })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /Keep me/ })).toBeVisible();
+    expect(deletes).toEqual([]);
+    // A stale legacy key must not recreate the removed record.
+    await page.evaluate(({ id, token }) => localStorage.setItem('inkpoem.share.owner.' + id, token), { id, token: KEY_A });
+    await page.reload();
+    await expect(page.getByRole('link', { name: /Keep me/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Expired artwork/ })).toHaveCount(0);
+    const record = await page.evaluate(async (id) => new Promise<Record<string, unknown>>((resolve, reject) => {
+      const open = indexedDB.open('inkpoem-share-library', 1);
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const request = db.transaction('shares', 'readonly').objectStore('shares').get(id);
+        request.onsuccess = () => { db.close(); resolve(request.result); };
+        request.onerror = () => { db.close(); reject(request.error); };
+      };
+    }), id);
+    expect(record).toMatchObject({ id, state: 'forgotten', deleteToken: '', fingerprint: null, title: '', author: '' });
+    expect(await page.evaluate((id) => localStorage.getItem('inkpoem.share.owner.' + id), id)).toBeNull();
+  });
+}
+
+test('failed permanent deletion keeps the local record until explicitly removed', async ({ page }) => {
+  await setUp(page, false);
+  const id = 'LOCALSHARE01';
+  await seedLocalShares(page, [localShare(id, KEY_A, 'Pending artwork', 'pending')]);
+  await page.route('**/api/shares/' + id, (route) => route.fulfill({ status: 503, body: '{}' }));
+  await page.goto('/library/' + id, { waitUntil: 'domcontentloaded' });
+  const detail = page.getByRole('article');
+  await detail.getByRole('button', { name: 'Delete artwork' }).click();
+  await detail.getByRole('button', { name: 'Confirm deletion' }).click();
+  await expect(page.getByRole('alert')).toContainText('Could not remove the public artwork');
+  await expect(detail.getByRole('heading', { name: 'Pending artwork' })).toBeVisible();
+  await detail.getByRole('button', { name: 'Remove from this device' }).click();
+  await detail.getByRole('button', { name: 'Confirm local removal' }).click();
+  await expect(page).toHaveURL(/\/library$/);
+  await expect(page.getByText('No saved shares yet.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('No saved shares yet.')).toBeVisible();
+});
+
+test('account artwork can be permanently deleted from the collection', async ({ page }) => {
+  await setUp(page, true);
+  const state = await mockAccount(page);
+  await page.goto('/library', { waitUntil: 'domcontentloaded' });
+  const row = page.locator('li').filter({ has: page.getByRole('link', { name: /Quiet Night Thought/ }) });
+  await row.getByRole('button', { name: 'Artwork actions: Quiet Night Thought' }).click();
+  await expect(row.getByRole('button', { name: 'Remove from this device' })).toHaveCount(0);
+  await row.getByRole('button', { name: 'Delete artwork' }).click();
+  await row.getByRole('button', { name: 'Confirm deletion' }).click();
+  await expect(page.getByRole('link', { name: /Quiet Night Thought/ })).toHaveCount(0);
+  expect(state.revoked).toEqual(['NEWESTSHARE1']);
+  await page.reload();
+  await expect(page.getByRole('link', { name: /Moon Over the Mountain/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Quiet Night Thought/ })).toHaveCount(0);
+});
+
+test('signed-in local detail removal returns to the collection when account loading fails', async ({ page }) => {
+  await setUp(page, true);
+  const id = 'LOCALSHARE01';
+  await seedLocalShares(page, [
+    localShare(id, KEY_A, 'Offline artwork', 'pending'),
+    localShare('LOCALSHARE02', KEY_B, 'Keep me', 'pending'),
+  ]);
+  const deletes: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'DELETE') deletes.push(request.url());
+  });
+  await page.route('**/api/me/shares**', (route) => route.fulfill({
+    status: 503, contentType: 'application/json', body: '{}',
+  }));
+  await page.goto('/library/' + id, { waitUntil: 'domcontentloaded' });
+  const detail = page.getByRole('article');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(detail.getByRole('heading', { name: 'Offline artwork' })).toBeVisible();
+  await detail.getByRole('button', { name: 'Remove from this device' }).click();
+  await detail.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(detail.getByRole('heading', { name: 'Offline artwork' })).toBeVisible();
+  await detail.getByRole('button', { name: 'Remove from this device' }).click();
+  await detail.getByRole('button', { name: 'Confirm local removal' }).click();
+  await expect(page).toHaveURL(/\/library$/);
+  await expect(page.getByRole('link', { name: /Keep me/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Offline artwork/ })).toHaveCount(0);
+  await expect(page.getByRole('alert')).toBeVisible();
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('link', { name: /Keep me/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Offline artwork/ })).toHaveCount(0);
+  expect(deletes).toEqual([]);
 });

@@ -10,7 +10,7 @@ import { PENDING_SHARE_KEY, pendingCredentials, type PublishCredentials } from '
 export const SHARE_LIBRARY_DB = 'inkpoem-share-library';
 export const SHARE_LIBRARY_STORE = 'shares';
 
-export type LocalShareState = 'pending' | 'published' | 'unverified' | 'expired' | 'revoked';
+export type LocalShareState = 'pending' | 'published' | 'unverified' | 'expired' | 'revoked' | 'forgotten';
 
 export interface LocalShare {
   id: string;
@@ -27,6 +27,10 @@ export interface LocalShare {
 const ID = /^[A-Za-z0-9_-]{12}$/;
 const TOKEN = /^[a-f0-9]{64}$/;
 const FINGERPRINT = /^[a-f0-9]{64}$/;
+
+function isRetired(share: LocalShare): boolean {
+  return share.state === 'revoked' || share.state === 'forgotten';
+}
 
 function storageError(): Error { return new Error('STORAGE_UNAVAILABLE'); }
 
@@ -129,7 +133,7 @@ async function migrateLegacy(): Promise<void> {
         if (saved) {
           // A different capability is never overwritten by a legacy value.
           // Preserve the previous key until it can be resolved explicitly.
-          if (saved.deleteToken !== candidate.deleteToken && saved.state !== 'revoked') {
+          if (saved.deleteToken !== candidate.deleteToken && !isRetired(saved)) {
             keys.splice(0); // Can't safely delete any legacy keys in this case.
           }
           continue;
@@ -151,7 +155,7 @@ async function migrateLegacy(): Promise<void> {
 export async function listLocalShares(): Promise<LocalShare[]> {
   await migrateLegacy();
   const all = await getAllShares();
-  return all.filter((item) => item.state !== 'revoked' && !!item.deleteToken)
+  return all.filter((item) => !isRetired(item) && !!item.deleteToken)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
@@ -239,7 +243,7 @@ async function changeLocalShare(
     const request = store.get(id);
     request.onsuccess = () => {
       const previous = request.result as LocalShare | undefined;
-      if (!previous || previous.state === 'revoked' || previous.deleteToken !== token) {
+      if (!previous || isRetired(previous) || previous.deleteToken !== token) {
         store.transaction.abort();
         return;
       }
@@ -276,25 +280,42 @@ export async function markLocalShareExpired(id: string, token: string): Promise<
   }));
 }
 
-/** Call only after a server-confirmed DELETE. A tombstone prevents leftover
- * legacy keys from recreating a revoked record and erases its private key. */
-export async function markLocalShareRevoked(id: string, token: string): Promise<void> {
+/** Retain only a non-secret ID marker so legacy keys and late publication
+ * callbacks cannot restore a removed artwork. A local forget never asserts
+ * that the server has revoked the public link. */
+async function retireLocalShare(id: string, token: string, state: 'revoked' | 'forgotten'): Promise<void> {
+  if (!ID.test(id) || !TOKEN.test(token)) throw storageError();
   await migrateLegacy();
   await transaction<void>('readwrite', (store, finish) => {
     const read = store.get(id);
     read.onsuccess = () => {
       const previous = read.result as LocalShare | undefined;
+      if (previous && isRetired(previous)) {
+        finish();
+        return;
+      }
       if (previous && previous.deleteToken !== token) {
         store.transaction.abort();
         return;
       }
-      if (previous) store.put({
-        ...previous, deleteToken: '', fingerprint: null,
-        state: 'revoked', updatedAt: new Date().toISOString(),
+      store.put({
+        id, deleteToken: '', fingerprint: null, title: '', author: '',
+        state, createdAt: '', updatedAt: new Date().toISOString(),
       } satisfies LocalShare);
       finish();
     };
   });
+}
+
+/** Call only after a server-confirmed DELETE. */
+export function markLocalShareRevoked(id: string, token: string): Promise<void> {
+  return retireLocalShare(id, token, 'revoked');
+}
+
+/** Explicitly discard a browser-only record and its private capability.
+ * No server request is made. The public artwork may remain accessible. */
+export function forgetLocalShare(id: string, token: string): Promise<void> {
+  return retireLocalShare(id, token, 'forgotten');
 }
 
 /** May be called even when IDB is blocked after a confirmed server revoke.

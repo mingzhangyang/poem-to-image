@@ -1,9 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Check, Copy, ExternalLink, ImageOff, Loader2, Trash2 } from 'lucide-react';
+import { Check, Copy, ExternalLink, ImageOff, Loader2 } from 'lucide-react';
 import type { AccountShare } from '../../sharing/accountSharesApi';
 import { shareCopy } from '../../sharing/copy';
 import { galleryCopy } from '../../sharing/galleryCopy';
-import { RevokeConfirm } from '../../sharing/RevokeConfirm';
 import type { LocalShare } from '../../sharing/shareLibrary';
 import { formatShareDate, isInGallery, type AccountSharesState } from '../../sharing/useAccountShares';
 import type { LocalSharesState } from '../../sharing/useLocalShares';
@@ -55,12 +54,9 @@ function LinkActions({ id, language, copied, onCopy }: { id: string; language: L
   );
 }
 
-const revokeTriggerClass = 'inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-2 text-sm text-red-800 disabled:opacity-50';
-
-export function AccountDetail({ share, language, state }: { share: AccountShare; language: Language; state: AccountSharesState }) {
-  const copy = shareCopy[language];
+export function AccountDetail({ share, language, state, removal }: { share: AccountShare; language: Language; state: AccountSharesState; removal: ReactNode }) {
   const gallery = galleryCopy[language];
-  const { busy, copiedId, confirmingId, setConfirmingId, revoke, toggleGallery, copyLink } = state;
+  const { busy, copiedId, toggleGallery, copyLink } = state;
   return (
     <DetailFrame preview={<PreviewImage id={share.id} src={share.imageUrl} alt={share.title || gallery.untitled} />} heading={(
       <div>
@@ -82,13 +78,7 @@ export function AccountDetail({ share, language, state }: { share: AccountShare;
           </button>
         ) : null}
       </div>
-      <div className="flex flex-wrap border-t border-(--app-line) pt-4">
-        <RevokeConfirm confirming={confirmingId === share.id} disabled={!!busy}
-          onRequest={() => setConfirmingId(share.id)} onCancel={() => setConfirmingId('')}
-          onConfirm={() => revoke(share)} triggerClassName={revokeTriggerClass}
-          trigger={<><Trash2 size={15} />{busy === share.id ? copy.revoking : copy.revoke}</>}
-          message={copy.revokeConfirm} confirmLabel={copy.revokeConfirmAction} cancelLabel={copy.cancel} />
-      </div>
+      {removal}
     </DetailFrame>
   );
 }
@@ -114,18 +104,20 @@ function usePublishedImage(share: LocalShare): string | null | undefined {
   return published ? src : null;
 }
 
-export function LocalDetail({ share, language, local, ownedElsewhere, onClaim, claiming = false }: {
+export function LocalDetail({ share, language, local, ownedElsewhere, onClaim, claiming = false, disabled = false, removal }: {
   share: LocalShare; language: Language; local: LocalSharesState; ownedElsewhere: boolean;
   /** Present when signed in: adds this share to the account. */
   onClaim?: () => void;
   claiming?: boolean;
+  disabled?: boolean;
+  removal: ReactNode;
 }) {
   const copy = shareCopy[language];
   const gallery = galleryCopy[language];
   const [copied, setCopied] = useState(false);
   const image = usePublishedImage(share);
   const published = share.state === 'published';
-  const busy = !!local.action;
+  const busy = disabled || !!local.action;
   const preview = image ? (
     <PreviewImage id={share.id} src={image} alt={share.title || gallery.untitled} />
   ) : (
@@ -177,13 +169,7 @@ export function LocalDetail({ share, language, local, ownedElsewhere, onClaim, c
           </label>
         ) : null}
       </details>
-      <div className="flex flex-wrap border-t border-(--app-line) pt-4">
-        <RevokeConfirm confirming={local.confirmingId === share.id} disabled={busy}
-          onRequest={() => local.setConfirmingId(share.id)} onCancel={() => local.setConfirmingId('')}
-          onConfirm={() => void local.remove(share)} triggerClassName={revokeTriggerClass}
-          trigger={<><Trash2 size={15} />{local.action === share.id ? copy.revoking : copy.revoke}</>}
-          message={copy.revokeConfirm} confirmLabel={copy.revokeConfirmAction} cancelLabel={copy.cancel} />
-      </div>
+      {removal}
     </DetailFrame>
   );
 }
