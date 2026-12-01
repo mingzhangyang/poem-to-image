@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const id = 'VISUALPAGE01';
 const title = 'Quiet mountain study';
+const creatorExpiry = '2027-11-27T10:00:00Z';
 // Fixed, local fixture: no external font, network image or account required.
 const artwork = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="#f7f4ed"/><path d="M0 540L290 170L510 420L800 105L1200 530V630H0Z" fill="#688d83"/><circle cx="875" cy="125" r="45" fill="#b94336"/></svg>';
 
@@ -142,6 +143,14 @@ async function mockSignedInAccount(page: Page) {
           : { shares: [record], nextCursor: null },
     });
   });
+  await page.route('**/api/me/entitlements', route => {
+    expect(route.request().headers().authorization).toBe('Bearer visual-fixture-token');
+    return route.fulfill({ json: {
+      userId: 'visual-fixture', entitlements: {
+        tier: 'creator', expiresAt: creatorExpiry, templateCount: 127, templateLimit: 200,
+      },
+    } });
+  });
   await page.route('**/api/billing/balance', route => route.fulfill({ json: { balance: 47 } }));
   await page.route('**/api/billing/history', route => route.fulfill({
     json: { items: [
@@ -174,15 +183,24 @@ for (const compact of [false, true]) {
     await expect(main.getByRole('heading', { name: 'Account', level: 1, exact: true })).toBeVisible();
     await expect(main).toHaveCSS('max-width', '672px');
     const panels = main.locator('section.app-panel-surface');
-    await expect(panels).toHaveCount(4);
-    // Assert all four signed-in surfaces rather than accepting the sign-in prompt.
+    await expect(panels).toHaveCount(5);
+    // Assert all five populated surfaces rather than accepting the sign-in prompt.
     for (const panel of await panels.all()) {
       await expect(panel).toBeVisible();
       await expect(panel).toHaveCSS('border-top-left-radius', '12px');
       await expect(panel).toHaveCSS('background-color', 'rgb(255, 253, 248)');
     }
-    await expect(panels.nth(0).getByRole('heading', { level: 2 })).toBeVisible();
-    const credits = panels.nth(1);
+    const profile = panels.filter({ has: page.getByRole('heading', { name: 'Profile', level: 2, exact: true }) });
+    await expect(profile).toBeVisible();
+    const creator = main.getByRole('region', { name: 'Creator benefits', exact: true });
+    await expect(creator).toHaveAttribute('aria-busy', 'false');
+    await expect(creator.getByText('InkPoem Creator', { exact: true })).toBeVisible();
+    await expect(creator.getByText('127 / 200', { exact: true })).toBeVisible();
+    const expiry = creator.locator('time');
+    await expect(expiry).toHaveAttribute('datetime', creatorExpiry);
+    await expect(expiry).toHaveText(await page.evaluate(value =>
+      new Date(value).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' }), creatorExpiry));
+    const credits = panels.filter({ has: page.getByRole('heading', { name: 'Credits', level: 2, exact: true }) });
     await expect(credits.getByText(/^47\b/)).toBeVisible();
     const packages = credits.locator('.app-soft-surface');
     await expect(packages).toHaveCount(3);
@@ -193,7 +211,8 @@ for (const compact of [false, true]) {
       await expect(card).toHaveCSS('background-color', 'rgb(246, 245, 239)');
       await expect(card.getByRole('button', { name: price, exact: true })).toBeEnabled();
     }
-    const share = panels.nth(2).getByRole('listitem').filter({ hasText: title });
+    const shares = panels.filter({ has: page.getByRole('heading', { name: 'My artworks', level: 3, exact: true }) });
+    const share = shares.getByRole('listitem').filter({ hasText: title });
     await expect(share.getByText(title, { exact: true })).toBeVisible();
     await expect(share).toHaveCSS('border-top-left-radius', '12px');
     const preview = share.locator('img');
@@ -201,7 +220,7 @@ for (const compact of [false, true]) {
     await preview.scrollIntoViewIfNeeded();
     await expect.poll(() => preview.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     await expect(preview).toHaveCSS('object-fit', 'cover');
-    const history = panels.nth(3);
+    const history = panels.filter({ has: page.getByRole('heading', { name: 'Transaction History', level: 2, exact: true }) });
     await expect(history.getByText('+100', { exact: true })).toHaveClass(/app-status-positive/);
     await expect(history.getByText('-3', { exact: true })).toHaveClass(/app-status-warning/);
     await expect(main.getByRole('status')).toHaveCount(0);

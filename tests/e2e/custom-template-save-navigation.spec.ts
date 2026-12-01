@@ -10,7 +10,9 @@ interface CloudTemplates {
   saved: Array<Record<string, unknown>>;
   posts: number;
   /** Resolves the oldest held POST with the given status. */
-  release: (status?: number) => Promise<void>;
+  release: (status?: number, code?: string) => Promise<void>;
+  holdRefresh: boolean;
+  refresh: Route | null;
 }
 
 async function signInWithCloudTemplates(page: Page): Promise<CloudTemplates> {
@@ -24,13 +26,13 @@ async function signInWithCloudTemplates(page: Page): Promise<CloudTemplates> {
     };
   });
 
-  const state: CloudTemplates = { saved: [], posts: 0, release: async () => {} };
+  const state: CloudTemplates = { saved: [], posts: 0, release: async () => {}, holdRefresh: false, refresh: null };
   const held: Array<{ route: Route; body: Record<string, unknown> }> = [];
-  state.release = async (status = 201) => {
+  state.release = async (status = 201, code) => {
     const next = held.shift();
     if (!next) throw new Error('no held POST');
     if (status >= 400) {
-      await next.route.fulfill({ status, contentType: 'application/json', body: '{"error":"failed"}' });
+      await next.route.fulfill({ status, json: { error: 'failed', code } });
       return;
     }
     const template = { ...next.body, id: `custom-cloud-${state.saved.length + 1}`, createdAt: Date.now() };
@@ -51,6 +53,10 @@ async function signInWithCloudTemplates(page: Page): Promise<CloudTemplates> {
     if (request.method() === 'POST') {
       state.posts += 1;
       held.push({ route, body: request.postDataJSON() as Record<string, unknown> });
+      return;
+    }
+    if (state.holdRefresh && state.posts > 0) {
+      state.refresh = route;
       return;
     }
     await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ templates: state.saved }) });
@@ -140,6 +146,59 @@ for (const tab of ['Templates', 'Background'] as const) {
     const cards = panelRoot(page).getByTestId('custom-template-card');
     await expect(cards).toHaveCount(1);
     await expect(cards.getByText('Retry Me', { exact: true })).toBeVisible();
+  });
+}
+
+for (const failure of ['cache write', 'cloud read'] as const) {
+  test(`a definitive quota rejection survives a failed follow-up ${failure}`, async ({ page }) => {
+    const cloud = await signInWithCloudTemplates(page);
+    cloud.holdRefresh = true;
+    await startSave(page, 'Quota Rejected Template', 'Templates');
+    await expect.poll(() => cloud.posts).toBe(1);
+
+    await cloud.release(400, 'TEMPLATE_LIMIT_REACHED');
+    const root = panelRoot(page);
+    const quota = root.getByRole('alert').filter({ hasText: 'Cloud template limit reached. No new template was saved.' });
+    const syncing = root.getByText('Syncing saved templates…', { exact: true });
+    await expect(quota).toBeVisible();
+    await expect.poll(() => cloud.refresh !== null).toBe(true);
+    await expect(syncing).toBeVisible();
+    const refresh = cloud.refresh;
+    if (!refresh) throw new Error('Expected an automatic GET after quota rejection');
+
+    if (failure === 'cache write') {
+      // Install the failure only after the automatic post-mutation GET has
+      // begun, so the initial cache load cannot satisfy this regression.
+      await page.evaluate(() => {
+        const originalSet = Storage.prototype.setItem;
+        const state = window as Window & { __quotaTestCacheWrites?: number };
+        state.__quotaTestCacheWrites = 0;
+        Storage.prototype.setItem = function (key, value) {
+          if (key === 'poem-to-image.custom-templates.v2.account%3Auser_e2e_templates') {
+            state.__quotaTestCacheWrites = (state.__quotaTestCacheWrites ?? 0) + 1;
+            throw new DOMException('Quota exceeded', 'QuotaExceededError');
+          }
+          return originalSet.call(this, key, value);
+        };
+      });
+      await refresh.fulfill({ json: { templates: [] } });
+      await expect.poll(() => page.evaluate(() =>
+        (window as Window & { __quotaTestCacheWrites?: number }).__quotaTestCacheWrites,
+      )).toBe(1);
+    } else {
+      await refresh.fulfill({ status: 503, json: { error: 'Unavailable' } });
+    }
+
+    // Wait for the read to settle, not just for the POST rejection.
+    await expect(syncing).toHaveCount(0);
+    await expect(quota).toBeVisible();
+    await expect(root.getByPlaceholder('Template name...')).toHaveValue('Quota Rejected Template');
+    await expect(root.getByTestId('custom-template-card')).toHaveCount(0);
+    expect(cloud.posts).toBe(1);
+
+    cloud.holdRefresh = false;
+    await quota.getByRole('button', { name: 'Retry sync' }).click();
+    await expect(quota).toHaveCount(0);
   });
 }
 

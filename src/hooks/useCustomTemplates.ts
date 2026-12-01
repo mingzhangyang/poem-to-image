@@ -138,7 +138,10 @@ export function useCustomTemplates({ isLoaded, isSignedIn, userId, getToken }: U
         } catch {
           // Keep the updated list in memory. A legacy import cannot read from
           // older disk state until these in-memory edits have been saved.
-          next = { ...next, syncError: 'storage', guestCacheDirty: ownerScope === 'guest' };
+          // A rejected create is definitive; a best-effort cache failure
+          // must not hide the quota remedy. Explicit retry or a later
+          // successful mutation clears the limit before attempting persistence.
+          next = { ...next, syncError: next.syncError === 'limit' ? 'limit' : 'storage', guestCacheDirty: ownerScope === 'guest' };
         }
       }
     }
@@ -196,7 +199,8 @@ export function useCustomTemplates({ isLoaded, isSignedIn, userId, getToken }: U
     }).catch(() => {
       if (!current()) return;
       update(scope, (old) => ({
-        ...old, isSyncing: false, syncError: old.syncError === 'mutation' ? 'mutation' : old.cacheCorrupt ? 'storage' : 'load',
+        ...old, isSyncing: false, syncError: old.syncError === 'mutation' || old.syncError === 'limit'
+          ? old.syncError : old.cacheCorrupt ? 'storage' : 'load',
         reconciliationStatus: templateReadReconciliationStatus(old.syncError === 'mutation', 'failed'),
       }));
     }).finally(() => { pendingRequestsRef.current.delete(controller); });
