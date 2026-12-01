@@ -43,6 +43,32 @@ The Clerk issuer and authorized parties are plain `vars` in `wrangler.jsonc`, so
 
 For staging, use the same commands with `--config wrangler.staging.jsonc`. Staging must use Clerk and Stripe test keys and its own D1 database.
 
+### Required compatibility release before migration 0014
+
+The public share budget migration (0014, introduced separately in R3-C3)
+adds D1 triggers that write accounting rows on share admission, publication
+and legacy-byte measurement. The original Worker can mistake a successful
+write for a failure because it tests `meta.changes === 1`; an ambiguous
+finalization can then delete canonical R2 objects.
+
+Before applying 0014 in any environment:
+
+1. Deploy this compatibility release on the existing schema through 0013
+   using the release gates above. It changes neither schema nor share policy.
+2. Confirm the deployed version handles anonymous and authenticated
+   publication, replay, asset reads and revocation. Record the version as
+   the rollback target. Complete the rollout to all traffic; do not leave
+   an older Worker accepting new share uploads during migration.
+3. Validate the compatibility build against the migrated schema in staging.
+   Apply 0014 and later required migrations only after the compatibility
+   release is live and verified in production, then deploy R3-C3.
+4. Roll back only to this or a later compatible Worker; do not restore the
+   pre-fix Worker while the ledger triggers exist. Do not roll back schema
+   or delete existing artwork to recover service.
+
+If compatibility cannot be verified, stop the migration. A maintenance
+window for new public uploads requires explicit operator approval.
+
 ## Billing reconciliation
 
 The scheduled Worker check runs **hourly in production** (`0 * * * *` in `wrangler.jsonc`) and every **15 minutes in the staging example** (`*/15 * * * *` in `wrangler.staging.example.jsonc`). It emits `ops.reconciliation_healthy` or `ops.reconciliation_alert` with counts only; it does not log poems, tokens, webhook bodies, or image data.
