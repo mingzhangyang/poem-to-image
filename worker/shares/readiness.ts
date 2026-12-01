@@ -23,7 +23,8 @@ export async function getShareReadiness(request: Request, env: WorkerEnv): Promi
               delete_token_hash, content_fingerprint, created_at,
               published_at, revoked_at, assets_deleted_at, expiry_policy, expires_at,
               gallery_status, gallery_requested_at, gallery_listed_at, gallery_reviewed_at,
-              owner_user_id, gallery_review_generation, gallery_moderation_hold
+              owner_user_id, gallery_review_generation, gallery_moderation_hold,
+              storage_bytes, share_policy_version, byte_checked_at
        FROM shared_artworks LIMIT 1`,
     ).all();
     // The public gallery and visitor reports (migration 0007).
@@ -34,7 +35,7 @@ export async function getShareReadiness(request: Request, env: WorkerEnv): Promi
       'SELECT share_id, created_at, sent_at, lease_until, lease_token FROM gallery_notifications LIMIT 1',
     ).all();
     await env.DB.prepare(
-      `SELECT attempt_id, share_id, image_key, card_key, created_at
+      `SELECT attempt_id, share_id, image_key, card_key, created_at, reserved_bytes, released_at
        FROM shared_artwork_upload_attempts LIMIT 1`,
     ).all();
     // Both first-time publish and cancellation of an unknown ID consume a

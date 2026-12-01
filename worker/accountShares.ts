@@ -5,15 +5,15 @@ import { deleteRevokedShareAssets, hasAllowedOrigin, imagePath, isShareId, token
 import { decodeCursor, encodeCursor, parseLimit } from './cursor';
 import { GALLERY_REPORT_HIDE_THRESHOLD } from './gallery';
 import { notifyGalleryPublication } from './galleryNotifications';
+import { quotaClaimStatement, quotasEnabled } from './shares/quotas';
 
 /**
  * Shares tied to a signed-in account (`/api/me/shares`).
  *
- * Publishing itself stays anonymous: the browser holds a private removal key
- * for each share. A signed-in creator proves ownership with that key once
- * (`POST /api/me/shares/claim`), right after publishing or later for older
- * shares, and from then on manages the share from any device with their
- * account. Only account-owned shares can be submitted to the public gallery.
+ * Authenticated publication binds ownership before upload. The original
+ * private removal capability remains valid, and anonymous/legacy shares
+ * can still be claimed with that key subject to the enabled quota rules.
+ * Only account-owned shares can be submitted to the public gallery.
  *
  * Every handler here receives a `userId` the router has already verified.
  */
@@ -172,7 +172,9 @@ async function claimShares(request: Request, env: WorkerEnv, userId: string): Pr
   // The removal key proves ownership. A share already claimed by another
   // account is left alone; re-claiming one's own share is a no-op success.
   const hashes = await Promise.all(claims.map(({ deleteToken }) => tokenHash(deleteToken)));
-  const statements = claims.map(({ id }, index) => env.DB.prepare(
+  const enforced = quotasEnabled(env);
+  const statements = claims.map(({ id }, index) => enforced
+    ? quotaClaimStatement(env.DB, userId, id, hashes[index]!) : env.DB.prepare(
     `UPDATE shared_artworks SET owner_user_id = ?
      WHERE id = ? AND delete_token_hash = ? AND published_at IS NOT NULL AND revoked_at IS NULL
        AND (owner_user_id IS NULL OR owner_user_id = ?)
@@ -196,7 +198,21 @@ async function claimShares(request: Request, env: WorkerEnv, userId: string): Pr
     const matching = new Map(rest.map(({ id, hash }) => [id, hash]));
     ownedElsewhere = owners.filter((row) => matching.get(row.id) === row.delete_token_hash).map((row) => row.id);
   }
-  return jsonResponse({ claimed, ownedElsewhere });
+  if (!enforced) return jsonResponse({ claimed, ownedElsewhere });
+  // Report only blocked candidates whose original removal capability matches.
+  // This is diagnostic, not a grant; any retry runs the atomic claim again.
+  let quotaRejected: string[] = [];
+  if (rest.length) {
+    const { results } = await env.DB.prepare(
+      `SELECT id, delete_token_hash FROM shared_artworks
+       WHERE id IN (${rest.map(() => '?').join(', ')}) AND owner_user_id IS NULL
+         AND published_at IS NOT NULL AND revoked_at IS NULL
+         AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)`,
+    ).bind(...rest.map(({ id }) => id)).all<{ id: string; delete_token_hash: string }>();
+    const matching = new Map(rest.map(({ id, hash }) => [id, hash]));
+    quotaRejected = results.filter(row => matching.get(row.id) === row.delete_token_hash).map(row => row.id);
+  }
+  return jsonResponse({ claimed, ownedElsewhere, quotaRejected });
 }
 
 async function revokeShare(env: WorkerEnv, userId: string, id: string): Promise<Response> {
