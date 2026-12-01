@@ -1,7 +1,7 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ChevronRight, LayoutGrid, List, Lock, MoreHorizontal, Plus, Trash2 } from 'lucide-react';
-import { deleteCloudProject, getCloudProjectUsage, listCloudProjects, type CloudProject } from '../../cloudProjects/api';
+import { ChevronRight, History, LayoutGrid, List, Lock, MoreHorizontal, Plus, Trash2 } from 'lucide-react';
+import { deleteCloudProject, getCloudProjectUsage, listCloudProjects, type CloudProject, type CloudOpenProject } from '../../cloudProjects/api';
 import { CloudStorageUsage, formatCloudBytes } from '../../cloudProjects/CloudStorageUsage';
 import { useCloudOwner, useCloudQuery } from '../../cloudProjects/useCloudQueries';
 import { prepareCloudOpen } from '../../cloudProjects/navigation';
@@ -15,6 +15,9 @@ import type { Language } from '../../translations';
 import type { LibraryView } from './libraryCollectionModel';
 import { readLibraryView, writeLibraryView } from './useLibraryNavigation';
 import { PrivateProjectThumbnail } from './PrivateProjectThumbnail';
+import { historyCopy } from '../../cloudProjects/historyCopy';
+
+const ProjectHistoryDialog = lazy(async () => ({ default: (await import('./ProjectHistoryDialog')).ProjectHistoryDialog }));
 
 export function PrivateLibrary({ language, accountId }: { language: Language; accountId: string }) {
   const copy = privateLibraryCopy[language];
@@ -24,6 +27,7 @@ export function PrivateLibrary({ language, accountId }: { language: Language; ac
   const projects = useCloudQuery(makeOwner, listCloudProjects);
   const usage = useCloudQuery(makeOwner, getCloudProjectUsage);
   const [view, setView] = useState<LibraryView>(readLibraryView);
+  const [historyProject, setHistoryProject] = useState<CloudProject | null>(null);
   const [actions, setActions] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -75,7 +79,7 @@ export function PrivateLibrary({ language, accountId }: { language: Language; ac
     void projects.refetch();
     void usage.refetch();
   };
-  const open = (project: CloudProject) => {
+  const open = (project: CloudOpenProject) => {
     if (deletion.current) return;
     // A fresh editor must confirm replacing its local draft after boot.
     // Keep only an opaque one-shot nonce in router history state.
@@ -138,6 +142,10 @@ export function PrivateLibrary({ language, accountId }: { language: Language; ac
                 </button>
                 {actions === project.id && (
                   <div className="library-card-action-panel">
+                    <button type="button" className="library-secondary inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 py-2 text-sm"
+                      disabled={busy} onClick={() => { setHistoryProject(project); setActions(null); setConfirming(null); }}>
+                      <History size={15} aria-hidden="true"/>{historyCopy[language].heading}
+                    </button>
                     <RevokeConfirm confirming={confirming === project.id} disabled={busy}
                       onRequest={() => setConfirming(project.id)} onCancel={() => setConfirming(null)}
                       onConfirm={() => void remove(project)}
@@ -150,6 +158,10 @@ export function PrivateLibrary({ language, accountId }: { language: Language; ac
             ))}
           </ul>
         )}
+      {historyProject && <Suspense fallback={<p role="status">{gallery.loading}</p>}>
+        <ProjectHistoryDialog key={historyProject.id} project={historyProject} language={language} makeOwner={makeOwner}
+          onClose={() => setHistoryProject(null)} onOpen={open} onRefresh={() => { void projects.refetch(); void usage.refetch(); }} />
+      </Suspense>}
     </div>
   );
 }

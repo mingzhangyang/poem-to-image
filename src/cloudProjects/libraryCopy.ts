@@ -4,10 +4,11 @@ interface PrivateLibraryCopy {
   private: string; shared: string; edit: string; delete: string; confirmDelete: string;
   deleteFailed: string; deleteConflict: string; deleted: string; reload: string; loadFailed: string;
   storage: string; projects: string; used: string; reserved: string; cleanup: string; overLimit: string;
-  usageFailed: string; manage: string; privateHint: string; create: string;
+  usageFailed: string; manage: string; privateHint: string; create: string; historyUsage: string;
 }
 export const privateLibraryCopy: Record<Language, PrivateLibraryCopy> = {
   en: {
+    historyUsage: "Includes all retained versions.",
     private: 'Private projects', shared: 'Shared artworks', edit: 'Continue editing', delete: 'Delete cloud project',
     confirmDelete: 'Permanently remove this editable cloud project? Your current browser draft and any published images are not deleted.',
     deleteFailed: 'Deletion was not confirmed. Refresh the list or retry the same deletion.', deleteConflict: 'This project changed or is busy. Refresh the list before deleting.',
@@ -18,6 +19,7 @@ export const privateLibraryCopy: Record<Language, PrivateLibraryCopy> = {
     privateHint: 'Editable works saved to your account. Only you can access these through the app.', create: 'Create artwork',
   },
   'zh-CN': {
+    historyUsage: "包含所有保留版本的用量。",
     private: '私人作品', shared: '分享作品', edit: '继续编辑', delete: '删除云端作品',
     confirmDelete: '永久删除这个可编辑的云端作品？当前浏览器的草稿及已发布图片不会被删除。',
     deleteFailed: '删除结果尚未确认。请刷新列表或重试同一次删除。', deleteConflict: '作品已修改或正在保存，请刷新列表后再删除。',
@@ -28,6 +30,7 @@ export const privateLibraryCopy: Record<Language, PrivateLibraryCopy> = {
     privateHint: '保存在账户中的可编辑作品，仅你可通过应用访问。', create: '创作作品',
   },
   'zh-TW': {
+    historyUsage: "包含所有保留版本的用量。",
     private: '私人作品', shared: '分享作品', edit: '繼續編輯', delete: '刪除雲端作品',
     confirmDelete: '永久刪除此可編輯的雲端作品？目前瀏覽器的草稿及已發佈圖片不會被刪除。',
     deleteFailed: '刪除結果尚未確認。請重新整理清單或重試同一次刪除。', deleteConflict: '作品已修改或正在儲存，請重新整理清單後再刪除。',
@@ -38,6 +41,7 @@ export const privateLibraryCopy: Record<Language, PrivateLibraryCopy> = {
     privateHint: '儲存在帳戶中的可編輯作品，僅你可透過應用程式存取。', create: '創作作品',
   },
   ja: {
+    historyUsage: "保持中の全バージョンを含みます。",
     private: '非公開作品', shared: '共有作品', edit: '編集を続ける', delete: 'クラウド作品を削除',
     confirmDelete: '編集可能なクラウド作品を完全に削除しますか？ブラウザーの下書きと公開画像は削除されません。',
     deleteFailed: '削除を確認できませんでした。一覧を更新するか同じ削除を再試行してください。', deleteConflict: '作品が変更されたか保存中です。一覧を更新してください。',
@@ -48,6 +52,7 @@ export const privateLibraryCopy: Record<Language, PrivateLibraryCopy> = {
     privateHint: 'アカウントに保存した編集可能な作品です。アプリからアクセスできるのは本人のみです。', create: '作品を作成',
   },
   ko: {
+    historyUsage: "보관 중인 모든 버전을 포함합니다.",
     private: '비공개 작품', shared: '공유 작품', edit: '계속 편집', delete: '클라우드 작품 삭제',
     confirmDelete: '편집 가능한 클라우드 작품을 영구 삭제할까요? 브라우저 초안과 게시된 이미지는 삭제되지 않습니다.',
     deleteFailed: '삭제가 확인되지 않았습니다. 목록을 새로 고치거나 동일한 삭제를 다시 시도하세요.', deleteConflict: '작품이 변경되었거나 저장 중입니다. 목록을 새로 고치세요.',
@@ -58,6 +63,7 @@ export const privateLibraryCopy: Record<Language, PrivateLibraryCopy> = {
     privateHint: '계정에 저장한 편집 가능한 작품으로 앱에서 본인만 접근할 수 있습니다.', create: '작품 만들기',
   },
   es: {
+    historyUsage: "Incluye todas las versiones conservadas.",
     private: 'Proyectos privados', shared: 'Obras compartidas', edit: 'Seguir editando', delete: 'Eliminar proyecto',
     confirmDelete: '¿Eliminar permanentemente este proyecto editable? El borrador del navegador y las imágenes publicadas no se eliminarán.',
     deleteFailed: 'No se confirmó la eliminación. Actualiza la lista o reintenta la misma eliminación.', deleteConflict: 'El proyecto cambió o está ocupado. Actualiza la lista antes de eliminarlo.',
@@ -68,6 +74,7 @@ export const privateLibraryCopy: Record<Language, PrivateLibraryCopy> = {
     privateHint: 'Obras editables guardadas en tu cuenta. Solo tú puedes acceder a ellas desde la aplicación.', create: 'Crear obra',
   },
   fr: {
+    historyUsage: "Inclut toutes les versions conservées.",
     private: 'Projets privés', shared: 'Œuvres partagées', edit: 'Continuer la modification', delete: 'Supprimer le projet',
     confirmDelete: 'Supprimer définitivement ce projet modifiable ? Le brouillon du navigateur et les images publiées ne seront pas supprimés.',
     deleteFailed: 'Suppression non confirmée. Actualisez la liste ou réessayez la même suppression.', deleteConflict: 'Le projet a changé ou est occupé. Actualisez la liste avant de le supprimer.',
@@ -78,6 +85,7 @@ export const privateLibraryCopy: Record<Language, PrivateLibraryCopy> = {
     privateHint: 'Œuvres modifiables enregistrées dans votre compte. Vous seul pouvez y accéder depuis l’application.', create: 'Créer une œuvre',
   },
   de: {
+    historyUsage: "Enthält alle aufbewahrten Versionen.",
     private: 'Private Projekte', shared: 'Geteilte Werke', edit: 'Weiter bearbeiten', delete: 'Cloud-Projekt löschen',
     confirmDelete: 'Dieses bearbeitbare Cloud-Projekt dauerhaft löschen? Browserentwurf und veröffentlichte Bilder bleiben erhalten.',
     deleteFailed: 'Löschen nicht bestätigt. Aktualisieren Sie die Liste oder wiederholen Sie denselben Vorgang.', deleteConflict: 'Das Projekt wurde geändert oder wird gerade gespeichert. Aktualisieren Sie die Liste.',

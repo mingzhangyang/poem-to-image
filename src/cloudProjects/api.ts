@@ -13,6 +13,13 @@ export interface CloudProject {
   hasThumbnail: boolean;
 }
 
+export interface CloudProjectVersion extends CloudProject {
+  isCurrent: boolean;
+}
+
+/** A historical open is an unbound local copy, never an update target. */
+export type CloudOpenProject = CloudProject & { historical?: true };
+
 export interface CloudRequestOwner {
   getToken: () => Promise<string | null>;
   isCurrent: () => boolean;
@@ -108,8 +115,9 @@ export async function putCloudProject(owner: CloudRequestOwner, pending: Pending
   return project;
 }
 
-export async function readCloudProject(owner: CloudRequestOwner, project: CloudProject): Promise<Uint8Array<ArrayBuffer>> {
-  const response = await request(owner, '/' + project.id + '/snapshot?revision=' + project.revision);
+export async function readCloudProject(owner: CloudRequestOwner, project: CloudOpenProject): Promise<Uint8Array<ArrayBuffer>> {
+  const response = await request(owner, project.historical ? versionPath(project) + '/snapshot'
+    : '/' + project.id + '/snapshot?revision=' + project.revision);
   if (response.headers.get('X-Project-Revision') !== String(project.revision)
     || response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/octet-stream'
     || !response.body) throw new Error('INVALID_PROJECT_RESPONSE');
@@ -175,11 +183,12 @@ export async function getCloudProjectUsage(owner: CloudRequestOwner): Promise<Cl
 /** Private preview uses the authenticated revision-specific asset endpoint.
  * No public share URL, credential in an image URL, or full snapshot download.
  */
-export async function readCloudThumbnail(owner: CloudRequestOwner, project: CloudProject): Promise<Blob> {
+export async function readCloudThumbnail(owner: CloudRequestOwner, project: CloudProject, retainedVersion = false): Promise<Blob> {
   if (!project.hasThumbnail || !PROJECT_ID.test(project.id) || !Number.isSafeInteger(project.revision) || project.revision < 1) {
     throw new Error('INVALID_PROJECT_RESPONSE');
   }
-  const response = await request(owner, '/' + project.id + '/assets/thumbnail?revision=' + project.revision);
+  const response = await request(owner, retainedVersion ? versionPath(project) + '/assets/thumbnail'
+    : '/' + project.id + '/assets/thumbnail?revision=' + project.revision);
   const type = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
   const length = response.headers.get('Content-Length');
   const size = length && /^[1-9][0-9]*$/.test(length) ? Number(length) : 0;
@@ -200,6 +209,70 @@ export async function deleteCloudProject(owner: CloudRequestOwner, project: Clou
   }
   const response = await request(owner, '/' + project.id, {
     method: 'DELETE', headers: { 'X-Project-Revision': String(project.revision) },
+  });
+  const result: unknown = await abortable(response.json(), owner.signal);
+  requireCloudOwner(owner);
+  if (!record(result) || result.deleted !== true) throw new Error('INVALID_PROJECT_RESPONSE');
+}
+
+function versionPath(project: CloudProject): string {
+  if (!PROJECT_ID.test(project.id) || !Number.isSafeInteger(project.revision) || project.revision < 1) {
+    throw new Error('INVALID_PROJECT_RESPONSE');
+  }
+  return '/' + project.id + '/versions/' + project.revision;
+}
+
+export function parseCloudVersions(value: unknown, id: string): CloudProjectVersion[] {
+  if (!PROJECT_ID.test(id) || !Array.isArray(value) || value.length < 1 || value.length > 5) {
+    throw new Error('INVALID_PROJECT_RESPONSE');
+  }
+  const versions = value.map(item => {
+    const project = parseCloudProject(item);
+    if (!record(item) || typeof item.isCurrent !== 'boolean' || project.id !== id) {
+      throw new Error('INVALID_PROJECT_RESPONSE');
+    }
+    return { ...project, isCurrent: item.isCurrent };
+  });
+  if (versions.some((v, i) => v.isCurrent !== (i === 0) || (i > 0 && v.revision >= versions[i - 1].revision))) {
+    throw new Error('INVALID_PROJECT_RESPONSE');
+  }
+  return versions;
+}
+
+export async function listCloudVersions(owner: CloudRequestOwner, id: string): Promise<CloudProjectVersion[]> {
+  if (!PROJECT_ID.test(id)) throw new Error('INVALID_PROJECT_RESPONSE');
+  const response = await request(owner, '/' + id + '/versions');
+  const result: unknown = await abortable(response.json(), owner.signal);
+  requireCloudOwner(owner);
+  if (!record(result)) throw new Error('INVALID_PROJECT_RESPONSE');
+  return parseCloudVersions(result.versions, id);
+}
+
+function historyMutation(version: CloudProjectVersion, head: CloudProjectVersion) {
+  if (!head.isCurrent || version.isCurrent || version.id !== head.id || version.revision >= head.revision) {
+    throw new Error('INVALID_PROJECT_RESPONSE');
+  }
+  versionPath(head);
+  return { 'X-Project-Revision': String(head.revision) };
+}
+
+export async function restoreCloudVersion(owner: CloudRequestOwner, version: CloudProjectVersion, head: CloudProjectVersion): Promise<CloudProject> {
+  const response = await request(owner, versionPath(version) + '/restore', {
+    method: 'POST', headers: historyMutation(version, head),
+  });
+  const result: unknown = await abortable(response.json(), owner.signal);
+  requireCloudOwner(owner);
+  if (!record(result) || typeof result.replayed !== 'boolean') throw new Error('INVALID_PROJECT_RESPONSE');
+  const project = parseCloudProject(result.project);
+  if (project.id !== head.id || project.revision !== head.revision + 1
+    || project.title !== version.title || project.byteSize !== version.byteSize
+    || project.hasThumbnail !== version.hasThumbnail) throw new Error('INVALID_PROJECT_RESPONSE');
+  return project;
+}
+
+export async function deleteCloudVersion(owner: CloudRequestOwner, version: CloudProjectVersion, head: CloudProjectVersion): Promise<void> {
+  const response = await request(owner, versionPath(version), {
+    method: 'DELETE', headers: historyMutation(version, head),
   });
   const result: unknown = await abortable(response.json(), owner.signal);
   requireCloudOwner(owner);

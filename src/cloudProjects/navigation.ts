@@ -1,9 +1,9 @@
-import type { CloudProject } from './api';
+import type { CloudOpenProject } from './api';
 
 interface OpenIntent {
   nonce: string;
   accountId: string;
-  project: CloudProject;
+  project: CloudOpenProject;
   expiresAt: number;
 }
 let pending: OpenIntent | null = null;
@@ -12,7 +12,7 @@ let pending: OpenIntent | null = null;
  * contains an opaque nonce, never the project title, asset or account ID.
  * Reloads, other tabs and expired/consumed intents cannot open a project.
  */
-export function prepareCloudOpen(accountId: string, project: CloudProject): string {
+export function prepareCloudOpen(accountId: string, project: CloudOpenProject): string {
   const nonce = crypto.randomUUID();
   pending = { nonce, accountId, project: { ...project }, expiresAt: Date.now() + 120_000 };
   if (typeof window !== 'undefined') window.setTimeout(() => {
@@ -28,7 +28,7 @@ export function pendingCloudOpenExpiry(nonce: string | null, accountId?: string 
   return pending.expiresAt;
 }
 
-export function takeCloudOpen(nonce: unknown, accountId: string | null): CloudProject | null {
+export function takeCloudOpen(nonce: unknown, accountId: string | null): CloudOpenProject | null {
   if (!pending || pending.nonce !== nonce) return null;
   const intent = pending;
   pending = null;

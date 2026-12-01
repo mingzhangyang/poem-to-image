@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { cloudOpenNonce, pendingCloudOpenExpiry, takeCloudOpen, withoutCloudOpenNonce } from './navigation';
-import type { CloudProject } from './api';
+import type { CloudOpenProject } from './api';
 import { Cloud } from 'lucide-react';
 import { useAppAuth } from '../context/auth';
 import type { CloudEditorProps } from './CloudProjectDialog';
@@ -23,7 +23,7 @@ export function useCloudLibraryHandoff() {
   const location = useLocation();
   const navigate = useNavigate();
   const nonce = cloudOpenNonce(location.state);
-  const [entry, setEntry] = useState<{ accountId: string; project: CloudProject } | null>(null);
+  const [entry, setEntry] = useState<{ accountId: string; project: CloudOpenProject } | null>(null);
   const handledLocation = useRef<string | null>(null);
   const [expiredNonce, setExpiredNonce] = useState<string | null>(null);
   const expiresAt = pendingCloudOpenExpiry(nonce, isLoaded ? account : undefined);
@@ -55,7 +55,7 @@ export function useCloudLibraryHandoff() {
   return { project, pending: expiresAt !== null && expiredNonce !== nonce, close: () => setEntry(null) };
 }
 
-type CloudActionProps = CloudEditorProps & { libraryProject: CloudProject | null; onHandoffClose: () => void };
+type CloudActionProps = CloudEditorProps & { libraryProject: CloudOpenProject | null; onHandoffClose: () => void };
 
 function AccountCloudAction({ libraryProject, onHandoffClose, ...props }: CloudActionProps & { isAccountCurrent: () => boolean; getToken: () => Promise<string | null> }) {
   const [visited, setVisited] = useState(false);

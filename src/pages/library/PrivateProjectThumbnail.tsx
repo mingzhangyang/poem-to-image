@@ -6,7 +6,7 @@ import type { MakeCloudOwner } from '../../cloudProjects/useCloudQueries';
 /** Start authenticated reads near the viewport. Blob URLs are never written
  * to storage and are revoked on removal, revision change or account unmount.
  */
-export function PrivateProjectThumbnail({ project, makeOwner }: { project: CloudProject; makeOwner: MakeCloudOwner }) {
+export function PrivateProjectThumbnail({ project, makeOwner, retainedVersion = false }: { project: CloudProject; makeOwner: MakeCloudOwner; retainedVersion?: boolean }) {
   const frameRef = useRef<HTMLSpanElement>(null);
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {
@@ -20,7 +20,7 @@ export function PrivateProjectThumbnail({ project, makeOwner }: { project: Cloud
       if (started || controller.signal.aborted || !owner.isCurrent()) return;
       started = true;
       timeout = setTimeout(() => controller.abort(), 15_000);
-      void readCloudThumbnail(owner, project).then(blob => {
+      void readCloudThumbnail(owner, project, retainedVersion).then(blob => {
         if (controller.signal.aborted || !owner.isCurrent()) return;
         objectUrl = URL.createObjectURL(blob);
         setSrc(objectUrl);
@@ -41,7 +41,7 @@ export function PrivateProjectThumbnail({ project, makeOwner }: { project: Cloud
       if (timeout !== undefined) clearTimeout(timeout);
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [project, makeOwner]);
+  }, [project, makeOwner, retainedVersion]);
 
   return (
     <span ref={frameRef} className="library-thumb-frame">
