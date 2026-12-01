@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react';
 import { ElementSelectionContext } from './elementSelection';
 import { CanvasPreview } from './components/CanvasPreview';
+import { CloudProjectAction } from './cloudProjects/CloudProjectAction';
 import { Sidebar } from './components/Sidebar';
 import { EditorDraftGate } from './editor/EditorDraftGate';
 import { useEditorController } from './hooks/useEditorController';
@@ -23,6 +24,7 @@ function EditorApp(initial: EditorSessionInitialState) {
   });
   const {
     language, t, draftMessages, elementSelection, sidebarProps, canvasPreviewProps,
+    editorDocument, exportScene, openCloudDocument,
     canLeaveEditor, saveError, retrySave, canUndo, canRedo, handleUndo, handleRedo,
     publishDialogVisited, publishDialogOpen, shareLibraryOpen, setPublishDialogOpen, publishArtwork,
     isOnboardingOpen, handleCloseOnboarding, handleStartFromOnboarding,
@@ -46,7 +48,8 @@ function EditorApp(initial: EditorSessionInitialState) {
         ) : null}
       />
 
-      <CanvasPreview {...canvasPreviewProps} canUndo={canUndo} canRedo={canRedo} onUndo={handleUndo} onRedo={handleRedo} />
+      <CanvasPreview {...canvasPreviewProps} canUndo={canUndo} canRedo={canRedo} onUndo={handleUndo} onRedo={handleRedo}
+        cloudAction={<CloudProjectAction language={language} editorDocument={editorDocument} exportScene={exportScene} onRestore={openCloudDocument} />} />
 
       {publishDialogVisited ? (
         <Suspense fallback={publishDialogOpen ? (

@@ -37,6 +37,13 @@ export function useUndoHistory<T>(maxHistory = DEFAULT_MAX_HISTORY) {
     [maxHistory],
   );
 
+  const reset = useCallback((snapshot: T) => {
+    historyRef.current = [snapshot];
+    indexRef.current = 0;
+    setCanUndo(false);
+    setCanRedo(false);
+  }, []);
+
   const undo = useCallback((): T | null => {
     if (indexRef.current <= 0) return null;
     indexRef.current -= 1;
@@ -60,5 +67,5 @@ export function useUndoHistory<T>(maxHistory = DEFAULT_MAX_HISTORY) {
     [],
   );
 
-  return { push, undo, redo, canUndo, canRedo, getSnapshots, getCurrentSnapshot };
+  return { push, reset, undo, redo, canUndo, canRedo, getSnapshots, getCurrentSnapshot };
 }

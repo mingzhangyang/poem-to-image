@@ -1,4 +1,5 @@
 import { Maximize2, Minus, Plus, Undo2, Redo2 } from 'lucide-react';
+import type { ReactNode } from 'react';
 import type { CanvasPreviewProps } from '../../types';
 import { clamp, ZOOM_MIN, ZOOM_MAX, ZOOM_STEP } from './previewViewportMath';
 
@@ -8,11 +9,12 @@ type PreviewToolbarProps = Pick<CanvasPreviewProps,
   hasSelectedElement: boolean;
   onEditSelected: () => void;
   onFitViewport: () => void;
+  cloudAction?: ReactNode;
 };
 
 export function PreviewToolbar({
   t, previewZoom, onPreviewZoomChange, canUndo, canRedo, onUndo, onRedo,
-  hasSelectedElement, onEditSelected, onFitViewport,
+  hasSelectedElement, onEditSelected, onFitViewport, cloudAction,
 }: PreviewToolbarProps) {
   // The slider controls zoom relative to the fitted canvas, not its pixel-to-CSS scale.
   const previewScalePercent = Math.round(previewZoom * 100);
@@ -46,6 +48,7 @@ export function PreviewToolbar({
         >
           <Redo2 size={16} />
         </button>
+        {cloudAction}
       </div>
 
       <div className="flex absolute right-[calc(1rem+env(safe-area-inset-right))] top-[calc(1rem+env(safe-area-inset-top))] z-20 items-center gap-0.5 app-floating-surface px-1.5 py-1 text-xs text-(--app-accent-700) lg:right-6 lg:top-6">
