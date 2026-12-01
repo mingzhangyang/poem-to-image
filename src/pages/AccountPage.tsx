@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CreditCard, Loader2, LogIn } from 'lucide-react';
+import { ArrowRight, CreditCard, Loader2, LogIn, MessageSquare } from 'lucide-react';
+import { SUPPORT_EMAIL, SUPPORT_MAILTO } from '../support';
 import { AuthUserButton, CLERK_CONFIGURED, SIGN_IN_AVAILABLE } from '../components/auth/ClerkUi';
 import { PageSignInAction } from './PageSignInAction';
 import { useAppAuth } from '../context/auth';
@@ -282,6 +283,14 @@ function AccountPageContent({ accountId }: { accountId: string | null }) {
             </section>
           </>
         )}
+        <section className="app-panel-surface p-6 space-y-2" aria-labelledby="account-feedback-title">
+          <h2 id="account-feedback-title" className="app-page-section-label">{t('helpFeedback')}</h2>
+          <p className="text-sm leading-relaxed text-(--app-muted)">{t('feedbackHint')}</p>
+          <a href={SUPPORT_MAILTO} className="app-accent-link inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-medium underline underline-offset-2">
+            <MessageSquare aria-hidden="true" className="h-4 w-4 shrink-0" />
+            <span className="break-all">{SUPPORT_EMAIL}</span>
+          </a>
+        </section>
       </main>
     </div>
   );

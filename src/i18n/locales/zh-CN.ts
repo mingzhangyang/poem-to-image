@@ -604,6 +604,8 @@ const zhCN: TranslationMessages = {
     poweredByStripeDesc: "支付处理",
     poweredByReactDesc: "前端框架",
     contact: "联系我们",
+    helpFeedback: "帮助与反馈",
+    feedbackHint: "通过邮件报告问题、提出功能建议或寻求帮助。",
     allRightsReserved: "版权所有。",
     signInToManage: "登录以管理你的账户",
     signInForCredits: "查看积分、购买记录等功能。",

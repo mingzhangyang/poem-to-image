@@ -604,6 +604,8 @@ const ja: TranslationMessages = {
     poweredByStripeDesc: "決済処理",
     poweredByReactDesc: "フロントエンドフレームワーク",
     contact: "お問い合わせ",
+    helpFeedback: "ヘルプとフィードバック",
+    feedbackHint: "メールで問題の報告、機能の提案、サポートへのお問い合わせができます。",
     allRightsReserved: "All rights reserved.",
     signInToManage: "アカウントを管理するにはサインインしてください",
     signInForCredits: "クレジット、購入履歴などにアクセスできます。",

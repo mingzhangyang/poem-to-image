@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { PageHeader, PageBackLink } from './PageHeader';
 import { useLang } from '../hooks/useLang';
 import { usePageMetadata } from '../hooks/usePageMetadata';
+import { SUPPORT_EMAIL, SUPPORT_MAILTO } from '../support';
 import { getPrivacyCopy, type PolicyItem } from './privacyCopy';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -55,7 +56,7 @@ export function PrivacyPage() {
         ))}
 
         <Section title={copy.contactTitle}>
-          <p>{copy.contactBefore}<a href="mailto:contact@inkpoem.com" className="app-accent-link hover:underline">contact@inkpoem.com</a>{copy.contactAfter}</p>
+          <p>{copy.contactBefore}<a href={SUPPORT_MAILTO} className="app-accent-link hover:underline">{SUPPORT_EMAIL}</a>{copy.contactAfter}</p>
         </Section>
       </main>
 

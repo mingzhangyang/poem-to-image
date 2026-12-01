@@ -604,6 +604,8 @@ const ko: TranslationMessages = {
     poweredByStripeDesc: "결제 처리",
     poweredByReactDesc: "프론트엔드 프레임워크",
     contact: "문의하기",
+    helpFeedback: "도움말 및 의견 보내기",
+    feedbackHint: "이메일로 문제를 신고하거나 기능을 제안하고 도움을 요청하세요.",
     allRightsReserved: "All rights reserved.",
     signInToManage: "계정을 관리하려면 로그인하세요",
     signInForCredits: "크레딧, 구매 내역 등에 접근할 수 있습니다.",

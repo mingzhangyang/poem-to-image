@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { MessageSquare } from 'lucide-react';
+import { SUPPORT_MAILTO } from '../../support';
 import { EditorRouteLink } from './EditorRouteLink';
 import type { DesktopSidebarView, TranslateFn } from '../../types';
 import { Logo } from '../logo';
@@ -203,6 +205,11 @@ export function RailApplicationLinks({ t, canLeaveEditor, activeView, onViewChan
         <span className="max-w-full [overflow-wrap:anywhere] text-center text-[11px] font-medium leading-tight">{t(SETTINGS_ITEM.labelKey)}</span>
         <RailTooltip>{t(SETTINGS_ITEM.titleKey)}</RailTooltip>
       </button>
+      <a href={SUPPORT_MAILTO} className="app-nav-item group relative flex min-h-12 w-full flex-col items-center justify-center gap-0.5 px-0.5 py-1">
+        <MessageSquare aria-hidden="true" className="h-5 w-5 shrink-0 text-(--app-accent-600)" />
+        <span className="max-w-full [overflow-wrap:anywhere] text-center text-[11px] font-medium leading-tight">{t('helpFeedback')}</span>
+        <RailTooltip>{t('helpFeedback')}</RailTooltip>
+      </a>
     </div>
   );
 }
