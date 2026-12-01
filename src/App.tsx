@@ -1,4 +1,6 @@
 import { Suspense, lazy } from 'react';
+import { useLocation } from 'react-router-dom';
+import { cloudOpenNonce } from './cloudProjects/navigation';
 import { ElementSelectionContext } from './elementSelection';
 import { CanvasPreview } from './components/CanvasPreview';
 import { CloudProjectAction } from './cloudProjects/CloudProjectAction';
@@ -13,6 +15,7 @@ const PublishDialog = lazy(async () => ({ default: (await import('./sharing/Publ
 const OnboardingModal = lazy(async () => ({ default: (await import('./components/OnboardingModal')).OnboardingModal }));
 
 function EditorApp(initial: EditorSessionInitialState) {
+  const cloudEntry = cloudOpenNonce(useLocation().state);
   usePageMetadata({
     title: 'InkPoem – Turn Poems into Beautiful Art with AI',
     description: 'Turn your poems into stunning visual art with AI. Customize typography, backgrounds, and styles. Export in high resolution. Free to start.',
@@ -68,7 +71,7 @@ function EditorApp(initial: EditorSessionInitialState) {
 
       <Suspense fallback={null}>
         <OnboardingModal
-          isOpen={isOnboardingOpen}
+          isOpen={isOnboardingOpen && !cloudEntry}
           onClose={handleCloseOnboarding}
           onStartEditing={handleStartFromOnboarding}
           canLeaveEditor={canLeaveEditor}

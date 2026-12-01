@@ -18,6 +18,7 @@ export interface CloudEditorProps {
 
 interface Props extends CloudEditorProps {
   isOpen: boolean;
+  initialProject?: CloudProject | null;
   onClose: () => void;
   getToken: () => Promise<string | null>;
   isAccountCurrent: () => boolean;
@@ -81,7 +82,7 @@ async function prepareSnapshot(doc: EditorDocument, scene: Props['exportScene'],
  * The active cloud binding and uncertain request bytes are deliberately
  * session-only; a later editor mount must explicitly reopen a project.
  */
-export function CloudProjectDialog({ language, editorDocument, exportScene, onRestore, isOpen, onClose, getToken, isAccountCurrent }: Props) {
+export function CloudProjectDialog({ language, editorDocument, exportScene, onRestore, isOpen, initialProject, onClose, getToken, isAccountCurrent }: Props) {
   const copy = cloudProjectCopy[language];
   const dialogRef = useRef<HTMLDialogElement>(null);
   const documentRef = useRef(editorDocument);
@@ -175,8 +176,8 @@ export function CloudProjectDialog({ language, editorDocument, exportScene, onRe
     requireCloudOwner(owner);
     setProjects(next);
   }); };
-  const open = (project: CloudProject) => {
-    if (operation.current || !window.confirm(copy.confirmOpen)) return;
+  const open = (project: CloudProject, confirmed = false) => {
+    if (operation.current || (!confirmed && !window.confirm(copy.confirmOpen))) return;
     const before = documentRef.current;
     void run(async owner => {
       const bytes = await readCloudProject(owner, project);
@@ -218,8 +219,16 @@ export function CloudProjectDialog({ language, editorDocument, exportScene, onRe
         <button type="button" className="app-icon-button inline-flex h-11 w-11 shrink-0 items-center justify-center" aria-label={copy.close}
           onClick={() => { if (!operation.current) onClose(); }} disabled={busy}><X aria-hidden="true" size={20}/></button>
       </div>
-      <p id="cloud-project-description" className="mt-2 text-xs leading-relaxed text-(--app-muted)">{copy.description}</p>
-      <div className="mt-4 space-y-3" aria-busy={busy}>
+      <p id="cloud-project-description" className="mt-2 text-xs leading-relaxed text-(--app-muted)">{initialProject ? copy.confirmOpen : copy.description}</p>
+      {initialProject ? (
+        <div className="mt-4 space-y-3" aria-busy={busy}>
+          <p className="break-words font-semibold">{initialProject.title}</p>
+          <button type="button" className="app-button-primary min-h-11 w-full px-3 text-sm" disabled={busy}
+            onClick={() => open(initialProject, true)}>{copy.open}</button>
+          {busy && <p role="status" className="text-sm text-(--app-muted)">{copy.working}</p>}
+          {!busy && error !== null && <p role="alert" className="text-sm text-red-700">{cloudErrorText(copy, error)}</p>}
+        </div>
+      ) : <div className="mt-4 space-y-3" aria-busy={busy}>
         {active && <p className="break-words text-sm text-(--app-muted)">{copy.active}: <strong className="text-(--app-ink)">{active.title}</strong></p>}
         <label className="block text-sm font-medium">
           {copy.name}
@@ -261,7 +270,7 @@ export function CloudProjectDialog({ language, editorDocument, exportScene, onRe
             </ul>
           )}
         </div>
-      </div>
+      </div>}
     </dialog>
   );
 }

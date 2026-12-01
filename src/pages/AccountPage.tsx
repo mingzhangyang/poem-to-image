@@ -16,6 +16,10 @@ import { AccountShareList } from '../sharing/AccountShareList';
 import { galleryCopy } from '../sharing/galleryCopy';
 import { useCreatorEntitlements } from '../hooks/useCreatorEntitlements';
 import { creatorCopy } from './creatorCopy';
+import { getCloudProjectUsage } from '../cloudProjects/api';
+import { useCloudOwner, useCloudQuery } from '../cloudProjects/useCloudQueries';
+import { CloudStorageUsage } from '../cloudProjects/CloudStorageUsage';
+import { privateLibraryCopy } from '../cloudProjects/libraryCopy';
 
 function formatDate(dateStr: string) {
   try {
@@ -43,9 +47,13 @@ function AccountPageContent({ accountId }: { accountId: string | null }) {
   const { t, language } = useLang();
   const { data: entitlements, isLoading: loadingEntitlements, hasError: entitlementsError, refetch: refetchEntitlements } = useCreatorEntitlements(accountId, getToken);
   const benefits = creatorCopy[language];
+  const privateCopy = privateLibraryCopy[language];
+  const makeCloudOwner = useCloudOwner(accountId);
+  const cloudUsage = useCloudQuery(makeCloudOwner, getCloudProjectUsage, !!accountId);
+  const refreshCloudUsage = cloudUsage.refetch;
   const refreshAccountBalance = useCallback(async () => {
-    await Promise.all([refetchBalance(), refetchEntitlements()]);
-  }, [refetchBalance, refetchEntitlements]);
+    await Promise.all([refetchBalance(), refetchEntitlements(), refreshCloudUsage()]);
+  }, [refetchBalance, refetchEntitlements, refreshCloudUsage]);
   usePageMetadata({
     title: t('account') + ' – InkPoem',
     robots: 'noindex, nofollow',
@@ -128,7 +136,7 @@ function AccountPageContent({ accountId }: { accountId: string | null }) {
               </div>
             </section>
 
-            {/* Creator — only the R1 cloud-template benefit is live. */}
+            {/* Creator identity and cloud-template benefit. */}
             {accountId && (
               <section className="app-panel-surface p-6" aria-labelledby="creator-benefits-title" aria-busy={loadingEntitlements}>
                 <h2 id="creator-benefits-title" className="app-page-section-label mb-4">{benefits.heading}</h2>
@@ -153,6 +161,16 @@ function AccountPageContent({ accountId }: { accountId: string | null }) {
                     <p className="text-xs leading-relaxed text-(--app-muted)">{benefits.upgrade}</p>
                   </div>
                 )}
+              </section>
+            )}
+
+            {accountId && (
+              <section className="app-panel-surface p-6 space-y-4" aria-labelledby="private-storage-title" aria-busy={cloudUsage.loading}>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 id="private-storage-title" className="app-page-section-label">{privateCopy.storage}</h2>
+                  <Link to="/library?tab=private" className="app-accent-link inline-flex min-h-11 items-center gap-1 text-sm font-medium">{privateCopy.manage}<ArrowRight size={15} aria-hidden="true"/></Link>
+                </div>
+                <CloudStorageUsage language={language} {...cloudUsage} retry={() => void cloudUsage.refetch()} />
               </section>
             )}
 

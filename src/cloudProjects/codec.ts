@@ -7,6 +7,8 @@ import { hydrateStoredDraft, releaseDraftObjectUrls } from '../editorDraft/asset
 import type { EditorDraftState } from '../editorDraft/format';
 import type { EditorDocument } from '../editorDocument';
 import { migrateLegacyTemplateBackground } from '../backgroundImageSource';
+import { abortable } from './abortable';
+export { abortable } from './abortable';
 
 function rasterMime(blob: Blob): ProjectAssetMime {
   const mime = blob.type.toLowerCase();
@@ -92,15 +94,6 @@ async function verifyImage(blob: Blob, signal: AbortSignal): Promise<void> {
 /** An abort also bounds token lookup, decoding and optional render work.
  * Attach a rejection handler to the underlying operation even after abort.
  */
-export function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const abort = () => reject(new Error('PROJECT_REQUEST_ABORTED'));
-    signal.addEventListener('abort', abort, { once: true });
-    if (signal.aborted) abort();
-    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort)).catch(() => {});
-  });
-}
-
 /** Apply the same required-image and canvas validation to save and open.
  * The optional thumbnail is never a required document asset.
  */

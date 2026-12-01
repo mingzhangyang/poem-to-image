@@ -1,4 +1,7 @@
-import { lazy, Suspense, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { cloudOpenNonce, takeCloudOpen } from './navigation';
+import type { CloudProject } from './api';
 import { Cloud } from 'lucide-react';
 import { useAppAuth } from '../context/auth';
 import type { CloudEditorProps } from './CloudProjectDialog';
@@ -11,10 +14,18 @@ const labels = {
   ko: '클라우드 작품', es: 'Proyectos en la nube', fr: 'Projets dans le cloud', de: 'Cloud-Projekte',
 } as const;
 
-function AccountCloudAction(props: CloudEditorProps & { isAccountCurrent: () => boolean; getToken: () => Promise<string | null> }) {
+function AccountCloudAction(props: CloudEditorProps & { accountId: string; isAccountCurrent: () => boolean; getToken: () => Promise<string | null> }) {
   const [visited, setVisited] = useState(false);
   const [open, setOpen] = useState(false);
   const label = labels[props.language];
+  const location = useLocation();
+  const nonce = cloudOpenNonce(location.state);
+  const [entry, setEntry] = useState<CloudProject | null>(null);
+  useEffect(() => {
+    if (!nonce) return;
+    const project = takeCloudOpen(nonce, props.accountId);
+    if (project) { setEntry(project); setVisited(true); setOpen(true); }
+  }, [nonce, props.accountId]);
   return (
     <>
       <button type="button" aria-label={label} title={label} aria-haspopup="dialog" aria-expanded={open}
@@ -23,7 +34,7 @@ function AccountCloudAction(props: CloudEditorProps & { isAccountCurrent: () => 
         <Cloud aria-hidden="true" size={17}/>
       </button>
       {visited && <Suspense fallback={open ? <span role="status" aria-label={label} className="px-1">…</span> : null}>
-        <CloudProjectDialog {...props} isOpen={open} onClose={() => setOpen(false)} />
+        <CloudProjectDialog {...props} initialProject={entry} isOpen={open} onClose={() => { setOpen(false); setEntry(null); }} />
       </Suspense>}
     </>
   );
@@ -38,6 +49,6 @@ export function CloudProjectAction(props: CloudEditorProps) {
   if (!account) return null;
   // Lease identity (not just account string) rejects A -> B -> A late work
   // even before passive effect cleanup. The dialog never displays old data.
-  return <AccountCloudAction key={account} {...props} getToken={getToken}
+  return <AccountCloudAction key={account} accountId={account} {...props} getToken={getToken}
     isAccountCurrent={() => lifetime.current === owner} />;
 }

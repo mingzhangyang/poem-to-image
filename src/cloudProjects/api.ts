@@ -1,5 +1,5 @@
-import { MAX_PROJECT_BYTES, PROJECT_ID } from '../cloudProjectBundle';
-import { abortable } from './codec';
+import { MAX_PROJECT_BYTES, MAX_PROJECT_THUMBNAIL_BYTES, PROJECT_ID } from '../cloudProjectBundle';
+import { abortable } from './abortable';
 
 const ROOT = '/api/me/projects';
 
@@ -113,9 +113,13 @@ export async function readCloudProject(owner: CloudRequestOwner, project: CloudP
   if (response.headers.get('X-Project-Revision') !== String(project.revision)
     || response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/octet-stream'
     || !response.body) throw new Error('INVALID_PROJECT_RESPONSE');
-  // Allocate at most the already validated metadata byte count; never trust
-  // an arbitrary response body or content-length to grow memory unbounded.
-  const bytes = new Uint8Array(project.byteSize);
+  return readExactBytes(response, project.byteSize, owner);
+}
+
+/** Allocate at most a validated size; never trust an unbounded body. */
+async function readExactBytes(response: Response, size: number, owner: CloudRequestOwner): Promise<Uint8Array<ArrayBuffer>> {
+  if (!response.body) throw new Error('INVALID_PROJECT_RESPONSE');
+  const bytes = new Uint8Array(size);
   const reader = response.body.getReader();
   let offset = 0;
   try {
@@ -134,4 +138,70 @@ export async function readCloudProject(owner: CloudRequestOwner, project: CloudP
     void reader.cancel().catch(() => {});
     reader.releaseLock();
   }
+}
+
+export interface CloudProjectUsage {
+  tier: 'free' | 'creator';
+  projectCount: number;
+  projectLimit: number;
+  usedBytes: number;
+  byteLimit: number;
+  reservedBytes: number;
+  cleanupBytes: number;
+}
+function nonNegativeInt(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+export function parseCloudProjectUsage(value: unknown): CloudProjectUsage {
+  if (!record(value) || (value.tier !== 'free' && value.tier !== 'creator')
+    || !nonNegativeInt(value.projectCount) || !nonNegativeInt(value.projectLimit) || value.projectLimit === 0
+    || !nonNegativeInt(value.usedBytes) || !nonNegativeInt(value.byteLimit) || value.byteLimit === 0
+    || !nonNegativeInt(value.reservedBytes) || !nonNegativeInt(value.cleanupBytes)) throw new Error('INVALID_PROJECT_RESPONSE');
+  // Over-limit usage is valid after downgrade. Never clamp the actual counts.
+  return {
+    tier: value.tier, projectCount: value.projectCount, projectLimit: value.projectLimit,
+    usedBytes: value.usedBytes, byteLimit: value.byteLimit,
+    reservedBytes: value.reservedBytes, cleanupBytes: value.cleanupBytes,
+  };
+}
+export async function getCloudProjectUsage(owner: CloudRequestOwner): Promise<CloudProjectUsage> {
+  const response = await request(owner, '/usage');
+  const result: unknown = await abortable(response.json(), owner.signal);
+  requireCloudOwner(owner);
+  if (!record(result)) throw new Error('INVALID_PROJECT_RESPONSE');
+  return parseCloudProjectUsage(result.usage);
+}
+
+/** Private preview uses the authenticated revision-specific asset endpoint.
+ * No public share URL, credential in an image URL, or full snapshot download.
+ */
+export async function readCloudThumbnail(owner: CloudRequestOwner, project: CloudProject): Promise<Blob> {
+  if (!project.hasThumbnail || !PROJECT_ID.test(project.id) || !Number.isSafeInteger(project.revision) || project.revision < 1) {
+    throw new Error('INVALID_PROJECT_RESPONSE');
+  }
+  const response = await request(owner, '/' + project.id + '/assets/thumbnail?revision=' + project.revision);
+  const type = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
+  const length = response.headers.get('Content-Length');
+  const size = length && /^[1-9][0-9]*$/.test(length) ? Number(length) : 0;
+  if (response.headers.get('X-Project-Revision') !== String(project.revision)
+    || (type !== 'image/png' && type !== 'image/jpeg' && type !== 'image/webp')
+    || !Number.isSafeInteger(size) || size < 16 || size > MAX_PROJECT_THUMBNAIL_BYTES) {
+    void response.body?.cancel().catch(() => {});
+    throw new Error('INVALID_PROJECT_RESPONSE');
+  }
+  const bytes = await readExactBytes(response, size, owner);
+  requireCloudOwner(owner);
+  return new Blob([bytes], { type });
+}
+
+export async function deleteCloudProject(owner: CloudRequestOwner, project: CloudProject): Promise<void> {
+  if (!PROJECT_ID.test(project.id) || !Number.isSafeInteger(project.revision) || project.revision < 1) {
+    throw new Error('INVALID_PROJECT_RESPONSE');
+  }
+  const response = await request(owner, '/' + project.id, {
+    method: 'DELETE', headers: { 'X-Project-Revision': String(project.revision) },
+  });
+  const result: unknown = await abortable(response.json(), owner.signal);
+  requireCloudOwner(owner);
+  if (!record(result) || result.deleted !== true) throw new Error('INVALID_PROJECT_RESPONSE');
 }
