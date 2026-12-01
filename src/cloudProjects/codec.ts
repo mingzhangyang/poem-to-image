@@ -76,7 +76,7 @@ async function verifyImageUrl(url: string, signal: AbortSignal): Promise<void> {
     }
   } catch (error) {
     if (signal.aborted) throw error;
-    throw new Error('INVALID_PROJECT_BUNDLE');
+    throw new Error('INVALID_PROJECT_BUNDLE', { cause: error });
   }
 }
 
