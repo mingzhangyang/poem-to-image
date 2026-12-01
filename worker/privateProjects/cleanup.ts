@@ -1,6 +1,6 @@
 import { PROJECT_ID } from '../../src/cloudProjectBundle';
 import { SNAPSHOT_PREFIX, snapshotKey } from './store';
-import { logError } from '../observability';
+import { logError, logInfo } from '../observability';
 
 const CLEANUP_BATCH = 20;
 const SCAN_BATCH = 50;
@@ -13,6 +13,8 @@ export async function cleanupProjectGarbage(db: D1Database, bucket: R2Bucket, us
   if (!rows.results.length) return 0;
   // Garbage is terminal; these unique keys are never reused. Delete R2 first.
   // A failed/ambiguous R2 delete keeps its D1 debt row for a safe retry.
+  // A timed-out put can still arrive after successful deletion and row removal;
+  // that orphan is outside tracked quota until the bucket sweep reclaims it.
   await bucket.delete(rows.results.map(row => snapshotKey(row.id)));
   await db.batch(rows.results.map(row => db.prepare(
     "DELETE FROM private_project_objects WHERE id = ? AND state = 'garbage' AND NOT EXISTS (SELECT 1 FROM private_projects WHERE snapshot_id = ?)",
@@ -37,10 +39,14 @@ export async function sweepUntrackedProjectObjects(db: D1Database, bucket: R2Buc
       + ' UNION SELECT snapshot_id AS id FROM private_projects WHERE snapshot_id IN (' + params + ')')
       .bind(...ids, ...ids).all<{ id: string }>();
     const known = new Set(tracked.results.map(row => row.id));
-    const orphans = old.filter(obj => !known.has(obj.key.slice(SNAPSHOT_PREFIX.length))).map(obj => obj.key);
+    const orphans = old.filter(obj => !known.has(obj.key.slice(SNAPSHOT_PREFIX.length)));
     if (orphans.length) {
-      await bucket.delete(orphans);
+      await bucket.delete(orphans.map(obj => obj.key));
       removed = orphans.length;
+      // Aggregate only: do not log keys or user data.
+      logInfo('ops.private_project_orphans_reclaimed', {
+        count: removed, bytes: orphans.reduce((sum, obj) => sum + obj.size, 0),
+      });
     }
   }
   const last = page.truncated ? page.objects.at(-1)?.key ?? '' : '';

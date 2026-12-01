@@ -5,7 +5,7 @@ import { logError } from '../observability';
 import { cleanupProjectGarbage } from './cleanup';
 import { validateProjectBundle } from './validation';
 import {
-  abandonSnapshot, commitSnapshot, deleteProject, getProject, getProjectUsage, listProjects,
+  abandonSnapshot, commitSnapshot, deleteProject, getProject, getProjectUsage, getReservationStatus, listProjects,
   projectMetadata, reserveSnapshot, snapshotKey, type ProjectCandidate,
 } from './store';
 
@@ -66,11 +66,12 @@ async function saveProject(request: Request, db: D1Database, bucket: R2Bucket, u
   if (!await reserveSnapshot(db, c)) {
     const duplicate = await replay();
     if (duplicate) return duplicate;
-    const head = await getProject(db, userId, projectId);
-    if ((baseRevision === 0 && head) || (baseRevision > 0 && (!head || head.deleted_at || head.revision !== baseRevision))) return conflict();
-    const usage = await getProjectUsage(db, userId);
+    const { revisionMatches, saveAllowed, usage } = await getReservationStatus(db, c);
+    if (!revisionMatches) return conflict();
     if (usage.cleanupBytes) return unavailable();
-    if (usage.reservedBytes) return conflict();
+    // The winning request may have finished before this diagnostic read.
+    // If quota now permits the operation, report contention, not exhaustion.
+    if (usage.reservedBytes || saveAllowed) return conflict();
     return jsonResponse({ code: 'PROJECT_QUOTA_EXCEEDED', error: 'Private project quota exceeded.', usage }, 409);
   }
 

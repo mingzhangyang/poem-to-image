@@ -5,7 +5,7 @@ import { DEFAULT_POEM_STYLE } from '../../src/poemStyle';
 import type { EditorDraftState } from '../../src/editorDraft/format';
 import { routePrivateProjects } from '../../worker/privateProjects/routes';
 import {
-  abandonSnapshot, commitSnapshot, getProjectUsage, reserveSnapshot, snapshotKey,
+  abandonSnapshot, commitSnapshot, getProjectUsage, getReservationStatus, reserveSnapshot, snapshotKey,
   type ProjectCandidate,
 } from '../../worker/privateProjects/store';
 import { cleanupProjectGarbage, maintainPrivateProjects, sweepUntrackedProjectObjects } from '../../worker/privateProjects/cleanup';
@@ -54,11 +54,11 @@ function bundle(title = 'Ink', doc = scene(), raw = ONE_PIXEL_PNG) {
   return bytes;
 }
 
-function req(path = '', method = 'GET', bytes?: Uint8Array<ArrayBuffer>, rev?: number, owner = A, bucket = env.PRIVATE_PROJECTS) {
+function req(path = '', method = 'GET', bytes?: Uint8Array<ArrayBuffer>, rev?: number, owner = A, bucket = env.PRIVATE_PROJECTS, db = env.DB) {
   const headers = new Headers();
   if (bytes) headers.set('content-type', 'application/octet-stream');
   if (rev !== undefined) headers.set('X-Project-Revision', String(rev));
-  return routePrivateProjects(new Request(ROOT + path, { method, headers, body: bytes }), env.DB, bucket, owner);
+  return routePrivateProjects(new Request(ROOT + path, { method, headers, body: bytes }), db, bucket, owner);
 }
 
 async function reset() {
@@ -161,6 +161,47 @@ describe('private projects against D1 and R2', () => {
     expect(await reserveSnapshot(env.DB, candidate(crypto.randomUUID(), 1, 0, B))).toBe(true);
   });
 
+  it('reports a retryable conflict when a competing reservation finishes before failure diagnosis', async () => {
+    const other = crypto.randomUUID();
+    const previous = candidate(other, 100);
+    await seed(previous);
+    await env.PRIVATE_PROJECTS.put(snapshotKey(previous.objectId), new Uint8Array(100));
+    const winner = candidate(other, 101, 1);
+    expect(await reserveSnapshot(env.DB, winner)).toBe(true);
+    await env.PRIVATE_PROJECTS.put(snapshotKey(winner.objectId), new Uint8Array(101));
+    // Let the losing INSERT execute against real D1 while the winner is pending,
+    // then finish the winner before returning the INSERT result to the route.
+    const racingDb = {
+      prepare(sql: string) {
+        const statement = env.DB.prepare(sql);
+        if (!sql.includes('INSERT INTO private_project_objects')) return statement;
+        return { bind(...values: unknown[]) {
+          const bound = statement.bind(...values);
+          return { async run() {
+            const result = await bound.run();
+            expect(result.meta.changes).toBe(0);
+            expect(await commitSnapshot(env.DB, winner)).toBe(true);
+            expect(await cleanupProjectGarbage(env.DB, env.PRIVATE_PROJECTS, A)).toBe(1);
+            return result;
+          } };
+        } };
+      },
+      batch: env.DB.batch.bind(env.DB),
+    } as unknown as D1Database;
+    const lost = await req('/' + PROJECT, 'PUT', bundle(), 0, A, env.PRIVATE_PROJECTS, racingDb);
+    expect(lost.status).toBe(409);
+    expect(await lost.json()).toMatchObject({ code: 'PROJECT_CONFLICT' });
+    expect(await getProjectUsage(env.DB, A)).toMatchObject({ projectCount: 1, reservedBytes: 0, cleanupBytes: 0 });
+    expect((await req('/' + PROJECT, 'PUT', bundle(), 0)).status).toBe(201);
+  });
+
+  it('still reports real quota exhaustion when no reservation is pending', async () => {
+    for (let i = 0; i < 5; i++) await seed(candidate(crypto.randomUUID(), 100));
+    const response = await req('/' + PROJECT, 'PUT', bundle(), 0);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: 'PROJECT_QUOTA_EXCEEDED', usage: { projectCount: 5, reservedBytes: 0, cleanupBytes: 0 } });
+  });
+
   it('uses Creator limits at reserve and commit; expiry retains projects and only permits non-growth', async () => {
     const order = await upgrade();
     expect(await getProjectUsage(env.DB, A)).toMatchObject({ tier: 'creator', projectLimit: 50, byteLimit: 500_000_000 });
@@ -174,8 +215,12 @@ describe('private projects against D1 and R2', () => {
     await abandonSnapshot(env.DB, pending.objectId);
     await cleanupProjectGarbage(env.DB, env.PRIVATE_PROJECTS, A);
     expect(await getProjectUsage(env.DB, A)).toMatchObject({ tier: 'free', projectCount: 5, usedBytes: 75_000_000, projectLimit: 5 });
-    expect(await reserveSnapshot(env.DB, candidate(PROJECT, 15_000_001, 1))).toBe(false);
+    const growing = candidate(PROJECT, 15_000_001, 1);
+    expect(await reserveSnapshot(env.DB, growing)).toBe(false);
+    expect(await getReservationStatus(env.DB, growing)).toMatchObject({ revisionMatches: true, saveAllowed: false });
+    expect(await getReservationStatus(env.DB, candidate(PROJECT, 15_000_000, 1))).toMatchObject({ revisionMatches: true, saveAllowed: true });
     const smaller = candidate(PROJECT, 14_999_999, 1);
+    expect(await getReservationStatus(env.DB, smaller)).toMatchObject({ revisionMatches: true, saveAllowed: true });
     expect(await reserveSnapshot(env.DB, smaller)).toBe(true);
     expect(await commitSnapshot(env.DB, smaller)).toBe(true);
     expect(await getProjectUsage(env.DB, A)).toMatchObject({ usedBytes: 74_999_999, cleanupBytes: 15_000_000 });
@@ -198,8 +243,17 @@ describe('private projects against D1 and R2', () => {
     expect(await getProjectUsage(env.DB, A)).toMatchObject({ reservedBytes: 0, cleanupBytes: 0 });
     expect(await commitSnapshot(env.DB, stalled)).toBe(false);
     await env.PRIVATE_PROJECTS.put(snapshotKey(stalled.objectId), new Uint8Array(100));
+    // A late put can exist physically after its reservation debt is gone.
+    // The tracked quota admits a new save, not a hard physical bucket cap.
+    const next = candidate(crypto.randomUUID(), 200);
+    expect(await reserveSnapshot(env.DB, next)).toBe(true);
+    await env.PRIVATE_PROJECTS.put(snapshotKey(next.objectId), new Uint8Array(200));
+    expect(await getProjectUsage(env.DB, A)).toMatchObject({ usedBytes: 0, reservedBytes: 200, cleanupBytes: 0 });
+    expect((await env.PRIVATE_PROJECTS.list()).objects.reduce((sum, obj) => sum + obj.size, 0)).toBe(300);
     expect(await sweepUntrackedProjectObjects(env.DB, env.PRIVATE_PROJECTS, Date.now() + 3 * 60 * 60 * 1000)).toBe(1);
     expect(await env.PRIVATE_PROJECTS.get(snapshotKey(stalled.objectId))).toBeNull();
+    expect(await env.PRIVATE_PROJECTS.get(snapshotKey(next.objectId))).not.toBeNull();
+    expect(await commitSnapshot(env.DB, next)).toBe(true);
   });
 
   it('does not lose a previous snapshot on R2 put failure or ambiguous abandon', async () => {

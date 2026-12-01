@@ -78,26 +78,50 @@ const SAVE_ALLOWED = String.raw`
       AND (?4 <= byte_size OR (usage.n <= limits.project_limit AND usage.used - byte_size + ?4 <= limits.byte_limit)))))
 `;
 
+const USAGE_FIELDS = String.raw`
+    limits.tier, limits.project_limit AS projectLimit, limits.byte_limit AS byteLimit,
+    usage.n AS projectCount, usage.used AS usedBytes,
+    (SELECT COALESCE(SUM(byte_size), 0) FROM private_project_objects WHERE user_id = ?1 AND state = 'pending') AS reservedBytes,
+    (SELECT COALESCE(SUM(byte_size), 0) FROM private_project_objects WHERE user_id = ?1 AND state = 'garbage') AS cleanupBytes
+`;
+
+interface ProjectUsage {
+  tier: 'free' | 'creator'; projectLimit: number; byteLimit: number; projectCount: number;
+  usedBytes: number; reservedBytes: number; cleanupBytes: number;
+}
+
 export async function getProjectUsage(db: D1Database, userId: string) {
   const row = await db.prepare(String.raw`
     WITH limits AS (${LIMITS}), usage AS (${USAGE})
-    SELECT limits.tier, limits.project_limit AS projectLimit, limits.byte_limit AS byteLimit,
-      usage.n AS projectCount, usage.used AS usedBytes,
-      (SELECT COALESCE(SUM(byte_size), 0) FROM private_project_objects WHERE user_id = ?1 AND state = 'pending') AS reservedBytes,
-      (SELECT COALESCE(SUM(byte_size), 0) FROM private_project_objects WHERE user_id = ?1 AND state = 'garbage') AS cleanupBytes
-    FROM limits, usage
-  `).bind(userId).first<{
-    tier: 'free' | 'creator'; projectLimit: number; byteLimit: number; projectCount: number;
-    usedBytes: number; reservedBytes: number; cleanupBytes: number;
-  }>();
+    SELECT ${USAGE_FIELDS} FROM limits, usage
+  `).bind(userId).first<ProjectUsage>();
   if (!row) throw new Error('Private project usage unavailable.');
   return row;
 }
 
+/** Diagnose a rejected reservation using one fresh D1 read. The same quota
+ * predicate governs reserve and commit, including non-growing replacements.
+ * This observation is not a reservation; a later retry still needs the CAS.
+ */
+export async function getReservationStatus(db: D1Database, c: ProjectCandidate) {
+  const row = await db.prepare(String.raw`
+    ${SAVE_CTES}
+    SELECT ${USAGE_FIELDS},
+      ((?3 = 0 AND NOT EXISTS (SELECT 1 FROM target)) OR
+        (?3 > 0 AND EXISTS (SELECT 1 FROM target WHERE revision = ?3 AND deleted_at IS NULL))) AS revisionMatches,
+      ${SAVE_ALLOWED} AS saveAllowed
+    FROM limits, usage
+  `).bind(c.userId, c.projectId, c.baseRevision, c.byteSize)
+    .first<ProjectUsage & { revisionMatches: number; saveAllowed: number }>();
+  if (!row) throw new Error('Private project reservation status unavailable.');
+  const { revisionMatches, saveAllowed, ...usage } = row;
+  return { revisionMatches: revisionMatches === 1, saveAllowed: saveAllowed === 1, usage };
+}
+
 export async function reserveSnapshot(db: D1Database, c: ProjectCandidate): Promise<boolean> {
-  // A single pending upload per account and no accumulated garbage debt
-  // bound transient copy-on-write storage to one snapshot. No per-user
-  // counter to drift: use the actual committed and reserved object sizes.
+  // Admit one pending upload per account only when tracked garbage is clear.
+  // This limits tracked copy-on-write overhead, not physical R2 bytes from
+  // late writes after their debt rows were removed (see reconciliation).
   const result = await db.prepare(String.raw`
     ${SAVE_CTES}
     INSERT INTO private_project_objects (id, user_id, project_id, base_revision, byte_size, title, digest, asset_index, state)

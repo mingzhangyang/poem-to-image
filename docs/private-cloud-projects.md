@@ -48,8 +48,11 @@ account reads/deletes return 404, and the same UUID in another account never
 accesses the first account's object. Binary reads require a matching revision
 to prevent mixing assets from different saves. Missing storage is 503.
 Malformed bundles return 400; oversized uploads 413; rate limit 429.
-Quota failures return 409 PROJECT_QUOTA_EXCEEDED with authoritative usage;
-PROJECT_CONFLICT is distinct. All API responses are no-store.
+Quota failures return 409 PROJECT_QUOTA_EXCEEDED with usage and the actual
+create/replacement quota check from one D1 read. A lost reservation race
+returns 409 PROJECT_CONFLICT even if the winner has already finished; retry
+only with the same ID, base revision and bytes after checking the current head.
+All API responses are no-store.
 
 ## Snapshot envelope v1
 
@@ -97,22 +100,31 @@ replacements remain permitted, no new project or expansion when over quota.
 A conditional D1 INSERT reserves the exact bytes before uploading. One pending
 write per account serializes saves across devices. An atomic D1 batch switches
 the project head only after R2 acknowledges the exact byte count. The old
-snapshot stays intact until that commit. A replacement may temporarily use
-one extra snapshot (at most 16 MiB) for copy-on-write, including an equal-size
-replacement at full quota; usage exposes reservedBytes and cleanupBytes
-separately from usedBytes. Do not present cleanup/temporary bytes as usable
-quota. Further saves are blocked until garbage debt is removed. DELETE makes
+snapshot stays intact until that commit. Each admitted save adds at most one
+tracked snapshot (16 MiB) for copy-on-write, including an equal-size
+replacement at full quota. Usage exposes tracked reservedBytes and cleanupBytes
+separately from usedBytes; concurrent deletions can move existing used bytes
+into cleanupBytes. Do not present temporary/debt bytes as usable quota.
+Further saves are blocked until tracked garbage debt is removed. DELETE makes
 the head invisible before physical deletion. A project with a pending save
 returns a conflict on deletion; retry after that attempt settles.
 
-Every upload is durably tracked; failed/uncertain writes retire only unreferenced
-pending objects, never a canonical head. Retired objects are terminal and
-their unique server-generated keys are never reused. Remove R2 objects before
-removing debt rows. The existing hourly cron expires pending reservations
-after one hour, retries garbage deletion, and advances a bounded R2 scan
-cursor to catch old (>2 hours) untracked late writes. It never deletes a
-tracked/referenced object. Failed cleanup leaves a durable row or scan cursor
-for retry; no user project is deleted by quota expiry or reconciliation.
+Every upload starts with a durable reservation; failed/uncertain writes retire
+only unreferenced pending objects, never a canonical head. Retired keys are
+terminal and never reused. Remove R2 objects before removing debt rows. The
+hourly cron expires pending reservations after one hour and retries garbage
+deletion. A timed-out put may nevertheless arrive after deletion and removal
+of its row. Those orphan bytes are not in D1 usage and a subsequent save can
+be admitted before they are reclaimed. Thus 16 MiB bounds each admitted
+tracked copy-on-write addition, **not total physical R2 overhead**; repeated
+late writes can accumulate additional physical bytes. The bounded sweep scans
+50 keys per invocation and reclaims untracked objects at least two hours old;
+this is eventual cleanup, not a hard time or byte bound. It never deletes a
+tracked/referenced object. Operators should monitor actual private-bucket
+storage and the aggregate `ops.private_project_orphans_reclaimed` count/bytes
+log; persistent unexplained growth or failed cleanup requires investigation.
+Failed cleanup leaves a durable row or scan cursor for retry; no user project
+is deleted by quota expiry or reconciliation.
 
 ## Verification
 
