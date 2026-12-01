@@ -227,6 +227,20 @@ async function publishShareInternal(request: Request, env: WorkerEnv, userId: st
     }
   };
 
+  // A failed or ambiguous finalization result is not proof that its R2
+  // objects are unreferenced. Reconcile against the authoritative D1 keys
+  // before deleting any attempt objects; canonical revocations use the
+  // separate durable revocation cleanup path.
+  const reconcileOwnUpload = async (winner: ExistingShare | null): Promise<void> => {
+    if (winner?.image_key === imageKey || winner?.card_key === cardKey) {
+      if (winner.published_at && winner.image_key === imageKey && winner.card_key === cardKey) {
+        await forgetAttempt();
+      }
+      return;
+    }
+    await cleanOwnUpload();
+  };
+
   try {
     await env.ARTWORKS.put(imageKey, artworkBytes, { httpMetadata: { contentType: artwork.type } });
     await env.ARTWORKS.put(cardKey, cardBytes, { httpMetadata: { contentType: 'image/jpeg' } });
@@ -260,7 +274,7 @@ async function publishShareInternal(request: Request, env: WorkerEnv, userId: st
       return successfulPublication(request, id, deleteToken, 201);
     }
     const winner = await findShareById(env.DB, id);
-    await cleanOwnUpload();
+    await reconcileOwnUpload(winner);
     if (winner?.revoked_at) {
       return jsonResponse({ error: 'This publication was cancelled.', code: 'SHARE_CANCELLED' }, 409);
     }
@@ -280,14 +294,9 @@ async function publishShareInternal(request: Request, env: WorkerEnv, userId: st
       logError('share.publish_reconciliation_failed', lookupError, { id });
     }
 
-    if (winner?.image_key === imageKey && winner.published_at
-      && isIdempotentReplay(winner, deleteHash, fingerprint, expiry)) {
-      await forgetAttempt();
-      return successfulPublication(request, id, deleteToken, 200);
-    }
     // If a D1 UPDATE may have committed but cannot be checked, do not delete
     // an image that might have become the canonical snapshot.
-    if (!finalizationAttempted || didCheckDatabase) await cleanOwnUpload();
+    if (!finalizationAttempted || didCheckDatabase) await reconcileOwnUpload(winner);
     if (winner?.revoked_at) {
       return jsonResponse({ error: 'This publication was cancelled.', code: 'SHARE_CANCELLED' }, 409);
     }

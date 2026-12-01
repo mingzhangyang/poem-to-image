@@ -662,6 +662,98 @@ describe('R3-C1 public share quotas (enabled)', () => {
     await env.DB.prepare("DELETE FROM rate_limits WHERE key LIKE 'publish:%'").run();
   });
 
+  // Retain the compatibility release's extra-trigger regressions on the
+  // migrated schema as well; the real budget triggers remain active.
+  it.each([true, false])('publishes, retries and measures with trigger writes (quotas=%s)', async (enforced) => {
+    const config = { ...env, SHARE_QUOTAS_ENABLED: enforced ? 'true' : 'false' } as WorkerEnv;
+    const owner = user(), fresh = makeCredentials(), retry = makeCredentials();
+    await env.DB.batch([
+      env.DB.prepare('CREATE TABLE test_share_write_probe (id INTEGER PRIMARY KEY, attempts INTEGER NOT NULL DEFAULT 0, updates INTEGER NOT NULL DEFAULT 0)'),
+      env.DB.prepare('INSERT INTO test_share_write_probe(id) VALUES (1)'),
+      env.DB.prepare(`CREATE TRIGGER test_share_attempt_write AFTER INSERT ON shared_artwork_upload_attempts
+        BEGIN UPDATE test_share_write_probe SET attempts = attempts + 1 WHERE id = 1; END`),
+      env.DB.prepare(`CREATE TRIGGER test_share_canonical_write AFTER UPDATE OF published_at, storage_bytes ON shared_artworks
+        BEGIN UPDATE test_share_write_probe SET updates = updates + 1 WHERE id = 1; END`),
+    ]);
+    try {
+      const publish = (creds: TestCredentials, worker = config) => publishShare(request(creds, '7d', true), worker, owner);
+      expect((await publish(fresh)).status).toBe(201);
+      expect((await publish(fresh)).status).toBe(200);
+      const failing = { ...config, ARTWORKS: {
+        put: async () => { throw new Error('test R2 failure'); },
+        delete: (key: string) => env.ARTWORKS.delete(key),
+      } } as unknown as WorkerEnv;
+      expect((await publish(retry, failing)).status).toBe(502);
+      expect((await publish(retry)).status).toBe(201);
+      const bytes = png().byteLength + jpeg().byteLength * 2;
+      for (const creds of [fresh, retry]) {
+        const row = await env.DB.prepare('SELECT image_key, card_key, storage_bytes FROM shared_artworks WHERE id = ? AND published_at IS NOT NULL')
+          .bind(creds.id).first<{ image_key: string; card_key: string; storage_bytes: number }>();
+        expect(row?.storage_bytes).toBe(bytes);
+        expect(await env.ARTWORKS.head(row!.image_key)).not.toBeNull();
+        expect(await env.ARTWORKS.head(row!.card_key)).not.toBeNull();
+        expect(await env.ARTWORKS.head(row!.card_key + '.thumb.jpg')).not.toBeNull();
+        expect(await env.DB.prepare('SELECT attempt_id FROM shared_artwork_upload_attempts WHERE share_id = ?')
+          .bind(creds.id).first()).toBeNull();
+      }
+      expect(await env.DB.prepare('SELECT attempts, updates FROM test_share_write_probe WHERE id = 1').first())
+        .toMatchObject({ attempts: 3, updates: 2 });
+      await env.DB.prepare('UPDATE shared_artworks SET storage_bytes = NULL WHERE id = ?').bind(fresh.id).run();
+      expect(await measureLegacyShareBytes(config, 100)).toBeGreaterThanOrEqual(1);
+      expect(await env.DB.prepare('SELECT storage_bytes FROM shared_artworks WHERE id = ?').bind(fresh.id).first())
+        .toMatchObject({ storage_bytes: bytes });
+      expect((await SELF.fetch(ORIGIN + '/api/shares/' + fresh.id, {
+        method: 'DELETE', headers: { 'X-Share-Delete-Token': fresh.deleteToken },
+      })).status).toBe(200);
+      expect((await SELF.fetch(ORIGIN + '/api/shares/' + fresh.id)).status).toBe(404);
+    } finally {
+      await env.DB.batch([
+        env.DB.prepare('DROP TRIGGER IF EXISTS test_share_attempt_write'),
+        env.DB.prepare('DROP TRIGGER IF EXISTS test_share_canonical_write'),
+        env.DB.prepare('DROP TABLE IF EXISTS test_share_write_probe'),
+      ]);
+    }
+  });
+
+  it.each(['empty', 'throw'])('preserves canonical R2 objects when a committed finalization returns %s', async (outcome) => {
+    const creds = makeCredentials(), owner = user();
+    let injected = false;
+    const db = {
+      batch: env.DB.batch.bind(env.DB),
+      prepare(query: string) {
+        const statement = env.DB.prepare(query);
+        if (!query.includes('SET image_key = ?4, image_type = ?7')) return statement;
+        return {
+          bind(...args: unknown[]) {
+            const bound = statement.bind(...args);
+            return {
+              async first() {
+                const committed = await bound.first<{ id: string }>();
+                expect(committed?.id).toBe(creds.id);
+                injected = true;
+                if (outcome === 'throw') throw new Error('test lost finalization response');
+                return null;
+              },
+            };
+          },
+        };
+      },
+    } as unknown as D1Database;
+    const config = { ...strict(), DB: db } as WorkerEnv;
+    expect((await publishShare(request(creds, '7d', true), config, owner)).status).toBe(200);
+    expect(injected).toBe(true);
+    const row = await env.DB.prepare('SELECT image_key, card_key FROM shared_artworks WHERE id = ? AND published_at IS NOT NULL')
+      .bind(creds.id).first<{ image_key: string; card_key: string }>();
+    expect(row).not.toBeNull();
+    expect(await env.ARTWORKS.head(row!.image_key)).not.toBeNull();
+    expect(await env.ARTWORKS.head(row!.card_key)).not.toBeNull();
+    expect(await env.ARTWORKS.head(row!.card_key + '.thumb.jpg')).not.toBeNull();
+    expect(await env.DB.prepare('SELECT attempt_id FROM shared_artwork_upload_attempts WHERE share_id = ?')
+      .bind(creds.id).first()).toBeNull();
+    expect((await publishStrict(creds, owner, '7d', true)).status).toBe(200);
+    expect((await SELF.fetch(ORIGIN + '/api/shares/' + creds.id)).status).toBe(200);
+  });
+
   it('rejects long anonymous publications, defaults to seven days and rejects invalid credentials at the router', async () => {
     expect(await readUsage(null)).toMatchObject({ tier: 'anonymous', allowedExpiries: ['7d'], defaultExpiry: '7d', enforced: true });
     const denied = makeCredentials();
