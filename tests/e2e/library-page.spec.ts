@@ -410,6 +410,8 @@ test('keyboard navigation restores the originating artwork and direct entry fall
   await page.keyboard.press('Enter');
   await expect(item).toBeFocused();
   await page.keyboard.press('Tab');
+  await expect(list.getByRole('button', { name: 'Artwork actions: Artwork 20', exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(list.getByRole('link', { name: /^Artwork 21\b/ })).toBeFocused();
 
   await page.goto('/library/' + oldestId, { waitUntil: 'domcontentloaded' });
@@ -584,4 +586,37 @@ test('account artwork can be permanently deleted from the collection', async ({ 
   await page.reload();
   await expect(page.getByRole('link', { name: /Moon Over the Mountain/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /Quiet Night Thought/ })).toHaveCount(0);
+});
+
+test('signed-in local detail removal returns to the collection when account loading fails', async ({ page }) => {
+  await setUp(page, true);
+  const id = 'LOCALSHARE01';
+  await seedLocalShares(page, [
+    localShare(id, KEY_A, 'Offline artwork', 'pending'),
+    localShare('LOCALSHARE02', KEY_B, 'Keep me', 'pending'),
+  ]);
+  const deletes: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'DELETE') deletes.push(request.url());
+  });
+  await page.route('**/api/me/shares**', (route) => route.fulfill({
+    status: 503, contentType: 'application/json', body: '{}',
+  }));
+  await page.goto('/library/' + id, { waitUntil: 'domcontentloaded' });
+  const detail = page.getByRole('article');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(detail.getByRole('heading', { name: 'Offline artwork' })).toBeVisible();
+  await detail.getByRole('button', { name: 'Remove from this device' }).click();
+  await detail.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(detail.getByRole('heading', { name: 'Offline artwork' })).toBeVisible();
+  await detail.getByRole('button', { name: 'Remove from this device' }).click();
+  await detail.getByRole('button', { name: 'Confirm local removal' }).click();
+  await expect(page).toHaveURL(/\/library$/);
+  await expect(page.getByRole('link', { name: /Keep me/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Offline artwork/ })).toHaveCount(0);
+  await expect(page.getByRole('alert')).toBeVisible();
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('link', { name: /Keep me/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Offline artwork/ })).toHaveCount(0);
+  expect(deletes).toEqual([]);
 });

@@ -29,6 +29,7 @@ export function AnonymousLibrary({ language, signInLabel }: { language: Language
     <LibraryLayout
       language={language}
       loading={!local.loaded}
+      removedId={local.removedId}
       promos={null}
       alerts={(
         <>
@@ -106,6 +107,7 @@ export function SignedInLibrary({ language }: { language: Language }) {
         || (collectionPending && !visibleShares?.length)}
       collectionPending={collectionPending}
       detailUnavailable={loadFailed || !!detailError}
+      removedId={local.removedId}
       promos={claimable.length > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-(--app-accent-200) bg-(--app-accent-50) p-3 text-sm text-(--app-accent-800)">
           <p className="min-w-0 flex-1 basis-48" title={(loadFailed ? gallery.claimRecoveryBanner : gallery.claimBanner).replace('{count}', String(claimable.length))}>

@@ -25,6 +25,7 @@ export function useLocalShares({ language, enabled = true, readLocalShares = lis
   const [action, setAction] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [removedId, setRemovedId] = useState('');
   const [confirmingId, setConfirmingId] = useState('');
   const [exposedKey, setExposedKey] = useState<string | null>(null);
   const loadTicket = useRef(0);
@@ -83,6 +84,7 @@ export function useLocalShares({ language, enabled = true, readLocalShares = lis
     setLoading(false);
     setRecords((current) => current.filter((item) => item.id !== share.id));
     setExposedKey(null);
+    setRemovedId(share.id);
   };
 
   const forget = async (share: LocalShare) => {
@@ -148,7 +150,7 @@ export function useLocalShares({ language, enabled = true, readLocalShares = lis
   };
 
   return {
-    records, loading, loaded, action, error, notice, confirmingId, setConfirmingId, exposedKey,
+    records, loading, loaded, action, error, notice, removedId, confirmingId, setConfirmingId, exposedKey,
     refresh, check, remove, forget, copyText,
   };
 }
