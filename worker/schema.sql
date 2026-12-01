@@ -235,8 +235,10 @@ CREATE TABLE IF NOT EXISTS private_project_objects (
   byte_size INTEGER NOT NULL CHECK (byte_size > 0),
   digest TEXT NOT NULL,
   asset_index TEXT NOT NULL,
-  state TEXT NOT NULL CHECK (state IN ('pending', 'current', 'garbage')),
-  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  state TEXT NOT NULL CHECK (state IN ('pending', 'current', 'history', 'garbage')),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  retain_history INTEGER CHECK (retain_history IN (0, 1)),
+  restored_from_revision INTEGER CHECK (restored_from_revision > 0)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_private_project_pending_owner
   ON private_project_objects(user_id) WHERE state = 'pending';
@@ -247,6 +249,8 @@ CREATE INDEX IF NOT EXISTS idx_private_project_objects_owner_state
 CREATE INDEX IF NOT EXISTS idx_private_project_objects_cleanup
   ON private_project_objects(state, created_at);
 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_private_project_saved_revision
+  ON private_project_objects(user_id, project_id, base_revision) WHERE state IN ('current', 'history');
 -- Bounded bucket-wide reconciliation continues across scheduled invocations.
 CREATE TABLE IF NOT EXISTS private_project_gc_state (
   id INTEGER PRIMARY KEY CHECK (id = 1),

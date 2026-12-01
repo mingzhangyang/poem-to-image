@@ -5,7 +5,8 @@ import { logError } from '../observability';
 import { cleanupProjectGarbage } from './cleanup';
 import { validateProjectBundle } from './validation';
 import {
-  abandonSnapshot, commitSnapshot, deleteProject, getProject, getProjectUsage, getReservationStatus, listProjects,
+  abandonSnapshot, commitSnapshot, deleteProject, deleteProjectVersion, getProject, getProjectUsage,
+  getProjectVersion, getReservationStatus, listProjects, listProjectVersions,
   projectMetadata, reserveSnapshot, snapshotKey, type ProjectCandidate,
 } from './store';
 
@@ -40,6 +41,11 @@ async function saveProject(request: Request, db: D1Database, bucket: R2Bucket, u
   } catch (error) {
     return bodyErrorResponse(error) ?? invalid();
   }
+  return persistSnapshot(db, bucket, userId, projectId, baseRevision, bytes);
+}
+
+async function persistSnapshot(db: D1Database, bucket: R2Bucket, userId: string, projectId: string,
+  baseRevision: number, bytes: Uint8Array, sourceRevision?: number, expectedDigest?: string): Promise<Response> {
   let parsed: ReturnType<typeof validateProjectBundle>;
   try {
     parsed = validateProjectBundle(bytes);
@@ -49,13 +55,15 @@ async function saveProject(request: Request, db: D1Database, bucket: R2Bucket, u
   // readBoundedBytes owns a freshly allocated ArrayBuffer.
   const hash = await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>);
   const digest = Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
+  if (expectedDigest !== undefined && digest !== expectedDigest) return unavailable();
   const c: ProjectCandidate = {
     userId, projectId, baseRevision, byteSize: bytes.byteLength,
-    objectId: crypto.randomUUID(), title: parsed.manifest.title, digest, assetIndex: parsed.assetIndex,
+    objectId: crypto.randomUUID(), title: parsed.manifest.title, digest, assetIndex: parsed.assetIndex, sourceRevision,
   };
   const replay = async () => {
     const head = await getProject(db, userId, projectId);
-    if (head && !head.deleted_at && head.snapshot_id && head.revision === baseRevision + 1 && head.digest === digest) {
+    if (head && !head.deleted_at && head.snapshot_id && head.revision === baseRevision + 1 && head.digest === digest
+      && (sourceRevision === undefined || head.restored_from_revision === sourceRevision)) {
       return jsonResponse({ project: projectMetadata(head), replayed: true });
     }
     return null;
@@ -105,10 +113,10 @@ async function saveProject(request: Request, db: D1Database, bucket: R2Bucket, u
   }
 }
 
-async function readSnapshot(request: Request, db: D1Database, bucket: R2Bucket, userId: string, projectId: string, assetId?: string): Promise<Response> {
-  const expected = revision(new URL(request.url).searchParams.get('revision'));
+async function readSnapshot(request: Request, db: D1Database, bucket: R2Bucket, userId: string, projectId: string, assetId?: string, version?: number): Promise<Response> {
+  const expected = version ?? revision(new URL(request.url).searchParams.get('revision'));
   if (expected === null) return invalid();
-  const head = await getProject(db, userId, projectId);
+  const head = version === undefined ? await getProject(db, userId, projectId) : await getProjectVersion(db, userId, projectId, version);
   if (!head || head.deleted_at) return notFound();
   if (head.revision !== expected) return conflict();
   if (!head.snapshot_id || !head.asset_index) return unavailable();
@@ -121,6 +129,7 @@ async function readSnapshot(request: Request, db: D1Database, bucket: R2Bucket, 
   const object = await bucket.get(snapshotKey(head.snapshot_id), range ? { range: { offset: range.offset, length: range.bytes } } : undefined);
   if (!object) {
     // A concurrent delete/replacement may have retired the old object.
+    if (version !== undefined) return await getProjectVersion(db, userId, projectId, version) ? unavailable() : notFound();
     const current = await getProject(db, userId, projectId);
     return !current || current.deleted_at ? notFound() : current.revision !== expected ? conflict() : unavailable();
   }
@@ -133,6 +142,75 @@ async function readSnapshot(request: Request, db: D1Database, bucket: R2Bucket, 
   });
   if (!range) headers.set('Content-Disposition', 'attachment; filename="project.inkpoem"');
   return applySecurityHeaders(new Response(object.body, { headers }), { noStore: true });
+}
+
+async function restoreVersion(request: Request, db: D1Database, bucket: R2Bucket, userId: string, id: string, version: number): Promise<Response> {
+  const base = revision(request.headers.get('X-Project-Revision'));
+  if (base === null || version >= base) return invalid();
+  const head = await getProject(db, userId, id);
+  if (!head || head.deleted_at) return notFound();
+  // The selected source may have been evicted by the successful restore itself.
+  if (head.revision === base + 1 && head.restored_from_revision === version) {
+    return jsonResponse({ project: projectMetadata(head), replayed: true });
+  }
+  if (head.revision !== base) return conflict();
+  const source = await getProjectVersion(db, userId, id, version);
+  if (!source || source.is_current || !source.snapshot_id || !source.digest) return notFound();
+  const object = await bucket.get(snapshotKey(source.snapshot_id));
+  if (!object) return await getProjectVersion(db, userId, id, version) ? unavailable() : notFound();
+  if (object.size !== source.byte_size || object.size > MAX_PROJECT_BYTES) {
+    await object.body.cancel();
+    return unavailable();
+  }
+  const bytes = new Uint8Array(await object.arrayBuffer());
+  if (bytes.byteLength !== source.byte_size) return unavailable();
+  // The reserve also checks that this source is still history. Once reserved,
+  // deletion is blocked until the CAS commits or abandons the pending copy.
+  return persistSnapshot(db, bucket, userId, id, base, bytes, version, source.digest);
+}
+
+async function mutationLimit(db: D1Database, userId: string): Promise<Response | null> {
+  const limit = await consumeRateLimit(db, 'private-project:' + userId, 12, 60);
+  if (limit.allowed) return null;
+  const response = jsonResponse({ code: 'RATE_LIMITED', error: 'Too many private project changes.' }, 429);
+  response.headers.set('Retry-After', String(limit.retryAfterSeconds));
+  return response;
+}
+
+async function routeVersions(request: Request, db: D1Database, bucket: R2Bucket, userId: string, id: string, path: string[]): Promise<Response> {
+  if (path.length === 2) {
+    if (request.method !== 'GET') return methodNotAllowed(['GET']);
+    const versions = await listProjectVersions(db, userId, id);
+    return versions.length ? jsonResponse({ versions }) : notFound();
+  }
+  const version = revision(path[2]);
+  if (version === null) return notFound();
+  if (path.length === 4 && path[3] === 'snapshot') {
+    if (request.method !== 'GET') return methodNotAllowed(['GET']);
+    return readSnapshot(request, db, bucket, userId, id, undefined, version);
+  }
+  if (path.length === 5 && path[3] === 'assets' && PROJECT_ASSET_ID.test(path[4])) {
+    if (request.method !== 'GET') return methodNotAllowed(['GET']);
+    return readSnapshot(request, db, bucket, userId, id, path[4], version);
+  }
+  if (path.length === 4 && path[3] === 'restore') {
+    if (request.method !== 'POST') return methodNotAllowed(['POST']);
+    const limited = await mutationLimit(db, userId);
+    return limited ?? restoreVersion(request, db, bucket, userId, id, version);
+  }
+  if (path.length !== 3) return notFound();
+  if (request.method !== 'DELETE') return methodNotAllowed(['DELETE']);
+  const limited = await mutationLimit(db, userId);
+  if (limited) return limited;
+  const expected = revision(request.headers.get('X-Project-Revision'));
+  if (expected === null) return invalid();
+  const head = await getProject(db, userId, id);
+  if (!head || head.deleted_at) return notFound();
+  if (head.revision !== expected || version === expected) return conflict();
+  if (!await getProjectVersion(db, userId, id, version)) return notFound();
+  if (!await deleteProjectVersion(db, userId, id, version, expected)) return conflict();
+  await cleanupOwner(db, bucket, userId);
+  return jsonResponse({ deleted: true });
 }
 
 /** Called only after the existing Clerk verification. No supplied user ID,
@@ -150,7 +228,9 @@ export async function routePrivateProjects(request: Request, db: D1Database, buc
   }
   const path = pathname.slice(ROOT.length + 1).split('/');
   const [id, action, assetId] = path;
-  if (!PROJECT_ID.test(id) || path.length > 3) return notFound();
+  if (!PROJECT_ID.test(id) || path.length > 5) return notFound();
+  if (action === 'versions') return routeVersions(request, db, bucket, userId, id, path);
+  if (path.length > 3) return notFound();
   if (action === 'snapshot' && path.length === 2) {
     if (request.method !== 'GET') return methodNotAllowed(['GET']);
     return readSnapshot(request, db, bucket, userId, id);
@@ -165,12 +245,8 @@ export async function routePrivateProjects(request: Request, db: D1Database, buc
     return row && !row.deleted_at ? jsonResponse({ project: projectMetadata(row) }) : notFound();
   }
   if (request.method !== 'PUT' && request.method !== 'DELETE') return methodNotAllowed(['GET', 'PUT', 'DELETE']);
-  const limit = await consumeRateLimit(db, 'private-project:' + userId, 12, 60);
-  if (!limit.allowed) {
-    const response = jsonResponse({ code: 'RATE_LIMITED', error: 'Too many private project changes.' }, 429);
-    response.headers.set('Retry-After', String(limit.retryAfterSeconds));
-    return response;
-  }
+  const limited = await mutationLimit(db, userId);
+  if (limited) return limited;
   if (request.method === 'PUT') return saveProject(request, db, bucket, userId, id);
   const expected = revision(request.headers.get('X-Project-Revision'));
   if (expected === null) return invalid();
