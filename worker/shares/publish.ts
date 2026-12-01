@@ -119,27 +119,35 @@ export async function publishShare(request: Request, env: WorkerEnv, userId: str
     }
     const limited = await publishLimit(request, env.DB);
     if (limited) return limited;
-    // Reserve the ID in D1 BEFORE uploading to R2. A DELETE can now atomically
-    // cancel this reservation, preventing any in-flight upload from publishing.
-    await env.DB.prepare(
-      `INSERT OR IGNORE INTO shared_artworks (id, title, author, delete_token_hash, content_fingerprint, expiry_policy, expires_at, owner_user_id, share_policy_version) VALUES (?, ?, ?, ?, ?, ?, CASE ? WHEN '7d' THEN datetime('now', '+7 days') WHEN '30d' THEN datetime('now', '+30 days') ELSE NULL END, ?, ?)`,
-    ).bind(id, title, author, deleteHash, fingerprint, expiry, expiry, userId, enforced ? 1 : 0).run();
+    // The legacy rollout path keeps its original reservation protocol.
+    // Strict admission creates the ID together with the attempt below.
+    if (!enforced) {
+      await env.DB.prepare(
+        `INSERT OR IGNORE INTO shared_artworks (id, title, author, delete_token_hash, content_fingerprint, expiry_policy, expires_at, owner_user_id, share_policy_version) VALUES (?, ?, ?, ?, ?, ?, CASE ? WHEN '7d' THEN datetime('now', '+7 days') WHEN '30d' THEN datetime('now', '+30 days') ELSE NULL END, ?, 0)`,
+      ).bind(id, title, author, deleteHash, fingerprint, expiry, expiry, userId).run();
+    }
   }
 
+  const checkReservation = (row: ExistingShare): Response | null => {
+    if (row.revoked_at) {
+      return jsonResponse({ error: 'This publication was cancelled.', code: 'SHARE_CANCELLED' }, 409);
+    }
+    if (!isIdempotentReplay(row, deleteHash, fingerprint, expiry)) return shareConflict(row, deleteHash);
+    if (row.expires_at && row.expires_at <= new Date().toISOString().replace('T', ' ').slice(0, 19)) return jsonResponse({ code: 'SHARE_EXPIRED' }, 410);
+    // A published replay creates no storage and preserves legacy capabilities.
+    if (row.published_at) return successfulPublication(request, id, deleteToken, 200);
+    if (row.owner_user_id !== userId) return shareConflict(row, deleteHash);
+    if (enforced && (row.share_policy_version !== 1 || (userId === null && expiry !== '7d'))) {
+      return jsonResponse({ error: 'Cancel the old pending publication and start a new one.', code: 'SHARE_POLICY_CHANGED' }, 409);
+    }
+    return null;
+  };
   const reservation = await findShareById(env.DB, id);
-  if (!reservation) return jsonResponse({ error: 'Reservation unavailable.', code: 'PUBLISH_UNCERTAIN' }, 503);
-  if (reservation.revoked_at) {
-    return jsonResponse({ error: 'This publication was cancelled.', code: 'SHARE_CANCELLED' }, 409);
-  }
-  if (!isIdempotentReplay(reservation, deleteHash, fingerprint, expiry)) {
-    return shareConflict(reservation, deleteHash);
-  }
-  if (reservation.expires_at && reservation.expires_at <= new Date().toISOString().replace('T', ' ').slice(0, 19)) return jsonResponse({ code: 'SHARE_EXPIRED' }, 410);
-  // A published replay creates no storage and preserves legacy capabilities.
-  if (reservation.published_at) return successfulPublication(request, id, deleteToken, 200);
-  if (reservation.owner_user_id !== userId) return shareConflict(reservation, deleteHash);
-  if (enforced && (reservation.share_policy_version !== 1 || (userId === null && expiry !== '7d'))) {
-    return jsonResponse({ error: 'Cancel the old pending publication and start a new one.', code: 'SHARE_POLICY_CHANGED' }, 409);
+  if (reservation) {
+    const response = checkReservation(reservation);
+    if (response) return response;
+  } else if (!enforced) {
+    return jsonResponse({ error: 'Reservation unavailable.', code: 'PUBLISH_UNCERTAIN' }, 503);
   }
 
   // Two concurrent requests may share a reservation but must never write to
@@ -155,11 +163,11 @@ export async function publishShare(request: Request, env: WorkerEnv, userId: str
   // with no durable cleanup record.
   const bytes = artworkBytes.byteLength + cardBytes.byteLength + (thumbnailBytes?.byteLength ?? 0);
   const candidate = { id, attempt, imageKey, cardKey, bytes, userId };
-  if (!await reserveShareAttempt(env.DB, candidate, enforced)) {
+  if (!await reserveShareAttempt(env.DB, candidate, enforced, { title, author, deleteHash, fingerprint, expiry }, !reservation)) {
     const winner = await findShareById(env.DB, id);
-    if (winner?.revoked_at) return jsonResponse({ code: 'SHARE_CANCELLED' }, 409);
-    if (winner?.published_at && isIdempotentReplay(winner, deleteHash, fingerprint, expiry)) {
-      return successfulPublication(request, id, deleteToken, 200);
+    if (winner) {
+      const response = checkReservation(winner);
+      if (response) return response;
     }
     return (await quotaFailure(env.DB, userId, id, bytes))
       ?? jsonResponse({ code: 'PUBLISH_UNCERTAIN', error: 'Publication is already in progress. Retry later.' }, 409);

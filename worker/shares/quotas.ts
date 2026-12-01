@@ -114,7 +114,12 @@ interface Attempt {
   id: string; attempt: string; imageKey: string; cardKey: string; bytes: number; userId: string | null;
 }
 
-export async function reserveShareAttempt(db: D1Database, a: Attempt, enforced: boolean): Promise<boolean> {
+interface ShareIdentity {
+  title: string; author: string; deleteHash: string; fingerprint: string; expiry: ShareExpiry;
+}
+
+export async function reserveShareAttempt(db: D1Database, a: Attempt, enforced: boolean,
+    identity: ShareIdentity, createNew: boolean): Promise<boolean> {
   // Preserve the legacy concurrent retry protocol while the rollout switch is
   // off. Even these attempts now have durable measured byte reservations.
   if (!enforced) {
@@ -123,16 +128,40 @@ export async function reserveShareAttempt(db: D1Database, a: Attempt, enforced: 
       .bind(a.attempt, a.id, a.imageKey, a.cardKey, a.bytes).run();
     return true;
   }
-  const result = await db.prepare(`
+  const admission = db.prepare(`
     ${CTES}
     INSERT INTO shared_artwork_upload_attempts (attempt_id, share_id, image_key, card_key, reserved_bytes)
-    SELECT ?3, ?2, ?4, ?5, ?6 FROM shared_artworks s
-    WHERE s.id = ?2 AND s.owner_user_id IS ?1 AND s.share_policy_version = 1
-      AND s.published_at IS NULL AND s.revoked_at IS NULL
-      AND (s.expires_at IS NULL OR s.expires_at > CURRENT_TIMESTAMP)
+    SELECT ?3, ?2, ?4, ?5, ?6
+    WHERE (
+      EXISTS (SELECT 1 FROM shared_artworks s WHERE s.id = ?2 AND s.owner_user_id IS ?1
+        AND s.share_policy_version = 1 AND s.delete_token_hash = ?7 AND s.content_fingerprint = ?8
+        AND s.expiry_policy = ?9 AND s.published_at IS NULL AND s.revoked_at IS NULL
+        AND (s.expires_at IS NULL OR s.expires_at > CURRENT_TIMESTAMP))
+      OR (?10 = 1 AND NOT EXISTS (SELECT 1 FROM shared_artworks WHERE id = ?2))
+    )
+      AND (?1 IS NOT NULL OR ?9 = '7d')
       AND NOT EXISTS (SELECT 1 FROM shared_artwork_upload_attempts WHERE share_id = ?2 AND ${ACTIVE})
       AND (?1 IS NULL OR EXISTS (SELECT 1 FROM limits, usage WHERE ${fits('?6')}))
-  `).bind(a.userId, a.id, a.attempt, a.imageKey, a.cardKey, a.bytes).run();
+  `).bind(a.userId, a.id, a.attempt, a.imageKey, a.cardKey, a.bytes,
+    identity.deleteHash, identity.fingerprint, identity.expiry, createNew ? 1 : 0);
+  if (!createNew) return (await admission.run()).meta.changes === 1;
+
+  // D1 batch is one transaction: admit the attempt first, then create the ID
+  // only for that admitted attempt. The attempts table has no share foreign
+  // key. Do not re-evaluate quota in the second statement (the tier could
+  // expire between statements). Existing IDs, including DELETE tombstones,
+  // are never overwritten; the first statement checks the full identity.
+  const create = db.prepare(`
+    INSERT INTO shared_artworks
+      (id, title, author, delete_token_hash, content_fingerprint, expiry_policy, expires_at, owner_user_id, share_policy_version)
+    SELECT ?1, ?2, ?3, ?4, ?5, ?6,
+      CASE ?6 WHEN '7d' THEN datetime('now', '+7 days') WHEN '30d' THEN datetime('now', '+30 days') ELSE NULL END,
+      ?7, 1
+    WHERE EXISTS (SELECT 1 FROM shared_artwork_upload_attempts WHERE attempt_id = ?8 AND share_id = ?1)
+    ON CONFLICT(id) DO NOTHING
+  `).bind(a.id, identity.title, identity.author, identity.deleteHash, identity.fingerprint,
+    identity.expiry, a.userId, a.attempt);
+  const [result] = await db.batch([admission, create]);
   return result.meta.changes === 1;
 }
 

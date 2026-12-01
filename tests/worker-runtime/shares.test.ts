@@ -689,10 +689,45 @@ describe('R3-C1 public share quotas (enabled)', () => {
   it('admits at most one of two concurrent new publications at the final free slot', async () => {
     const owner = user();
     await seed(owner, 9, 100);
-    const [a, b] = await Promise.all([publishStrict(makeCredentials(), owner, '7d'), publishStrict(makeCredentials(), owner, 'never')]);
+    const first = makeCredentials(), second = makeCredentials();
+    const [a, b] = await Promise.all([publishStrict(first, owner, '7d'), publishStrict(second, owner, 'never')]);
     expect([a.status, b.status].sort()).toEqual([201, 409]);
     const rejected = a.status === 409 ? a : b;
+    const rejectedId = a.status === 409 ? first.id : second.id;
     expect(await rejected.json()).toMatchObject({ code: 'SHARE_QUOTA_EXCEEDED' });
+    expect(await env.DB.prepare('SELECT id FROM shared_artworks WHERE id = ?').bind(rejectedId).first()).toBeNull();
+    expect(await env.DB.prepare('SELECT attempt_id FROM shared_artwork_upload_attempts WHERE share_id = ?').bind(rejectedId).first()).toBeNull();
+    expect(await readUsage(owner)).toMatchObject({ shareCount: 10, reservedCount: 0 });
+  });
+
+  it('does not reserve fresh permanent IDs on quota denial, allows retry and respects cancellation', async () => {
+    const owner = user();
+    await seed(owner, 10, 100);
+    const denied = [makeCredentials(), makeCredentials(), makeCredentials()];
+    for (const creds of denied) {
+      const response = await publishStrict(creds, owner, 'never');
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ code: 'SHARE_QUOTA_EXCEEDED' });
+      expect(await env.DB.prepare('SELECT id FROM shared_artworks WHERE id = ?').bind(creds.id).first()).toBeNull();
+      expect(await env.DB.prepare('SELECT attempt_id FROM shared_artwork_upload_attempts WHERE share_id = ?').bind(creds.id).first()).toBeNull();
+    }
+    expect(await env.DB.prepare('SELECT COUNT(*) AS count FROM shared_artworks WHERE owner_user_id = ?').bind(owner).first())
+      .toMatchObject({ count: 10 });
+
+    const cancelled = denied[1];
+    expect((await SELF.fetch(ORIGIN + '/api/shares/' + cancelled.id, {
+      method: 'DELETE', headers: { 'X-Share-Delete-Token': cancelled.deleteToken },
+    })).status).toBe(200);
+    await env.DB.prepare(`UPDATE shared_artworks SET revoked_at = CURRENT_TIMESTAMP
+      WHERE id = (SELECT id FROM shared_artworks WHERE owner_user_id = ? LIMIT 1)`).bind(owner).run();
+
+    expect((await publishStrict(denied[0], owner, 'never')).status).toBe(201);
+    expect((await publishStrict(denied[0], owner, 'never')).status).toBe(200);
+    const replay = await publishStrict(cancelled, owner, 'never');
+    expect(replay.status).toBe(409);
+    expect(await replay.json()).toMatchObject({ code: 'SHARE_CANCELLED' });
+    expect(await env.DB.prepare('SELECT revoked_at FROM shared_artworks WHERE id = ?').bind(cancelled.id).first())
+      .toMatchObject({ revoked_at: expect.any(String) });
     expect(await readUsage(owner)).toMatchObject({ shareCount: 10, reservedCount: 0 });
   });
 
