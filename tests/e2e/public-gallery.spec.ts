@@ -224,7 +224,7 @@ for (const { width, eagerCount } of [
 test('after signing in, shares published anonymously in this browser can be added to the account', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === 'chromium-mobile', 'Account page flow is the same on mobile');
   test.setTimeout(90_000);
-  const published = await mockPublish(page);
+  const published = await mockPublish(page, undefined, '7d');
   const dialog = await openPublishDialog(page, false);
   await dialog.getByRole('button', { name: 'Publish artwork', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Your artwork is published' })).toBeVisible({ timeout: 45_000 });
@@ -278,7 +278,7 @@ test('after signing in, shares published anonymously in this browser can be adde
 test('a share held by another account stops being offered after one claim attempt', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === 'chromium-mobile', 'Account page flow is the same on mobile');
   test.setTimeout(90_000);
-  const published = await mockPublish(page);
+  const published = await mockPublish(page, undefined, '7d');
   const dialog = await openPublishDialog(page, false);
   await dialog.getByRole('button', { name: 'Publish artwork', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Your artwork is published' })).toBeVisible({ timeout: 45_000 });
@@ -325,7 +325,7 @@ for (const failure of ['list', 'owned'] as const) {
   test('successful local claim survives unavailable ' + failure + ' refresh', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'chromium-mobile', 'Account page flow is the same on mobile');
     test.setTimeout(90_000);
-    const published = await mockPublish(page);
+    const published = await mockPublish(page, undefined, '7d');
     const dialog = await openPublishDialog(page, false);
     await dialog.getByRole('button', { name: 'Publish artwork', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Your artwork is published' })).toBeVisible({ timeout: 45_000 });
