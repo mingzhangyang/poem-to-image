@@ -96,6 +96,8 @@ export function useEditorController(initial: EditorSessionInitialState) {
     logoUploadEpoch.current += 1;
     selectElement(null);
     restoreCloudDocument(document);
+    // Successful restoration enters the editor; cancellation still shows onboarding.
+    setIsOnboardingOpen(false);
   }, [restoreCloudDocument, selectElement]);
 
   const handleLogoUpload = useCallback(

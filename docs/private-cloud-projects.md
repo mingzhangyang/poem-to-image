@@ -1,7 +1,7 @@
 # R2 — private editable project storage
 
 R2-A provides the backend foundation. R2-B connects signed-in editor save,
-open and save-as-copy through a compact Cloud projects dialog. R2-C will add
+open and save-as-copy through a compact Cloud projects dialog. R2-C adds
 Library management and usage presentation. Public shares and ARTWORKS are
 unchanged. No automatic upload on sign-in or editing.
 
@@ -163,6 +163,37 @@ before release. No production provisioning is performed by this code change.
   confirmation, resets undo/redo at the new-project boundary, and invalidates
   pending background and logo changes. No automatic account-scoping or erasure
   of the existing browser-local draft on sign-out.
-- No cloud-history browser or deletion management in this dialog (R2-C/R3).
+- No cloud-history browser or deletion management in this dialog. R2-C manages
+  deletion in Library; historical revisions remain R3 scope.
   Privacy disclosure includes the explicitly stored project content in the
   policy's three supported languages; the dialog has eight-language copy.
+
+## R2-C Library and account contract
+
+- Signed-in Library keeps existing shared-artwork collection/detail routes
+  unchanged. The private tab at /library?tab=private is a distinct editable
+  project collection; default /library remains shared artworks for backwards
+  compatibility. Guest shares continue to work without project requests.
+- Private list and usage are fetched independently from their authenticated
+  APIs. Grid/list preference is shared with the existing Library. Preview
+  reads request only the revision-specific thumbnail when near the viewport;
+  validate MIME, exact length and revision and bound the body to 512 KiB.
+  Use short-lived in-memory Blob URLs, never public URLs or persistent cache.
+  Missing/failed thumbnails have a placeholder and cannot block editing.
+- Continue editing carries one account-bound, two-minute, in-memory handoff
+  through router navigation. History state contains only an opaque nonce.
+  After local draft boot, the existing R2-B dialog asks for explicit consent
+  to replace the current draft. It loads precisely the selected revision;
+  no automatic overwrite, and reloads/stale or other-account intents cannot
+  open content. Normal editor access and local autosave are unchanged.
+- Delete requires explicit confirmation and the displayed revision. Keep
+  rows on conflict or unconfirmed failure; refresh before deleting a newer
+  revision. Only after authenticated deletion acknowledgement hide the row,
+  release its preview and refresh authoritative usage. Published shares and
+  local drafts are untouched. Physical cleanup remains R2-A's durable process.
+- Account and private Library display server projectCount/projectLimit and
+  usedBytes/byteLimit (decimal KB/MB), including over-limit values after
+  expiry. Pending and cleanup bytes are separate, not available quota.
+  Failure is not zero usage; checkout return refreshes usage and R1 benefits.
+  Project count and byte caps remain enforced on the server. No migration,
+  R2 binding, price change, automatic sync or historical revision UI.

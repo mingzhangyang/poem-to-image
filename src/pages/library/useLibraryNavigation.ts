@@ -6,9 +6,14 @@ interface CollectionPosition { scrollY: number; artworkId?: string }
 interface LibraryNavigationState { collectionKey?: string }
 const VIEW_KEY = 'poem-to-image.library-view';
 
-function readLibraryView(): LibraryView {
+export function readLibraryView(): LibraryView {
   try { return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid'; }
   catch { return 'grid'; }
+}
+
+export function writeLibraryView(view: LibraryView): void {
+  try { localStorage.setItem(VIEW_KEY, view); }
+  catch { /* The preference still works for this visit. */ }
 }
 
 interface LibraryNavigationOptions {
@@ -34,8 +39,7 @@ export function useLibraryNavigation({ items, loading, collectionPending, detail
 
   const chooseView = (next: LibraryView) => {
     setView(next);
-    try { localStorage.setItem(VIEW_KEY, next); }
-    catch { /* The preference still works for this visit. */ }
+    writeLibraryView(next);
   };
 
   // This route keeps the account hook and loaded pages mounted. Restore the

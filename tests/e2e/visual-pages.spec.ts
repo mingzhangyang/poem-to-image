@@ -151,6 +151,11 @@ async function mockSignedInAccount(page: Page) {
       },
     } });
   });
+  await page.route('**/api/me/projects/usage', route => {
+    expect(route.request().headers().authorization).toBe('Bearer visual-fixture-token');
+    return route.fulfill({ json: { usage: { tier: 'creator', projectCount: 12, projectLimit: 50,
+      usedBytes: 128_500_000, byteLimit: 500_000_000, reservedBytes: 0, cleanupBytes: 0 } } });
+  });
   await page.route('**/api/billing/balance', route => route.fulfill({ json: { balance: 47 } }));
   await page.route('**/api/billing/history', route => route.fulfill({
     json: { items: [
@@ -183,8 +188,8 @@ for (const compact of [false, true]) {
     await expect(main.getByRole('heading', { name: 'Account', level: 1, exact: true })).toBeVisible();
     await expect(main).toHaveCSS('max-width', '672px');
     const panels = main.locator('section.app-panel-surface');
-    await expect(panels).toHaveCount(5);
-    // Assert all five populated surfaces rather than accepting the sign-in prompt.
+    await expect(panels).toHaveCount(6);
+    // Assert all six populated surfaces rather than accepting the sign-in prompt.
     for (const panel of await panels.all()) {
       await expect(panel).toBeVisible();
       await expect(panel).toHaveCSS('border-top-left-radius', '12px');
@@ -200,6 +205,11 @@ for (const compact of [false, true]) {
     await expect(expiry).toHaveAttribute('datetime', creatorExpiry);
     await expect(expiry).toHaveText(await page.evaluate(value =>
       new Date(value).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' }), creatorExpiry));
+    const storage = main.getByRole('region', { name: 'Private cloud storage', exact: true });
+    await expect(storage).toHaveAttribute('aria-busy', 'false');
+    await expect(storage.getByText('12 / 50', { exact: true })).toBeVisible();
+    await expect(storage.getByText('128.5 MB / 500 MB', { exact: true })).toBeVisible();
+    await expect(storage.getByRole('link', { name: 'Manage private projects' })).toHaveAttribute('href', '/library?tab=private');
     const credits = panels.filter({ has: page.getByRole('heading', { name: 'Credits', level: 2, exact: true }) });
     await expect(credits.getByText(/^47\b/)).toBeVisible();
     const packages = credits.locator('.app-soft-surface');
