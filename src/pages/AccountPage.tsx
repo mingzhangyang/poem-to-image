@@ -24,6 +24,7 @@ import { useShareEntitlements } from '../sharing/useShareEntitlements';
 import { ShareStorageUsage } from '../sharing/ShareStorageUsage';
 import { quotaCopy } from '../sharing/quotaCopy';
 import { privateLibraryCopy } from '../cloudProjects/libraryCopy';
+import { accountClosureCopy } from './accountClosureCopy';
 
 function formatDate(dateStr: string) {
   try {
@@ -51,6 +52,7 @@ function AccountPageContent({ accountId }: { accountId: string | null }) {
   const { t, language } = useLang();
   const { data: entitlements, isLoading: loadingEntitlements, hasError: entitlementsError, refetch: refetchEntitlements } = useCreatorEntitlements(accountId, getToken);
   const benefits = creatorCopy[language];
+  const closure = accountClosureCopy[language];
   const privateCopy = privateLibraryCopy[language];
   const makeCloudOwner = useCloudOwner(accountId);
   const cloudUsage = useCloudQuery(makeCloudOwner, getCloudProjectUsage, !!accountId);
@@ -87,18 +89,18 @@ function AccountPageContent({ accountId }: { accountId: string | null }) {
         },
         body: JSON.stringify({ packageId, returnPath: window.location.pathname }),
       });
-      const data = (await response.json()) as { checkoutUrl?: string; error?: string };
+      const data = (await response.json()) as { checkoutUrl?: string; error?: string; code?: string };
       if (data.checkoutUrl) {
         window.location.href = data.checkoutUrl;
       } else {
-        setPurchaseError(data.error ?? t('checkoutFailed'));
+        setPurchaseError(data.code === 'ACCOUNT_CLOSING' ? closure.frozen : data.error ?? t('checkoutFailed'));
         setIsPurchasing(false);
       }
     } catch {
       setPurchaseError(t('networkError'));
       setIsPurchasing(false);
     }
-  }, [getToken, t]);
+  }, [getToken, t, closure.frozen]);
 
   return (
     <div className="app-page app-page-narrow">
@@ -283,6 +285,12 @@ function AccountPageContent({ accountId }: { accountId: string | null }) {
             </section>
           </>
         )}
+        <section className="app-panel-surface p-6 space-y-2" aria-labelledby="account-closure-title">
+          <h2 id="account-closure-title" className="app-page-section-label">{closure.heading}</h2>
+          <p className="text-sm leading-relaxed text-(--app-muted)">{closure.backup}</p>
+          <p className="text-sm leading-relaxed text-(--app-muted)">{closure.contact}</p>
+          <a href={SUPPORT_MAILTO} className="app-accent-link inline-flex min-h-11 items-center text-sm underline underline-offset-2 break-all">{SUPPORT_EMAIL}</a>
+        </section>
         <section className="app-panel-surface p-6 space-y-2" aria-labelledby="account-feedback-title">
           <h2 id="account-feedback-title" className="app-page-section-label">{t('helpFeedback')}</h2>
           <p className="text-sm leading-relaxed text-(--app-muted)">{t('feedbackHint')}</p>

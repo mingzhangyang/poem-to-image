@@ -222,3 +222,21 @@ operations are authorized by this document.
   support/pricing cross-links and mobile/desktop visual acceptance.
 - [ ] Verify editor Settings and mobile More links honor unsaved-draft
   protection. No clickwrap, forced agreement, pricing or entitlement changes.
+
+## R3-E2-B1 additional release gates
+
+- [ ] Verify additive 0020 after 0019; active account behavior and existing
+  ledger/cleanup triggers remain compatible. Deploy and drain old Workers
+  before registration or event subscription. Rollback requires explicit
+  ingress and delivery protection.
+- [ ] Verify actual Clerk instance settings and disable self-service deletion
+  during the transition; prove signed staging user.deleted delivery, correct
+  instance, invalid signature/stale timestamp, duplicate and retry behavior.
+  Check historical missing identities independently.
+- [ ] Test freeze across new and existing account resources, stale sessions,
+  concurrent private/public commits, cross-account claims, payment settlement
+  and AI finalization. Verify account guidance in eight languages.
+- [ ] Use the restricted read-only review queue and verify retained owner
+  references for cleanup races. B2 cleanup and identity/physical deletion
+  verification remain mandatory before any completion claim. No real account
+  freeze, deletion, or payment mutation as a test.

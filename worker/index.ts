@@ -18,6 +18,8 @@ import { listGallery, reportShare } from './gallery';
 import { routeAccountShares } from './accountShares';
 import { shareEntitlements } from './shares/quotas';
 import { routePrivateProjects } from './privateProjects/routes';
+import { assertAccountOpen, accountClosingResponse, isAccountClosingError } from './accountClosure';
+import { handleClerkDeletionWebhook } from './clerkDeletionWebhook';
 
 import { buildAiBackgroundPrompt } from '../src/aiBackgroundPrompt';
 
@@ -107,7 +109,9 @@ function getAuthValidationOptions(env: WorkerEnv): AuthValidationOptions {
 async function getAuthenticatedRequestUser(request: Request, env: WorkerEnv): Promise<AuthUser | null> {
   const secretKey = env.CLERK_SECRET_KEY;
   if (!secretKey || !hasRequiredAuthConfig(env)) return null;
-  return getAuthenticatedUser(request, secretKey, getAuthValidationOptions(env));
+  const user = await getAuthenticatedUser(request, secretKey, getAuthValidationOptions(env));
+  if (user && env.DB) await assertAccountOpen(env.DB, user.userId);
+  return user;
 }
 
 async function enforceRateLimit(
@@ -195,6 +199,7 @@ async function handleGenerateAiBackground(request: Request, env: WorkerEnv): Pro
     requestId = reserved.requestId;
     transactionId = reserved.transactionId;
   } catch (error) {
+    if (isAccountClosingError(error)) return accountClosingResponse();
     if (error instanceof InsufficientCreditsError) {
       const latestBalance = await getBalance(db, userId);
       return json(
@@ -462,6 +467,14 @@ async function routeRequest(request: Request, env: WorkerEnv, ctx?: ExecutionCon
       return routeAccountShares(request, env, user.userId, pathname, ctx);
     }
 
+    // Signed Clerk identity-deletion events are deliberately independent of
+    // the user's session. They register a durable freeze, never delete data.
+    if (pathname === '/api/account/webhook/clerk') {
+      if (request.method !== 'POST') return methodNotAllowed(['POST']);
+      if (!env.DB) return accountConfigUnavailable();
+      return handleClerkDeletionWebhook(request, env.DB, env.CLERK_DELETION_WEBHOOK_SECRET, env.CLERK_DELETION_INSTANCE_ID);
+    }
+
     // ── Auth ────────────────────────────────────────────────────────────
     if (pathname === '/api/me/entitlements') {
       if (request.method !== 'GET') return methodNotAllowed(['GET']);
@@ -571,6 +584,7 @@ export default {
       }
       return withRequestId(response, requestId);
     } catch (error) {
+      if (isAccountClosingError(error)) return withRequestId(accountClosingResponse(), requestId);
       logError('api.request_failed', error, {
         requestId,
         method: request.method,

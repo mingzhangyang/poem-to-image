@@ -2,6 +2,7 @@ import { MAX_PROJECT_BYTES, PROJECT_ASSET_ID, PROJECT_ID, type ProjectAssetRange
 import { bodyErrorResponse, applySecurityHeaders, jsonResponse, methodNotAllowed, readBoundedBytes } from '../http';
 import { consumeRateLimit } from '../db/rateLimits';
 import { logError } from '../observability';
+import { accountClosingResponse, isAccountClosingError } from '../accountClosure';
 import { cleanupProjectGarbage } from './cleanup';
 import { validateProjectBundle } from './validation';
 import { hasPrivateBudget, privateBudgetRejection, privateBudgetResponse, readPrivateBudgets, readPrivateBudgetUsage, type PrivateBudgetSettings, type PrivateBudgets } from './budgets';
@@ -85,6 +86,7 @@ async function persistSnapshot(db: D1Database, bucket: R2Bucket, userId: string,
   try {
     reserved = await reserveSnapshot(db, c, budget);
   } catch (error) {
+    if (isAccountClosingError(error)) return accountClosingResponse();
     logError('private.reservation_failed', error);
     return hasPrivateBudget(budget) ? privateBudgetResponse('PROJECT_SITE_BUDGET_UNAVAILABLE') : unavailable();
   }
@@ -135,7 +137,7 @@ async function persistSnapshot(db: D1Database, bucket: R2Bucket, userId: string,
     } catch (cleanupError) {
       logError('private_projects.abandon_failed', cleanupError);
     }
-    return unavailable();
+    return isAccountClosingError(error) ? accountClosingResponse() : unavailable();
   }
 }
 

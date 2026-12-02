@@ -22,6 +22,7 @@ export async function readWeeklyBusiness(db: D1Database, start: string, end: str
   const row = await db.prepare(`
     WITH tiers AS (
       SELECT u.id, (${CREATOR_EXPIRY_SQL.replace('?', 'u.id')}) AS expires_at FROM users u
+      WHERE NOT EXISTS (SELECT 1 FROM account_closure_requests c WHERE c.user_id = u.id)
     ), projects AS (
       SELECT user_id, COUNT(*) AS n FROM private_projects WHERE deleted_at IS NULL GROUP BY user_id
     ), assets AS (
@@ -90,7 +91,7 @@ export async function weeklyBusinessLines(db: D1Database, start: string, end: st
   return [
     'ACCOUNTS, CREATOR, BILLING AND AI',
     'New D1 application accounts during week: ' + t.newAccounts + ' (not Clerk registrations or MRU)',
-    'Currently active Creator accounts: ' + t.activeCreators,
+    'Currently active Creator accounts (excluding frozen closure accounts): ' + t.activeCreators,
     'Latest eligible Creator expiry in completed week, not subsequently renewed: ' + t.expiredCreators,
     'Accounts over known retained-content quotas now (distinct): ' + t.overAccounts
       + ' (private ' + t.overPrivate + ', public sharing ' + t.overShare + ', templates ' + t.overTemplates + '; domains may overlap)',

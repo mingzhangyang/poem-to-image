@@ -20,6 +20,7 @@ import {
 } from './http';
 import { logError, logInfo } from './observability';
 import { parsePaymentRisk, paymentRiskKind, recordPaymentRisk } from './paymentRisk';
+import { assertAccountOpen, accountClosingResponse, isAccountClosingError } from './accountClosure';
 
 export interface BillingPackage {
   id: string;
@@ -183,6 +184,10 @@ export async function handleCreateCheckoutSession(
   });
   if (email) stripeBody.set('customer_email', email);
 
+  // Do not start a provider request for an account already frozen. An
+  // in-flight provider request cannot be atomically canceled by D1; the
+  // order admission trigger and post-persist check prevent issuing its URL.
+  await assertAccountOpen(db, userId);
   const stripeResponse = await fetch('https://api.stripe.com/v1/checkout/sessions', {
     method: 'POST',
     headers: {
@@ -213,6 +218,7 @@ export async function handleCreateCheckoutSession(
       creditsGranted: pkg.credits,
     });
   } catch (error) {
+    if (isAccountClosingError(error)) return accountClosingResponse();
     logError('billing.checkout_order_persist_failed', error, { stripeSessionId: session.id });
     return jsonResponse(
       { error: 'Checkout could not be recorded. No checkout link was issued.', code: 'ORDER_PERSIST_FAILED' },
@@ -220,6 +226,9 @@ export async function handleCreateCheckoutSession(
     );
   }
 
+  // A checkout issued before the freeze may still settle. Preserve that
+  // order and its webhook fulfillment; do not mutate Stripe here.
+  await assertAccountOpen(db, userId);
   return jsonResponse({ checkoutUrl: session.url });
 }
 

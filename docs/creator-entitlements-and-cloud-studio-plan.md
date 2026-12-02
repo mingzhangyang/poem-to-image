@@ -200,3 +200,5 @@ C3 才加入全站预算与额外反滥用，R4 商业展示不提前。详见
 E1-A 增加独立私人云端全站准入预算（每日次数、字节及物理容量）、紧急暂停、保守物理账本和有界 R2 清点；不设置生产预算，不改变账户权益或已保存作品。迁移 0017 前须隔离旧 Worker 的私人写入，基线核验及回滚见 [运维手册](operations-runbook.md#r3-e1-a-private-cloud-admission-budgets)。E1-B 补齐独立私人预算告警邮件、每日账本审计及每周业务统计，新增 0018 人工容量债务核销审计（不自动释放，须隔离写入、确认删除及重新核验基线），详见 [运维手册](operations-runbook.md#r3-e1-b-operating-metrics-private-alerts-and-debt-review)；E1-C 通过 0019 持久化已签名退款及拒付事件、保守订单匹配、独立告警队列、不可变人工审核及每周观察统计；不自动调整支付、积分或 Creator 权益。详见 [运维手册](operations-runbook.md#r3-e1-c-stripe-refund-and-dispute-review)。待各 PR 从最新 main 独立审查合并后进入 E2（用户服务、隐私与数据治理）及 E3（生产验收和私有化准备）。R4 不提前启动。
 
 E2-A 完整更新八语言隐私政策与拟议服务条款，新增无需登录的 /terms、公开 /privacy、语言切换及导航入口；修订日期与正式生效日期分离，后者待所有者审核，不新增退款、积分有效期或保留承诺。见 [法律文案发布审核](legal-release-review.md)。E2-B 独立完成协调账户注销及数据删除，E2-C 完成联合备份与灾难恢复；未获批准不得部署拟议政策或操作真实用户数据。
+
+E2-B 拆分为 B1 安全准入冻结和 B2 经授权清理及完成核验。B1 使用 0020 添加独立注销登记、Clerk 签名删除事件及原子写入封锁，保留既有履约与资源并捕获冻结期间清理掉的对象归属证据；Account 八语言提示用户先备份、联系支持。B1 不执行任何实际注销或物理删除。B2 必须核验并清理各资源、保留必要财务审计记录、处理 Clerk 身份及验证完成。详见 [运维手册](operations-runbook.md#r3-e2-b1-account-closure-admission-and-identity-deletion-intake)。
