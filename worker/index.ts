@@ -18,7 +18,8 @@ import { listGallery, reportShare } from './gallery';
 import { routeAccountShares } from './accountShares';
 import { shareEntitlements } from './shares/quotas';
 import { routePrivateProjects } from './privateProjects/routes';
-import { assertAccountOpen, accountClosingResponse, isAccountClosingError } from './accountClosure';
+import { assertAccountOpen, accountClosingResponse, isAccountClosingError, AccountStateUnavailableError } from './accountClosure';
+import { getServiceReadiness, isDatabaseSchemaError } from './serviceReadiness';
 import { handleClerkDeletionWebhook } from './clerkDeletionWebhook';
 
 import { buildAiBackgroundPrompt } from '../src/aiBackgroundPrompt';
@@ -394,6 +395,7 @@ async function routeRequest(request: Request, env: WorkerEnv, ctx?: ExecutionCon
 
     // ── Public, immutable artwork shares ─────────────────────────────────
     if (pathname === '/api/health/sharing') return getShareReadiness(request, env);
+    if (pathname === '/api/health/services') return getServiceReadiness(request, env, hasRequiredAuthConfig(env));
     if (pathname === '/api/shares' || pathname === '/api/shares/entitlements') {
       // Missing credentials mean anonymous; any supplied invalid/expired
       // credentials must fail closed rather than silently switching tiers.
@@ -586,6 +588,14 @@ export default {
       return withRequestId(response, requestId);
     } catch (error) {
       if (isAccountClosingError(error)) return withRequestId(accountClosingResponse(), requestId);
+      const schemaUnavailable = isDatabaseSchemaError(error);
+      if (schemaUnavailable || error instanceof AccountStateUnavailableError) {
+        const code = schemaUnavailable ? 'DATABASE_SCHEMA_UNAVAILABLE' : 'ACCOUNT_STATE_UNAVAILABLE';
+        logError('api.dependency_unavailable', error, {
+          requestId, method: request.method, path: pathname, code, latencyMs: Date.now() - startedAt,
+        });
+        return withRequestId(json({ error: 'Service temporarily unavailable.', code }, 503), requestId);
+      }
       logError('api.request_failed', error, {
         requestId,
         method: request.method,

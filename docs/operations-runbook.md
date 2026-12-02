@@ -32,8 +32,18 @@ The Clerk issuer, authorized parties and fixed production share policy/monitorin
    npm run audit:production
    npm run audit:full
    npm run deploy:dry-run
+   npm run deploy:check
    npm run deploy
    ```
+
+   R3-E3-A makes the production `npm run deploy` command fail closed **before**
+   uploading a Worker when the remote migration ledger or schema differs from
+   this checkout. It repeats the read-only check immediately before deployment.
+   A successful Wrangler upload is followed by read-only HTTP verification.
+   Without a valid disposable signed-in test account the command reports
+   *deployed, not release-verified* and exits nonzero; obtain a fresh token
+   and run `npm run deploy:verify` (see the incident and acceptance notes below).
+   Never put the test token in Git, command arguments, or build logs.
 
    After deployment, check the four unauthenticated protected GETs (`/api/me`, `/api/me/shares`, `/api/templates`, `/api/billing/balance`) return JSON 401, not 503, and `/api/health/sharing` and `/api/gallery` return 200. Then verify a real signed-in account can list works and templates. A 503 ACCOUNT_CONFIG_UNAVAILABLE indicates missing account runtime configuration; correlate X-Request-ID with `api.account_configuration_missing` in Workers Logs. Do not treat a green build or anonymous publishing as proof of account service readiness.
 
@@ -41,7 +51,7 @@ The Clerk issuer, authorized parties and fixed production share policy/monitorin
 
 `audit:production` is a hard gate. `audit:full` fails on high or critical findings (moderate and low findings are reported but do not fail it) and when `npm audit` does not complete; it may acknowledge only the dev-only exceptions in `scripts/audit-full-policy.ts`. The sole exception is `GHSA-fc5q-39xc-vjpf` (`picomatch <=4.0.7`): the newest published release is still inside that range, `npm audit fix --force` cannot install a patched version, and the package is reachable only through Vite and Vitest. Owner: mingzhangyang. Remove the exception by 2026-12-17, or sooner if picomatch publishes a release outside the range. As of 2026-11-19 `npm audit` no longer reports this advisory, so the exception currently matches nothing; it stays until its removal date in case the advisory returns.
 
-For staging, use the same commands with `--config wrangler.staging.jsonc`. Staging must use Clerk and Stripe test keys and its own D1 database.
+For staging, use explicit `--config wrangler.staging.jsonc` on Wrangler commands (including `npx wrangler deploy --config wrangler.staging.jsonc` after building and verifying staging). The npm production deploy entry point intentionally does not accept config overrides. Staging must use Clerk and Stripe test keys and its own D1 database.
 
 ### Required compatibility release before migration 0014
 
@@ -743,3 +753,59 @@ copies and third-party caches cannot be recalled. Review actual Clerk
 delivery history and reconcile historical missing identities; lack of a
 webhook is not proof that an identity exists. B1 has no automatic deletion
 deadline, worker-driven purge, or production mutation authorization.
+
+
+## R3-E3-A: production migration safety and release verification
+
+The 2026-12-02 incident: #117 introduced an unconditional authenticated
+account-closure lookup before protected API routes. Production D1 lacked
+0020, so logged-in sharing, private Library and other account APIs failed
+while local editing still worked. The owner confirmed 0020 had not been
+applied. A CI dry-run does not validate the remote database.
+
+- Production deploy must use `npm run deploy` from the intended release
+  checkout, not a direct `wrangler deploy`, dashboard upload, or unchecked
+  automatic deployment. **Operator action:** verify Cloudflare Workers Builds
+  deploy command uses this gate or disable automatic deployments until a
+  controlled release path is configured. Repository code cannot block a
+  dashboard/API deployment that bypasses it. CI uses dry-run, not remote D1.
+- `npm run deploy:check` reads the production migration ledger
+  (`d1_migrations`) and explicit schema contract via Wrangler JSON, no writes.
+  Pending, unknown/newer, out-of-order, malformed, inaccessible migrations
+  or missing required columns/indexes/triggers prevent deployment. The gate
+  also checks required budget/risk singleton rows and fingerprints all named
+  triggers and explicit unique-index definitions against the checkout.
+  Non-unique indexes are checked for presence; this is not a full schema or
+  data-integrity audit. Even equivalent SQL rewrites may require an explicit
+  reviewed contract update. Missing credentials or network errors are
+  failures, not successful checks.
+- Apply approved additive migrations separately, following recovery bookmark,
+  compatibility release, writer drain, and preflight requirements above
+  (including 0014, 0017, 0018 and 0020). Do not apply automatically, alter the
+  migration ledger, or reset D1 to satisfy the gate. If the checkout is older
+  than production, use a specifically verified compatible rollback version
+  and the runbook; do not force the normal deployment gate.
+- `GET /api/health/services` reports bounded, no-store readiness for account,
+  private projects, sharing, and billing, including the closure guards and
+  R2 HEAD reachability. `/api/health/sharing` also requires account schema.
+  These are read-only schema/config checks, not proof of provider connectivity
+  or successful writes. Billing readiness checks Stripe binding presence, not
+  a live payment. Configure an uptime check for HTTP 200 on the new endpoint.
+- `DATABASE_SCHEMA_UNAVAILABLE` / `ACCOUNT_STATE_UNAVAILABLE` (503) and
+  `api.dependency_unavailable` are actionable diagnostics. Correlate
+  X-Request-ID, path and code in Workers Logs; no raw SQL errors, tokens or
+  user identifiers are printed. Actual frozen accounts still receive 423.
+  Monitor 503s separately from 401/423 and normal quota rejections.
+- Immediately after upload, the deploy command runs read-only release probes.
+  If no token was supplied or it expired, the upload is not automatically
+  undone, but the release remains unverified (nonzero exit). Use a **fresh**
+  disposable existing account token, privately supplied in the shell
+  environment as `INKPOEM_RELEASE_TEST_TOKEN` with
+  `INKPOEM_RELEASE_TEST_TIER=free` or `creator`, then run
+  `npm run deploy:verify`. Never print the token; unset it afterward.
+  This command derives expected quota policy from the committed production
+  config and only sends the token to the fixed production HTTPS origin.
+  Test both tiers and complete manual staging write/recovery and production
+  canary acceptance per the release checklist before declaring success.
+  A failed post-deploy probe requires investigation; it does not justify
+  automatic rollback across migration/closure/payment compatibility boundaries.

@@ -83,6 +83,8 @@ export async function checkRelease({ origin, expectedEnforced, token, tier, fetc
     }
   }
   // Sequential and bounded, even if a deployment is unhealthy.
+  await check('Core service schema, storage and configuration', '/api/health/services', 200,
+    b => b?.ready === true && ['account', 'privateProjects', 'sharing', 'billing'].every(key => b?.services?.[key] === true));
   await check('Sharing schema, storage and configuration', '/api/health/sharing', 200, b => b?.ready === true);
   await check('Public policy and expected enforcement', '/api/shares/entitlements', 200,
     b => anonymousPolicy(b) && b.enforced === expectedEnforced);
