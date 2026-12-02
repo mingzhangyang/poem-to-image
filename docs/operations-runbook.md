@@ -809,3 +809,7 @@ applied. A CI dry-run does not validate the remote database.
   canary acceptance per the release checklist before declaring success.
   A failed post-deploy probe requires investigation; it does not justify
   automatic rollback across migration/closure/payment compatibility boundaries.
+
+## R3-E2-C: backup and disaster recovery (deferred design)
+
+Owner decision, 2026-12-02: prioritize product refinement while there are no actual users (owner report). The proposed joint D1/R2 backup architecture, retention, recovery and anti-resurrection safeguards, cost assumptions, C1/C2/C3 implementation plan and acceptance criteria are recorded in [R3-E2-C design](r3-e2-c-backup-disaster-recovery-plan.md). No backup resources, jobs, new retention policy, or recovery tooling have been provisioned by this documentation change. Existing Time Travel, deployment preflight, compatibility, rollback and account freeze requirements remain in force; do not use a D1-only restore as proof of full recovery. Revisit before formal commercialization and handling real user data, and before B2 irreversible resource cleanup. The legal/operating retention and refund decisions remain unapproved.

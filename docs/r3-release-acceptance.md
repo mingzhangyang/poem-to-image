@@ -257,3 +257,12 @@ operations are authorized by this document.
 - [ ] Verify approved staging and production canary operations including
   publish/revoke and private save/reopen. No production migration, R2
   mutation, payment or account freeze is performed by the release probes.
+
+## R3-E2-C planned release gates (deferred; not passed)
+
+See the [E2-C design and owner deferral](r3-e2-c-backup-disaster-recovery-plan.md). This is a future implementation/acceptance checklist, not a statement of current backup coverage. Product refinement may continue without starting E2-C; re-evaluate these gates before formal commercial release and handling real user data, and establish recovery protection before B2 irreversible cleanup.
+
+- [ ] C1: verify independent private backup access controls, complete D1 export and R2 manifest/object digest verification; demonstrate coordinated writer/cleanup protection and no complete marker for failed backup.
+- [ ] C2: restore only to isolated resources first; reconcile schema, object references, budgets, Stripe ledger and independently protected post-backup deletion/revocation/closure evidence. Refuse recovery that resurrects removed data or enables cross-account access.
+- [ ] C3: verify backup scheduling, retries, stale/failed backup alerts, reviewed retention and an end-to-end isolated drill; measure proposed 24-hour RPO / 4-hour RTO rather than claim an SLA.
+- [ ] Approve actual backup/data-deletion retention and legal/payment/credit policies; confirm B2 coordination and owner sign-off. No automatic production restore, destructive production test, or policy adoption implied.
