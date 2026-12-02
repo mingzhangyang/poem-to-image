@@ -61,8 +61,8 @@ test('premium gallery assets load, poem stays editable, selection restores and e
     return [draft?.background?.backgroundImage, draft?.poem?.body];
   })).toEqual([cards[0][1], 'A postcard sent across the sea']);
 
-  await page.getByRole('button', { name: mobile ? 'Export' : 'Export Image', exact: true }).click();
-  const exportDialog = page.getByRole('dialog', { name: 'Export Image' });
+  await page.getByRole('button', { name: mobile ? 'Works' : 'Export & Share', exact: true }).click();
+  const exportDialog = page.getByRole('dialog', { name: mobile ? 'Works' : 'Export & Share' });
   const download = page.waitForEvent('download', { timeout: 30_000 });
   await exportDialog.getByRole('button', { name: 'Copy image' }).click();
   const data = await readFile(await (await download).path());

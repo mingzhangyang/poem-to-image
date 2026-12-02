@@ -27,8 +27,8 @@ test('shared scrollbar palette covers the page and background library without bl
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expectScrollbar(page.locator('html'), custom);
   if (custom) {
-    await expect(page.getByRole('button', { name: 'Export Image', exact: true }))
-      .toHaveCSS('background-color', 'rgb(12, 114, 107)');
+    await expect(page.getByRole('button', { name: 'Export & Share', exact: true }))
+      .toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await openPanel(page, 'Templates');
     await expectScrollbar(page.locator('aside .app-sidebar-scrollbar:visible').first(), true);
   } else {

@@ -583,6 +583,8 @@ const zhTW: TranslationMessages = {
     privacyPolicy: "隱私政策",
     termsOfService: "服務條款",
     publicGallery: "公開圖庫",
+    managePublishedShares: "管理已發佈分享",
+    currentWork: "目前作品",
     myWorks: "我的作品",
     myWorksShort: "作品",
     publicGalleryShort: "圖庫",

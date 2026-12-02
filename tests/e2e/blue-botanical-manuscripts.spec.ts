@@ -61,8 +61,8 @@ test('a blue manuscript exports as a PNG', async ({ page }) => {
     await drawer.getByRole('button', { name: 'Close controls', exact: true }).click();
     await expect(drawer).toBeHidden();
   }
-  await page.getByRole('button', { name: mobile ? 'Export' : 'Export Image', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Export Image' });
+  await page.getByRole('button', { name: mobile ? 'Works' : 'Export & Share', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: mobile ? 'Works' : 'Export & Share' });
   const download = page.waitForEvent('download', { timeout: 30_000 });
   await dialog.getByRole('button', { name: 'Copy image' }).click();
   const file = await download;

@@ -75,12 +75,12 @@ test('anonymous editor pre-saves ID and token before publishing on mobile and de
   await page.goto('/', { waitUntil: 'domcontentloaded' });
 
   if (testInfo.project.name === 'chromium-mobile') {
-    await page.getByRole('button', { name: 'Export', exact: true }).click();
+    await page.getByRole('button', { name: 'Works', exact: true }).click();
   } else {
-    await page.getByRole('button', { name: /Export Image/ }).click();
+    await page.getByRole('button', { name: /Export & Share/ }).click();
   }
 
-  const exportDialog = page.getByRole('dialog', { name: /Export/ });
+  const exportDialog = page.getByRole('dialog', { name: /Export|Works/ });
   await expect(exportDialog).toBeVisible();
   await exportDialog.getByRole('button', { name: 'Publish shareable link' }).click();
   await expect(exportDialog).toBeHidden();
@@ -144,8 +144,8 @@ test('text-only Web Share API never exposes an unusable native image-share butto
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Export Image' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Export Image' });
+  await page.getByRole('button', { name: 'Export & Share' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Export & Share' });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Share Image' })).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: 'Copy Image' })).toBeVisible();
@@ -174,8 +174,8 @@ test('My Shares persists a published link and its removal key after closing and 
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Export Image' }).click();
-  await page.getByRole('dialog', { name: 'Export Image' })
+  await page.getByRole('button', { name: 'Export & Share' }).click();
+  await page.getByRole('dialog', { name: 'Export & Share' })
     .getByRole('button', { name: 'Publish shareable link' }).click();
   await page.getByRole('dialog', { name: 'Publish this artwork' })
     .getByRole('button', { name: 'Publish artwork', exact: true }).click();
@@ -183,9 +183,9 @@ test('My Shares persists a published link and its removal key after closing and 
   await expect(success).toBeVisible({ timeout: 40_000 });
   await success.getByRole('button', { name: 'Close' }).last().click();
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Export Image' }).click();
-  await page.getByRole('dialog', { name: 'Export Image' })
-    .getByRole('button', { name: 'Library' }).click();
+  await page.getByRole('button', { name: 'Export & Share' }).click();
+  await page.getByRole('dialog', { name: 'Export & Share' })
+    .getByRole('button', { name: 'Manage published shares' }).click();
   const library = page.getByRole('dialog', { name: 'Library' });
   await expect(library).toBeVisible();
   await expect(library.getByRole('link', { name: root + '/s/' + publishedId })).toBeVisible();
@@ -227,9 +227,9 @@ test('My Shares migrates existing legacy owner keys without publishing a second 
   }, { id: legacyId, token: legacyToken });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Export Image' }).click();
-  await page.getByRole('dialog', { name: 'Export Image' })
-    .getByRole('button', { name: 'Library' }).click();
+  await page.getByRole('button', { name: 'Export & Share' }).click();
+  await page.getByRole('dialog', { name: 'Export & Share' })
+    .getByRole('button', { name: 'Manage published shares' }).click();
   const library = page.getByRole('dialog', { name: 'Library' });
   await expect(library.getByRole('link', { name: root + '/s/' + legacyId })).toBeVisible();
   await expect(library.getByText('Unverified', { exact: true })).toBeVisible();
@@ -251,8 +251,8 @@ test('a pending publication remains manageable after closing the recovery dialog
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Export Image' }).click();
-  await page.getByRole('dialog', { name: 'Export Image' })
+  await page.getByRole('button', { name: 'Export & Share' }).click();
+  await page.getByRole('dialog', { name: 'Export & Share' })
     .getByRole('button', { name: 'Publish shareable link' }).click();
   await page.getByRole('dialog', { name: 'Publish this artwork' })
     .getByRole('button', { name: 'Publish artwork', exact: true }).click();
@@ -260,9 +260,9 @@ test('a pending publication remains manageable after closing the recovery dialog
   await expect(uncertain).toBeVisible({ timeout: 40_000 });
   await uncertain.getByRole('button', { name: 'Close' }).last().click();
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Export Image' }).click();
-  await page.getByRole('dialog', { name: 'Export Image' })
-    .getByRole('button', { name: 'Library' }).click();
+  await page.getByRole('button', { name: 'Export & Share' }).click();
+  await page.getByRole('dialog', { name: 'Export & Share' })
+    .getByRole('button', { name: 'Manage published shares' }).click();
   const library = page.getByRole('dialog', { name: 'Library' });
   await expect(library.getByRole('link', { name: root + '/s/' + pendingId })).toBeVisible();
   await expect(library.getByText('Pending', { exact: true })).toBeVisible();
@@ -293,8 +293,8 @@ test('never uploads when the browser cannot save its deletion capability', async
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Export Image' }).click();
-  await page.getByRole('dialog', { name: 'Export Image' })
+  await page.getByRole('button', { name: 'Export & Share' }).click();
+  await page.getByRole('dialog', { name: 'Export & Share' })
     .getByRole('button', { name: 'Publish shareable link' }).click();
   const dialog = page.getByRole('dialog', { name: 'Publish this artwork' });
   await dialog.getByRole('button', { name: 'Publish artwork', exact: true }).click();
@@ -330,8 +330,8 @@ test('a lost upload response can be confirmed read-only without a second upload'
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Export Image' }).click();
-  await page.getByRole('dialog', { name: 'Export Image' })
+  await page.getByRole('button', { name: 'Export & Share' }).click();
+  await page.getByRole('dialog', { name: 'Export & Share' })
     .getByRole('button', { name: 'Publish shareable link' }).click();
   await page.getByRole('dialog', { name: 'Publish this artwork' })
     .getByRole('button', { name: 'Publish artwork', exact: true }).click();
@@ -367,8 +367,8 @@ test('HTTP publish and revoke failures keep the private key and show the actual 
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Export Image' }).click();
-  await page.getByRole('dialog', { name: 'Export Image' })
+  await page.getByRole('button', { name: 'Export & Share' }).click();
+  await page.getByRole('dialog', { name: 'Export & Share' })
     .getByRole('button', { name: 'Publish shareable link' }).click();
   await page.getByRole('dialog', { name: 'Publish this artwork' })
     .getByRole('button', { name: 'Publish artwork', exact: true }).click();
@@ -402,8 +402,8 @@ test('recovers a dropped response by retrying the same publication credentials',
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Export Image' }).click();
-  await page.getByRole('dialog', { name: 'Export Image' })
+  await page.getByRole('button', { name: 'Export & Share' }).click();
+  await page.getByRole('dialog', { name: 'Export & Share' })
     .getByRole('button', { name: 'Publish shareable link' }).click();
   const dialog = page.getByRole('dialog', { name: 'Publish this artwork' });
   await dialog.getByRole('button', { name: 'Publish artwork', exact: true }).click();
@@ -444,8 +444,8 @@ test('a rate-limited replay preserves the first upload removal key', async ({ pa
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Export Image' }).click();
-  await page.getByRole('dialog', { name: 'Export Image' })
+  await page.getByRole('button', { name: 'Export & Share' }).click();
+  await page.getByRole('dialog', { name: 'Export & Share' })
     .getByRole('button', { name: 'Publish shareable link' }).click();
   await page.getByRole('dialog', { name: 'Publish this artwork' })
     .getByRole('button', { name: 'Publish artwork', exact: true }).click();
@@ -478,8 +478,8 @@ test('an unrelated interrupted publication never blocks a new share', async ({ p
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Export Image' }).click();
-  await page.getByRole('dialog', { name: 'Export Image' })
+  await page.getByRole('button', { name: 'Export & Share' }).click();
+  await page.getByRole('dialog', { name: 'Export & Share' })
     .getByRole('button', { name: 'Publish shareable link' }).click();
   await page.getByRole('dialog', { name: 'Publish this artwork' })
     .getByRole('button', { name: 'Publish artwork', exact: true }).click();
@@ -654,9 +654,9 @@ test('authenticated editor publishes directly with its bearer token and Creator 
   await page.route('**/api/templates', route => route.fulfill({ json: { templates: [] } }));
   await page.route('**/api/billing/balance', route => route.fulfill({ json: { balance: 0 } }));
   await page.goto('/');
-  if (testInfo.project.name === 'chromium-mobile') await page.getByRole('button', { name: 'Export', exact: true }).click();
-  else await page.getByRole('button', { name: /Export Image/ }).click();
-  await page.getByRole('dialog', { name: /Export/ }).getByRole('button', { name: 'Publish shareable link' }).click();
+  if (testInfo.project.name === 'chromium-mobile') await page.getByRole('button', { name: 'Works', exact: true }).click();
+  else await page.getByRole('button', { name: /Export & Share/ }).click();
+  await page.getByRole('dialog', { name: /Export|Works/ }).getByRole('button', { name: 'Publish shareable link' }).click();
   const dialog = page.getByRole('dialog', { name: 'Publish this artwork' });
   await expect(dialog.getByRole('combobox')).toBeEnabled();
   await expect(dialog.getByRole('combobox')).toHaveValue('never');

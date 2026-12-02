@@ -47,8 +47,8 @@ test('traditional calligraphy loads on demand, persists, and exports in both dir
   await page.getByRole('button', { name: 'Vertical', exact: true }).click();
   if (!isDesktopLayout(page)) await page.locator('#mobile-controls-drawer').getByRole('button', { name: 'Close controls', exact: true }).click();
   await page.screenshot({ path: testInfo.outputPath('vertical-preview.png') });
-  await page.getByRole('button', { name: isDesktopLayout(page) ? 'Export Image' : 'Export', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Export Image' });
+  await page.getByRole('button', { name: isDesktopLayout(page) ? 'Export & Share' : 'Works', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: isDesktopLayout(page) ? 'Export & Share' : 'Works' });
   const downloadEvent = page.waitForEvent('download', { timeout: 45_000 });
   await dialog.getByRole('button', { name: 'Copy image' }).click();
   const download = await downloadEvent;
@@ -59,7 +59,7 @@ test('traditional calligraphy loads on demand, persists, and exports in both dir
   }
   expect(download.suggestedFilename()).toMatch(/\.png$/);
   for (const format of ['webp', 'jpg']) {
-    if (isDesktopLayout(page)) await page.getByRole('button', { name: 'Export Image', exact: true }).click();
+    if (isDesktopLayout(page)) await page.getByRole('button', { name: 'Export & Share', exact: true }).click();
     await dialog.getByLabel('Export Format').selectOption(format);
     const nextDownload = page.waitForEvent('download', { timeout: 45_000 });
     await dialog.getByRole('button', { name: 'Save Image' }).click();

@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { ElementSelectionContext } from './elementSelection';
 import { CanvasPreview } from './components/CanvasPreview';
 import { CloudProjectAction, useCloudLibraryHandoff } from './cloudProjects/CloudProjectAction';
@@ -14,6 +14,8 @@ const OnboardingModal = lazy(async () => ({ default: (await import('./components
 
 function EditorApp(initial: EditorSessionInitialState) {
   const cloudHandoff = useCloudLibraryHandoff();
+  const [desktopWorkActions, setDesktopWorkActions] = useState<HTMLDivElement | null>(null);
+  const [mobileWorkActions, setMobileWorkActions] = useState<HTMLDivElement | null>(null);
   usePageMetadata({
     title: 'InkPoem – Turn Poems into Beautiful Art with AI',
     description: 'Turn your poems into stunning visual art with AI. Customize typography, backgrounds, and styles. Export in high resolution. Free to start.',
@@ -36,6 +38,7 @@ function EditorApp(initial: EditorSessionInitialState) {
     <div className="min-h-dvh bg-transparent flex flex-col lg:flex-row font-sans text-(--app-ink)">
       <Sidebar
         {...sidebarProps}
+        workActionsRef={setMobileWorkActions}
         canLeaveEditor={canLeaveEditor}
         saveNotice={saveError ? (
           <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-900 shadow-lg">
@@ -50,9 +53,12 @@ function EditorApp(initial: EditorSessionInitialState) {
       />
 
       <CanvasPreview {...canvasPreviewProps} canUndo={canUndo} canRedo={canRedo} onUndo={handleUndo} onRedo={handleRedo}
-        cloudAction={<CloudProjectAction language={language} editorDocument={editorDocument} exportScene={exportScene} onRestore={openCloudDocument}
-          onNew={newArtwork} workBinding={workBinding} onBind={bindCloudWork} onVerifyClean={reconcileCloudWork} isPristine={isPristine}
-          libraryProject={cloudHandoff.project} onHandoffClose={cloudHandoff.close} />} />
+        workActionsRef={setDesktopWorkActions} />
+
+      <CloudProjectAction language={language} editorDocument={editorDocument} exportScene={exportScene} onRestore={openCloudDocument}
+        onNew={newArtwork} workBinding={workBinding} onBind={bindCloudWork} onVerifyClean={reconcileCloudWork} isPristine={isPristine}
+        desktopTarget={desktopWorkActions} mobileTarget={mobileWorkActions}
+        libraryProject={cloudHandoff.project} onHandoffClose={cloudHandoff.close} />
 
       {publishDialogVisited ? (
         <Suspense fallback={publishDialogOpen ? (

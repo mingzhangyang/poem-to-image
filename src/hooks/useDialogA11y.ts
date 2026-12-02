@@ -50,6 +50,12 @@ export function useDialogA11y({ isOpen, dialogRef, onClose }: UseDialogA11yOptio
     const focusRaf = window.requestAnimationFrame(focusInitialElement);
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      // A native confirmation or sign-in dialog may temporarily sit above a
+      // drawer. Its own focus handling must take precedence over this trap.
+      const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const activeDialog = active?.closest('dialog[open], [role="dialog"][aria-modal="true"]');
+      if (activeDialog && activeDialog !== dialog && !activeDialog.contains(dialog)) return;
+
       if (event.key === 'Escape') {
         event.preventDefault();
         onCloseRef.current();
@@ -70,8 +76,6 @@ export function useDialogA11y({ isOpen, dialogRef, onClose }: UseDialogA11yOptio
 
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-      const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-
       if (event.shiftKey) {
         if (active === first || !dialog.contains(active)) {
           event.preventDefault();

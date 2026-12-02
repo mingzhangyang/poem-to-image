@@ -101,9 +101,9 @@ test('keeps the mobile poem editor focused on text', async ({ page }) => {
 test('uses truthful export copy and exposes export dialog semantics', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Export Image' }).click();
+  await page.getByRole('button', { name: 'Export & Share' }).click();
 
-  const dialog = page.getByRole('dialog', { name: 'Export Image' });
+  const dialog = page.getByRole('dialog', { name: 'Export & Share' });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText('The filename includes the poem title and export time.')).toBeVisible();
   await expect(dialog.getByText('PNG · 2160 x 2700 px', { exact: true })).toBeVisible();
@@ -112,13 +112,13 @@ test('uses truthful export copy and exposes export dialog semantics', async ({ p
 test('desktop export dialog restores focus and body scroll after Escape', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  const trigger = page.getByRole('button', { name: 'Export Image', exact: true });
+  const trigger = page.getByRole('button', { name: 'Export & Share', exact: true });
   await expect(trigger).toBeVisible();
   const previousOverflow = await page.evaluate(() => document.body.style.overflow);
   await trigger.focus();
   await trigger.click();
 
-  const dialog = page.getByRole('dialog', { name: 'Export Image' });
+  const dialog = page.getByRole('dialog', { name: 'Export & Share' });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('button', { name: /close controls/i })).toBeFocused();
   await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe('hidden');
@@ -148,8 +148,8 @@ test('copies a rendered PNG to the clipboard for anonymous users', async ({ page
     });
   });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Export Image' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Export Image' });
+  await page.getByRole('button', { name: 'Export & Share' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Export & Share' });
   await dialog.getByRole('button', { name: 'Copy image' }).click();
   await expect(page.getByRole('status').getByText('Image copied to clipboard — paste it when posting.')).toBeVisible();
   await expect.poll(
@@ -172,8 +172,8 @@ for (const mode of ['missing', 'rejected'] as const) {
       });
     }, mode);
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: 'Export Image' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Export Image' });
+    await page.getByRole('button', { name: 'Export & Share' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Export & Share' });
     await expect(dialog.getByRole('button', { name: 'Copy image' })).toBeEnabled();
 
     const downloadPromise = page.waitForEvent('download', { timeout: 30_000 });
@@ -283,8 +283,8 @@ test('keeps Copy image reachable in the short mobile export drawer', async ({ pa
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
   });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Export', exact: true }).click();
-  const drawer = page.getByRole('dialog', { name: 'Export Image' });
+  await page.getByRole('button', { name: 'Works', exact: true }).click();
+  const drawer = page.getByRole('dialog', { name: 'Works' });
   await expect(drawer).toBeVisible();
 
   const scrollArea = drawer.locator('.app-sidebar-scrollbar');
@@ -313,8 +313,8 @@ test('downloads a named PNG for an untitled poem when clipboard is unavailable',
   await editor.getByPlaceholder('Title').fill('');
   await editor.getByRole('button', { name: 'Done' }).click();
 
-  await page.getByRole('button', { name: 'Export Image' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Export Image' });
+  await page.getByRole('button', { name: 'Export & Share' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Export & Share' });
   const downloadPromise = page.waitForEvent('download', { timeout: 30_000 });
   await dialog.getByRole('button', { name: 'Copy image' }).click();
   const download = await downloadPromise;

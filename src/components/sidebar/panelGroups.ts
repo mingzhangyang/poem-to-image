@@ -1,4 +1,4 @@
-import { Download, FileText, FolderOpen, Frame, Images, Palette, Settings, Shapes, Type, type LucideIcon } from 'lucide-react';
+import { FileText, FolderOpen, Frame, Images, Palette, Settings, Shapes, Type, type LucideIcon } from 'lucide-react';
 import type { TranslationKey } from '../../translations';
 import type { SidebarPanel, TranslateFn } from '../../types';
 
@@ -48,7 +48,7 @@ export const APPLICATION_LINKS: readonly ApplicationLink[] = [
 ];
 
 export const SETTINGS_ITEM: NavigationItem = { icon: Settings, labelKey: 'settings', titleKey: 'settings' };
-export const EXPORT_ITEM: NavigationItem = { icon: Download, labelKey: 'quickExport', titleKey: 'exportAndShare' };
+export const WORK_ITEM: NavigationItem = { icon: FolderOpen, labelKey: 'myWorksShort', titleKey: 'myWorksShort' };
 
 export function isPanelGroup(value: unknown): value is SidebarPanel {
   return typeof value === 'string' && Object.hasOwn(PANEL_GROUPS, value);

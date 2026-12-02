@@ -583,6 +583,8 @@ const ja: TranslationMessages = {
     privacyPolicy: "プライバシーポリシー",
     termsOfService: "利用規約",
     publicGallery: "公開ギャラリー",
+    managePublishedShares: "公開済みの共有を管理",
+    currentWork: "現在の作品",
     myWorks: "マイ作品",
     myWorksShort: "作品",
     publicGalleryShort: "ギャラリー",

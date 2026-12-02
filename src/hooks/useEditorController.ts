@@ -319,7 +319,7 @@ export function useEditorController(initial: EditorSessionInitialState) {
     onPublishLink: () => { setShareLibraryOpen(false); setPublishDialogVisited(true); setPublishDialogOpen(true); },
     publishLinkLabel: shareCopy[language].publishLink,
     onManageShares: () => { setShareLibraryOpen(true); setPublishDialogVisited(true); setPublishDialogOpen(true); },
-    manageSharesLabel: shareCopy[language].manageShares,
+    manageSharesLabel: t('managePublishedShares'),
     isExporting,
     isSharing,
     canShare,

@@ -28,7 +28,7 @@ interface SidebarFooterProps {
   showActionButtons?: boolean;
   title?: string;
   actionMode?: 'both' | 'save' | 'share';
-  surface?: 'sidebar' | 'modal';
+  surface?: 'sidebar' | 'modal' | 'work';
 }
 
 const exportFormatOptions: Array<{ value: ExportFormat; labelKey: 'exportFormatPng' | 'exportFormatJpg' | 'exportFormatWebp' }> = [
@@ -77,17 +77,18 @@ export function SidebarFooter({
   const isBusy = isExporting || isSharing;
   const shouldShowSaveAction = actionMode === 'both' || actionMode === 'save';
   const shouldShowShareAction = actionMode === 'both' || actionMode === 'share';
-  const containerClassName = surface === 'modal'
-    ? 'p-0'
+  const containerClassName = surface === 'modal' ? 'p-0' : surface === 'work'
+    ? 'mx-4 mt-3 border-t border-(--app-line) pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:mx-6'
     : 'px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-6 border-t border-[rgba(34,48,52,0.06)] bg-[linear-gradient(180deg,rgba(255,253,249,0.86),rgba(255,250,242,0.96))] md:sticky md:bottom-0';
-  const actionGridClassName = shouldShowSaveAction && shouldShowShareAction ? 'grid grid-cols-2 gap-3' : 'grid grid-cols-1 gap-3';
+  const lightAction = 'app-icon-button flex min-h-11 w-full items-center gap-3 px-2 text-left text-sm font-medium disabled:opacity-60';
+  const actionGridClassName = surface !== 'work' && shouldShowSaveAction && shouldShowShareAction ? 'grid grid-cols-2 gap-3' : 'grid grid-cols-1 gap-1';
 
   return (
     <div className={containerClassName}>
       {title ? (
         <div className="mb-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-(--app-accent-600)">{title}</p>
-          <p className="mt-2 text-sm text-(--app-accent-700)">{getExportSummaryLabel(t, canvasWidth, canvasHeight, exportFormat, exportScale)}</p>
+          <p className={surface === 'work' ? 'text-sm font-semibold text-(--app-ink)' : 'text-xs font-semibold uppercase tracking-[0.2em] text-(--app-accent-600)'}>{title}</p>
+          {surface !== 'work' && <p className="mt-2 text-sm text-(--app-accent-700)">{getExportSummaryLabel(t, canvasWidth, canvasHeight, exportFormat, exportScale)}</p>}
         </div>
       ) : null}
 
@@ -137,7 +138,7 @@ export function SidebarFooter({
             <button
               onClick={onDownload}
               disabled={isBusy}
-              className="app-button-primary w-full py-3 px-4 disabled:opacity-70 disabled:cursor-not-allowed rounded-xl font-medium transition-all flex items-center justify-center gap-2"
+              className={surface === 'work' ? lightAction : 'app-button-primary w-full py-3 px-4 disabled:opacity-70 disabled:cursor-not-allowed rounded-xl font-medium transition-all flex items-center justify-center gap-2'}
             >
               {isExporting ? (
                 <>
@@ -157,7 +158,7 @@ export function SidebarFooter({
             <button
               onClick={onShare}
               disabled={isBusy || !canShare}
-              className="app-button-secondary w-full py-3 px-4 disabled:opacity-60 disabled:cursor-not-allowed rounded-xl font-medium transition-all flex items-center justify-center gap-2"
+              className={surface === 'work' ? lightAction : 'app-button-secondary w-full py-3 px-4 disabled:opacity-60 disabled:cursor-not-allowed rounded-xl font-medium transition-all flex items-center justify-center gap-2'}
             >
               {isSharing ? (
                 <>
@@ -177,19 +178,19 @@ export function SidebarFooter({
             type="button"
             onClick={onCopy}
             disabled={isBusy}
-            className="app-button-secondary flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 font-medium transition-all disabled:cursor-not-allowed disabled:opacity-60"
+            className={surface === 'work' ? lightAction : 'app-button-secondary flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 font-medium transition-all disabled:cursor-not-allowed disabled:opacity-60'}
           >
             <Copy className="h-5 w-5" />
             {t('copyImage')}
           </button>
 
           <button type="button" onClick={onPublishLink} disabled={isBusy}
-            className="app-button-secondary flex w-full items-center justify-center gap-2 rounded-xl border border-(--app-accent-200) px-4 py-3 font-medium transition-all disabled:cursor-not-allowed disabled:opacity-60">
+            className={surface === 'work' ? lightAction : 'app-button-secondary flex w-full items-center justify-center gap-2 rounded-xl border border-(--app-accent-200) px-4 py-3 font-medium transition-all disabled:cursor-not-allowed disabled:opacity-60'}>
             <Link2 className="h-5 w-5" />
             {publishLinkLabel}
           </button>
           <button type="button" onClick={onManageShares}
-            className="app-button-secondary flex w-full items-center justify-center gap-2 rounded-xl border border-(--app-accent-200) px-4 py-3 font-medium transition-all">
+            className={surface === 'work' ? lightAction : 'app-button-secondary flex w-full items-center justify-center gap-2 rounded-xl border border-(--app-accent-200) px-4 py-3 font-medium transition-all'}>
             <Link2 className="h-5 w-5" />
             {manageSharesLabel}
           </button>

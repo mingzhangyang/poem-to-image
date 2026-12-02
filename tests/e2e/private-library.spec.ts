@@ -5,7 +5,7 @@ import { parseProjectBundle } from '../../src/cloudProjectBundle';
 import type { EditorDraftState } from '../../src/editorDraft/format';
 import { DEFAULT_POEM_STYLE } from '../../src/poemStyle';
 import { readDraft } from './helpers/readDraft';
-import { openPanel, isDesktopLayout } from './helpers/sidebarNavigation';
+import { openPanel, openWork, isDesktopLayout } from './helpers/sidebarNavigation';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAFElEQVR4nGP0XhDPAANMDEgANwcAQWQBUlRTZ6oAAAAASUVORK5CYII=', 'base64');
 const ID = '00000000-0000-4000-8000-000000000001';
@@ -271,9 +271,11 @@ test('continue editing confirms local replacement, rejects wrong revision, and o
   await expect(dialog).toBeHidden();
   await expect.poll(async () => (await readDraft(page))?.scene.poem.title).toBe('Restored private poem');
   await expect.poll(async () => (await readDraft(page))?.scene.background.backgroundImage).toMatch(/^draft-asset:/);
+  await openWork(page);
   await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeDisabled();
   await expect.poll(async () => (await readDraft(page))?.scene.work?.revision).toBe(7);
   await page.reload();
+  await openWork(page);
   await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeDisabled();
   expect(server.calls.filter(call => call.method === 'PUT')).toHaveLength(0);
 });
@@ -286,6 +288,7 @@ test('deleting the bound project detaches only that draft, preserves assets and 
   await page.getByRole('button', { name: 'Continue editing: Quiet project', exact: true }).click();
   const cloud = page.getByRole('dialog', { name: 'Cloud projects', exact: true });
   await cloud.getByRole('button', { name: 'Open', exact: true }).click();
+  await openWork(page);
   const saved = page.getByRole('button', { name: 'Saved', exact: true });
   await expect(saved).toBeDisabled();
   await expect.poll(async () => (await readDraft(page))?.scene.work?.clean).toBe(true);
@@ -300,15 +303,18 @@ test('deleting the bound project detaches only that draft, preserves assets and 
   await page.goBack();
   await remove('Other private project 1');
   await page.getByRole('link', { name: 'Create artwork', exact: true }).click();
+  await openWork(page);
   await expect(saved).toBeDisabled();
   await page.goBack();
   await remove('Quiet project');
   await page.getByRole('link', { name: 'Create artwork', exact: true }).click();
+  await openWork(page);
   const save = page.getByRole('button', { name: 'Save work', exact: true });
   await expect(save).toBeEnabled();
   await expect.poll(async () => (await readDraft(page))?.scene.work).toMatchObject({ id: ID, clean: false, deleted: true });
   await expect.poll(async () => (await readDraft(page))?.scene.background.backgroundImage).toBe(asset);
   await page.reload();
+  await openWork(page);
   await expect(save).toBeEnabled();
   await page.getByRole('button', { name: 'New', exact: true }).click();
   const confirm = page.getByRole('dialog', { name: 'Start a new work?' });
@@ -343,6 +349,7 @@ for (const missedNotification of [false, true]) {
     await page.goto('/library?tab=private');
     await page.getByRole('button', { name: 'Continue editing: Quiet project', exact: true }).click();
     await page.getByRole('dialog', { name: 'Cloud projects', exact: true }).getByRole('button', { name: 'Open', exact: true }).click();
+    await openWork(page);
     const saved = page.getByRole('button', { name: 'Saved', exact: true });
     const save = page.getByRole('button', { name: 'Save work', exact: true });
     await expect(saved).toBeDisabled();
@@ -567,6 +574,7 @@ test('opening history requires draft confirmation and leaves a detached local co
   await cloud.getByRole('button', { name: 'Open', exact: true }).click();
   await expect(cloud).toBeHidden();
   await expect.poll(async () => (await readDraft(page))?.scene.poem.title).toBe('Restored private poem');
+  await openWork(page);
   await expect(page.getByRole('button', { name: 'Save work', exact: true })).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0);
   expect((await readDraft(page))?.scene.work).toBeUndefined();

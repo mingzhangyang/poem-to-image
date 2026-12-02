@@ -6,7 +6,7 @@ import { SUPPORT_MAILTO } from '../support';
 import { EditorRouteLink } from './sidebar/EditorRouteLink';
 import type { SidebarPanel, SidebarProps } from '../types';
 import { ContentPanel } from './sidebar/ContentPanel';
-import { APPLICATION_LINKS, EXPORT_ITEM, PANEL_GROUP_ORDER, PANEL_GROUPS, SETTINGS_ITEM, getPanelAccessibleName, isPanelGroup, type NavigationItem } from './sidebar/panelGroups';
+import { APPLICATION_LINKS, WORK_ITEM, PANEL_GROUP_ORDER, PANEL_GROUPS, SETTINGS_ITEM, getPanelAccessibleName, isPanelGroup, type NavigationItem } from './sidebar/panelGroups';
 import { SidebarFooter } from './sidebar/SidebarFooter';
 import { SidebarHeader } from './sidebar/SidebarHeader';
 import { RailApplicationLinks, RailBrand, SidebarRail, getRailTabId } from './sidebar/SidebarRail';
@@ -23,17 +23,17 @@ function PanelLoading() {
   return <div role="status" className="p-4 text-sm" aria-label="Loading">…</div>;
 }
 
-type MobileDestination = SidebarPanel | 'export' | 'settings';
+type MobileDestination = SidebarPanel | 'work' | 'settings';
 type MobilePanel = MobileDestination | 'more';
 
 /** Control drawers pinned to the mobile dock, in order. The rest are under More. */
-const MOBILE_DOCK: readonly MobileDestination[] = ['content', 'style', 'typography', 'export'];
+const MOBILE_DOCK: readonly MobileDestination[] = ['content', 'style', 'typography', 'work'];
 
-const MOBILE_DESTINATIONS: readonly MobileDestination[] = [...PANEL_GROUP_ORDER, 'export', 'settings'];
+const MOBILE_DESTINATIONS: readonly MobileDestination[] = [...PANEL_GROUP_ORDER, 'work', 'settings'];
 const MOBILE_MORE: readonly MobileDestination[] = MOBILE_DESTINATIONS.filter((destination) => !MOBILE_DOCK.includes(destination));
 
 const getMobileItem = (destination: MobileDestination): NavigationItem => {
-  if (destination === 'export') return EXPORT_ITEM;
+  if (destination === 'work') return WORK_ITEM;
   if (destination === 'settings') return SETTINGS_ITEM;
   return PANEL_GROUPS[destination];
 };
@@ -73,7 +73,8 @@ export function Sidebar({
   canShare,
   canLeaveEditor,
   saveNotice,
-}: SidebarProps & { canLeaveEditor: () => boolean; saveNotice?: ReactNode }) {
+  workActionsRef,
+}: SidebarProps & { canLeaveEditor: () => boolean; saveNotice?: ReactNode; workActionsRef: (element: HTMLDivElement | null) => void }) {
   const { editRequest } = useContext(ElementSelectionContext);
   const [activeMobilePanel, setActiveMobilePanel] = useState<MobilePanel | null>(null);
   const [isDesktop, setIsDesktop] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
@@ -231,9 +232,17 @@ export function Sidebar({
     if (activeMobilePanel === 'settings') return settingsPanel();
     if (isPanelGroup(activeMobilePanel)) return renderGroup(activeMobilePanel);
 
-    if (activeMobilePanel === 'export') {
+    if (activeMobilePanel === 'work') {
       return (
         <div className="app-sidebar-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <section className="work-mobile-section px-4 pt-4 sm:px-6" aria-labelledby="current-work-heading">
+            <h4 id="current-work-heading" className="text-sm font-semibold text-(--app-ink)">{t('currentWork')}</h4>
+            <div ref={workActionsRef} className="work-mobile-actions" />
+            <EditorRouteLink to="/library" canLeaveEditor={canLeaveEditor}
+              className="work-mobile-library app-icon-button">
+              {t('myWorks')}
+            </EditorRouteLink>
+          </section>
           <SidebarFooter
             t={t}
             canvasWidth={canvasWidth}
@@ -253,7 +262,8 @@ export function Sidebar({
             isSharing={isSharing}
             canShare={canShare}
             actionMode={canShare ? 'both' : 'save'}
-            title={t(canShare ? 'exportAndShare' : 'exportImage')}
+            title={t('exportAndShare')}
+            surface="work"
           />
         </div>
       );
@@ -263,7 +273,7 @@ export function Sidebar({
   };
 
   const mobileDrawerTitle = () => {
-    if (activeMobilePanel === 'export') return t(canShare ? 'exportAndShare' : 'exportImage');
+    if (activeMobilePanel === 'work') return t('myWorksShort');
     if (activeMobilePanel === 'more') return t('quickMore');
     if (activeMobilePanel) return t(getMobileItem(activeMobilePanel).titleKey);
     return t('controlsPanelTitle');
@@ -289,9 +299,10 @@ export function Sidebar({
             return (
               <button
                 key={destination}
+                id={destination === 'work' ? 'mobile-work-trigger' : undefined}
                 type="button"
                 onClick={() => openMobilePanel(destination)}
-                aria-label={destination === 'export' ? t(labelKey) : getPanelAccessibleName(t, labelKey, titleKey)}
+                aria-label={destination === 'work' ? t(labelKey) : getPanelAccessibleName(t, labelKey, titleKey)}
                 className={mobileButtonClassName(isActive)}
                 aria-expanded={isActive}
                 aria-controls="mobile-controls-drawer"

@@ -5,6 +5,20 @@ export function isDesktopLayout(page: Page): boolean {
   return (page.viewportSize()?.width ?? 0) >= 1024;
 }
 
+/** Reveal the shared work controls when they live in the mobile drawer. */
+export async function openWork(page: Page): Promise<void> {
+  if (isDesktopLayout(page)) {
+    await page.locator('.work-action-save').waitFor({ state: 'attached', timeout: 15_000 });
+    return;
+  }
+  const drawer = page.locator('#mobile-controls-drawer');
+  if (await drawer.isVisible()) {
+    if (await drawer.getByRole('heading', { name: 'Works', exact: true }).isVisible()) return;
+    await drawer.getByRole('button', { name: 'Close controls' }).click();
+  }
+  await page.locator('#mobile-dock').getByRole('button', { name: 'Works', exact: true }).click();
+}
+
 /**
  * Opens a control panel (or Settings) by its navigation label: the desktop
  * rail tab, or on mobile the dock button or the item in the More menu. On

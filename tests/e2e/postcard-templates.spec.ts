@@ -133,8 +133,8 @@ test('postcard gallery artwork loads and the edited postcard survives reload and
     return [draft?.background?.backgroundImage, draft?.background?.backgroundSize];
   })).toEqual([postcardBackground, 'stretch']);
 
-  await page.getByRole('button', { name: isMobile ? 'Export' : 'Export Image', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Export Image' });
+  await page.getByRole('button', { name: isMobile ? 'Works' : 'Export & Share', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: isMobile ? 'Works' : 'Export & Share' });
   const download = page.waitForEvent('download', { timeout: 30_000 });
   await dialog.getByRole('button', { name: 'Copy image' }).click();
   const data = await readFile(await (await download).path());

@@ -66,8 +66,8 @@ test('the grassland background survives reload and exports as a PNG', async ({ p
   const layer = page.locator('[data-export-layer="background"]').first();
   await expect(layer).toHaveCSS('background-position', '50% 100%');
   const mobile = (page.viewportSize()?.width ?? 0) < 1024;
-  await page.getByRole('button', { name: mobile ? 'Export' : 'Export Image', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Export Image' });
+  await page.getByRole('button', { name: mobile ? 'Works' : 'Export & Share', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: mobile ? 'Works' : 'Export & Share' });
   const download = page.waitForEvent('download', { timeout: 30_000 });
   await dialog.getByRole('button', { name: 'Copy image' }).click();
   const file = await download;
