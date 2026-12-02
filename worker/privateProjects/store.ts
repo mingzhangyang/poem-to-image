@@ -265,6 +265,8 @@ export async function deleteProjectVersion(db: D1Database, userId: string, proje
     WHERE user_id = ?1 AND project_id = ?2 AND base_revision = ?3 - 1 AND state = 'history'
       AND EXISTS (SELECT 1 FROM private_projects WHERE user_id = ?1 AND id = ?2 AND revision = ?4 AND deleted_at IS NULL)
       AND NOT EXISTS (SELECT 1 FROM private_project_objects WHERE user_id = ?1 AND project_id = ?2 AND state = 'pending')
-  `).bind(userId, projectId, version, expected).run();
-  return result.meta.changes === 1;
+    RETURNING id
+  `).bind(userId, projectId, version, expected).first<{ id: string }>();
+  // D1 meta.changes includes the 0018 garbage retirement trigger's write.
+  return result !== null;
 }

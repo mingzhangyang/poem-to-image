@@ -7,7 +7,7 @@ import { routePrivateProjects } from '../../worker/privateProjects/routes';
 import { readPrivateBudgets, readPrivateBudgetUsage, type PrivateBudgetSettings } from '../../worker/privateProjects/budgets';
 import { advancePrivateInventory } from '../../worker/privateProjects/budgetHealth';
 import {
-  abandonSnapshot, commitSnapshot, getProjectUsage, getReservationStatus, reserveSnapshot, snapshotKey,
+  abandonSnapshot, commitSnapshot, deleteProjectVersion, getProjectUsage, getReservationStatus, reserveSnapshot, snapshotKey,
   type ProjectCandidate,
 } from '../../worker/privateProjects/store';
 import { cleanupProjectGarbage, maintainPrivateProjects, sweepUntrackedProjectObjects } from '../../worker/privateProjects/cleanup';
@@ -368,6 +368,31 @@ describe('private projects against D1 and R2', () => {
     const missingVersion = await req(versions + '/1/restore', 'POST', undefined, 2);
     expect(missingVersion.status).toBe(404);
     expect(await missingVersion.json()).toMatchObject({ code: 'PROJECT_NOT_FOUND' });
+  });
+
+  it('retires history successfully with the 0018 garbage timestamp trigger', async () => {
+    await upgrade();
+    const path = '/' + PROJECT;
+    const versions = path + '/versions';
+    expect((await req(path, 'PUT', bundle(), 0)).status).toBe(201);
+    expect((await req(path, 'PUT', bundle('Second'), 1)).status).toBe(200);
+    const third = bundle('Third');
+    expect((await req(path, 'PUT', third, 2)).status).toBe(200);
+    const source = await env.DB.prepare("SELECT id FROM private_project_objects WHERE user_id = ? AND project_id = ? AND base_revision = 0 AND state = 'history'")
+      .bind(A, PROJECT).first<{ id: string }>();
+    expect(source).not.toBeNull();
+    expect(await deleteProjectVersion(env.DB, B, PROJECT, 1, 3)).toBe(false);
+    expect(await deleteProjectVersion(env.DB, A, PROJECT, 1, 2)).toBe(false);
+    expect(await deleteProjectVersion(env.DB, A, PROJECT, 3, 3)).toBe(false);
+    expect(await deleteProjectVersion(env.DB, A, PROJECT, 1, 3)).toBe(true);
+    expect(await env.DB.prepare('SELECT state, garbage_since FROM private_project_objects WHERE id = ?')
+      .bind(source!.id).first()).toMatchObject({ state: 'garbage', garbage_since: expect.any(String) });
+    expect(await deleteProjectVersion(env.DB, A, PROJECT, 1, 3)).toBe(false);
+    const deleted = await req(versions + '/2', 'DELETE', undefined, 3);
+    expect(deleted.status).toBe(200);
+    expect(await deleted.json()).toMatchObject({ deleted: true });
+    expect((await req(versions + '/2', 'DELETE', undefined, 3)).status).toBe(404);
+    expect(new Uint8Array(await (await req(path + '/snapshot?revision=3')).arrayBuffer())).toEqual(third);
   });
 
   it('preserves grandfathered history after expiry and permits owner-only deletion and non-growing restore', async () => {

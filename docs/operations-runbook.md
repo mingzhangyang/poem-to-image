@@ -421,10 +421,13 @@ No production migration, deployment, write, or mail delivery is authorized.
 ## R3-E1-B: operating metrics, private alerts and debt review
 
 Apply additive migration 0018 after 0017 and before deploying E1-B. It adds
-daily snapshots, a leased aggregate alert outbox, and an immutable debt
-release audit; it does not change 0017 reservation/commit triggers or
-existing writer SQL. The already-verified 0017-aware Worker can continue
-normal writes across 0018 and is the minimum compatible rollback target.
+daily snapshots, a leased aggregate alert outbox, and an immutable debt release
+audit, and garbage-entry timestamps. It does not change 0017 reservation/
+commit triggers, but its retirement trigger adds a D1 write to history deletion.
+Before applying 0018, prepare, test and fully roll out a 0017-aware Worker
+with the E1-B `deleteProjectVersion` RETURNING-based fix backported; keep
+that verified version as the minimum rollback target. The unpatched E1-A
+Worker can retire history but incorrectly report a conflict after 0018.
 Do not revert migrations; after rolling back E1-B, private report/alert
 delivery pauses until roll-forward. Never release debt while writers are
 unquiesced. No production operations are authorized here.

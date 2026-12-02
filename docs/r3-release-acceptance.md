@@ -176,8 +176,10 @@ operations are authorized by this document.
 
 ## R3-E1-B additional release gates
 
-- [ ] Verify 0018 on staging and production only through authorized deployment;
-  rollback to the verified 0017-aware Worker without reversing schema.
+- [ ] Before 0018, verify and fully roll out a 0017-aware rollback Worker
+  with the `deleteProjectVersion` RETURNING-based fix backported. Verify
+  history deletion on both schemas and rehearse rollback without reversing
+  migrations. Apply 0018 only through authorized deployment.
 - [ ] Confirm daily private audit after 09 UTC, indexed hourly checks, stale
   debt alert, ledger mismatch invalidation, and no repeat full scan on retry.
 - [ ] Confirm existing weekly message includes business/AI/Creator/payment
