@@ -71,6 +71,28 @@ describe('R3-E3-A migration and core readiness', () => {
     }
   });
 
+  it('rejects same-name no-op closure guards and non-unique credit indexes', async () => {
+    for (const [type, name, replacement] of [
+      ['trigger', 'account_closure_guard_1', 'CREATE TRIGGER account_closure_guard_1 BEFORE INSERT ON users BEGIN SELECT 1; END'],
+      ['index', 'idx_credit_transactions_one_topup_per_order',
+        "CREATE INDEX idx_credit_transactions_one_topup_per_order ON credit_transactions(related_order_id) WHERE related_order_id IS NOT NULL AND type = 'topup'"],
+    ] as const) {
+      const saved = await env.DB.prepare('SELECT sql FROM sqlite_master WHERE type = ? AND name = ?')
+        .bind(type, name).first<{ sql: string }>();
+      expect(saved?.sql).toBeTruthy();
+      await env.DB.prepare('DROP ' + type + ' ' + name).run();
+      try {
+        await env.DB.prepare(replacement).run();
+        await expect(assertServiceSchema(env.DB, 'account')).rejects.toThrow('Required schema objects unavailable');
+        const response = await worker.fetch(new Request(origin + '/api/health/services'), bindings);
+        expect(response.status).toBe(503);
+      } finally {
+        await env.DB.prepare('DROP ' + type + ' IF EXISTS ' + name).run();
+        await env.DB.prepare(saved!.sql).run();
+      }
+    }
+  });
+
   it('distinguishes missing private R2 and billing config without exposing secrets or accepting writes', async () => {
     const response = await worker.fetch(new Request(origin + '/api/health/services'), {
       ...bindings, PRIVATE_PROJECTS: undefined, STRIPE_WEBHOOK_SECRET: undefined,

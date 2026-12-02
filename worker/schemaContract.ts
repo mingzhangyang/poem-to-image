@@ -1,3 +1,5 @@
+import { SCHEMA_DEFINITION_SHA256, schemaDefinitionFingerprint } from './schemaDefinitions.ts';
+
 // Expected production schema, grouped by service. Keep in sync with schema.sql
 // and migrations; the contract tests reject missing tables, columns, indexes
 // and triggers. Only code-owned identifiers enter these read-only statements.
@@ -161,7 +163,16 @@ export interface SchemaProbe {
   service: SchemaService;
   sql: string;
   expectedRows: number;
+  definitions?: Readonly<Record<string, string>>;
 }
+
+// These rows are required by the operational readiness readers, even when
+// every migration and column exists. Probe by primary key, never scan data.
+const REQUIRED_SINGLETON: Partial<Record<SchemaService, string>> = {
+  privateProjects: 'private_storage_budget',
+  sharing: 'share_storage_budget',
+  billing: 'billing_risk_state',
+};
 
 export function schemaProbes(service: SchemaService): SchemaProbe[] {
   const group = SCHEMA_CONTRACT[service];
@@ -171,18 +182,42 @@ export function schemaProbes(service: SchemaService): SchemaProbe[] {
     'SELECT 1 FROM (SELECT ' + columns + ' FROM ' + table + ' LIMIT 0)').join(' UNION ALL ');
   const objects = (type: string, names: readonly string[]) =>
     names.length ? "(type = '" + type + "' AND name IN (" + names.map(name => "'" + name + "'").join(', ') + '))' : '0';
-  return [
+  const definitions = Object.fromEntries([...group.indexes, ...group.triggers]
+    .filter(name => Object.hasOwn(SCHEMA_DEFINITION_SHA256, name))
+    .map(name => [name, SCHEMA_DEFINITION_SHA256[name]]));
+  const probes: SchemaProbe[] = [
     { service, sql: shape, expectedRows: 0 },
-    { service, sql: 'SELECT name FROM sqlite_master WHERE ' + objects('index', group.indexes)
-        + ' OR ' + objects('trigger', group.triggers), expectedRows: group.indexes.length + group.triggers.length },
+    { service, sql: 'SELECT name, sql FROM sqlite_master WHERE ' + objects('index', group.indexes)
+        + ' OR ' + objects('trigger', group.triggers), expectedRows: group.indexes.length + group.triggers.length, definitions },
   ];
+  const singleton = REQUIRED_SINGLETON[service];
+  if (singleton) probes.push({ service, sql: 'SELECT 1 AS present FROM ' + singleton + ' WHERE id = 1', expectedRows: 1 });
+  return probes;
+}
+
+// Both the deployment gate and runtime readiness use the same comparison.
+// Counting names alone cannot detect a no-op trigger or a non-unique index.
+export async function schemaProbeMatches(probe: SchemaProbe, rows: unknown[]): Promise<boolean> {
+  if (rows.length !== probe.expectedRows) return false;
+  if (!probe.definitions) return true;
+  const byName = new Map<string, string>();
+  for (const row of rows) {
+    if (typeof row !== 'object' || row === null) return false;
+    const { name, sql } = row as { name?: unknown; sql?: unknown };
+    if (typeof name !== 'string' || typeof sql !== 'string' || byName.has(name)) return false;
+    byName.set(name, sql);
+  }
+  return (await Promise.all(Object.entries(probe.definitions).map(async ([name, fingerprint]) => {
+    const sql = byName.get(name);
+    return sql !== undefined && await schemaDefinitionFingerprint(sql) === fingerprint;
+  }))).every(Boolean);
 }
 
 export async function assertServiceSchema(db: D1Database, service: SchemaService): Promise<void> {
   const probes = schemaProbes(service);
   const results = await db.batch(probes.map(probe => db.prepare(probe.sql)));
-  if (results.length !== probes.length || results.some((result, i) =>
-    !result.success || result.results.length !== probes[i].expectedRows)) {
+  if (results.length !== probes.length || !(await Promise.all(results.map(async (result, i) =>
+    result.success && Array.isArray(result.results) && await schemaProbeMatches(probes[i], result.results)))).every(Boolean)) {
     throw new Error('Required schema objects unavailable.');
   }
 }

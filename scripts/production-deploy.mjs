@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SCHEMA_SERVICES, schemaProbes } from '../worker/schemaContract.ts';
+import { SCHEMA_SERVICES, schemaProbes, schemaProbeMatches } from '../worker/schemaContract.ts';
 import { checkRelease } from './release-check.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -50,10 +50,10 @@ export function checkMigrationLedger(expected, raw) {
 }
 
 const PROBES = SCHEMA_SERVICES.flatMap(schemaProbes);
-export function checkSchemaResult(raw) {
+export async function checkSchemaResult(raw) {
   const results = resultRows(raw, PROBES.length);
   for (const [i, rows] of results.entries()) {
-    if (rows.length !== PROBES[i].expectedRows) throw new Error('Schema contract incomplete: ' + PROBES[i].service + '.');
+    if (!await schemaProbeMatches(PROBES[i], rows)) throw new Error('Schema contract incomplete: ' + PROBES[i].service + '.');
   }
 }
 
@@ -61,14 +61,14 @@ function queryArgs(command) {
   return ['d1', 'execute', DATABASE, '--remote', '--config', CONFIG, '--json', '--command', command];
 }
 
-export function preflight({ migrations, runWrangler }) {
+export async function preflight({ migrations, runWrangler }) {
   const expected = migrationNames(migrations);
   const ledger = runWrangler(queryArgs('SELECT name FROM d1_migrations ORDER BY id'), true);
   if (ledger.status !== 0) throw new Error('Cannot read production migration ledger; deployment blocked.');
   checkMigrationLedger(expected, ledger.stdout);
   const schema = runWrangler(queryArgs(PROBES.map(probe => probe.sql).join(';\n')), true);
   if (schema.status !== 0) throw new Error('Production schema probe failed; deployment blocked.');
-  checkSchemaResult(schema.stdout);
+  await checkSchemaResult(schema.stdout);
   return expected.length;
 }
 
@@ -89,7 +89,7 @@ export async function deployProduction({ migrations, runWrangler, mode, token, t
   if (!['on', 'off'].includes(mode) || (token && !['free', 'creator'].includes(tier)) || (!token && tier)) {
     throw new Error('Invalid release configuration; deployment blocked.');
   }
-  const count = preflight({ migrations, runWrangler });
+  const count = await preflight({ migrations, runWrangler });
   log('Production preflight passed: ' + count + ' migrations and required schema objects.');
   const deployed = runWrangler(['deploy', '--config', CONFIG], false);
   if (deployed.status !== 0) {
@@ -141,7 +141,7 @@ export async function main(args = process.argv.slice(2), env = process.env) {
     const migrations = readdirSync(join(ROOT, 'worker/migrations'), { withFileTypes: true })
       .filter(entry => entry.isFile()).map(entry => entry.name);
     if (args[0] === '--check-only') {
-      const count = preflight({ migrations, runWrangler });
+      const count = await preflight({ migrations, runWrangler });
       console.log('Production preflight passed: ' + count + ' migrations; no changes made.');
       return 0;
     }

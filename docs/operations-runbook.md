@@ -772,8 +772,13 @@ applied. A CI dry-run does not validate the remote database.
 - `npm run deploy:check` reads the production migration ledger
   (`d1_migrations`) and explicit schema contract via Wrangler JSON, no writes.
   Pending, unknown/newer, out-of-order, malformed, inaccessible migrations
-  or missing required columns/indexes/triggers prevent deployment. Missing
-  credentials or network errors are failures, not successful checks.
+  or missing required columns/indexes/triggers prevent deployment. The gate
+  also checks required budget/risk singleton rows and fingerprints all named
+  triggers and explicit unique-index definitions against the checkout.
+  Non-unique indexes are checked for presence; this is not a full schema or
+  data-integrity audit. Even equivalent SQL rewrites may require an explicit
+  reviewed contract update. Missing credentials or network errors are
+  failures, not successful checks.
 - Apply approved additive migrations separately, following recovery bookmark,
   compatibility release, writer drain, and preflight requirements above
   (including 0014, 0017, 0018 and 0020). Do not apply automatically, alter the
