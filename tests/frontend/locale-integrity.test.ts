@@ -38,6 +38,8 @@ const allowedEnglishMatches: Record<keyof typeof locales, ReadonlySet<string>> =
     'vertical', 'borderDouble', 'borderFractal', 'logos', 'imageShort', 'horiz', 'vert', 'angle',
     'exportFormatPng', 'exportFormatJpg', 'exportFormatWebp', 'exportTargetStory',
     'exportQualityStandard', 'exportQualityUltraHd', 'contact', 'signatures', 'addSignature',
+    // Contact is also the natural French label for the navigation link.
+    'navContact',
     'signatureRotation', 'ornamentRotation', 'ornamentMoodSolitude',
     // “Dragon” and “Lotus” are also the natural French names for these motifs.
     'stampMotifDragon', 'stampMotifLotus',
