@@ -326,3 +326,90 @@ maintenance window; do not overwrite live counters concurrently.
 ## R3-D release acceptance
 
 Follow [R3-D release acceptance](r3-release-acceptance.md) for the compatibility-first order, explicit staging/production checks, read-only HTTP probe and aggregate D1 audit. A green CI or successful public readiness response does not prove that private R2 is inaccessible publicly, caps are configured, or mail is delivered. No new deployment automation or remote mutation is introduced.
+
+## R3-E1-A: private cloud admission budgets
+
+Migration 0017 is additive: it adds three tables and triggers to the existing
+immutable snapshot metadata. It does not rebuild the private object table,
+change the old writer's INSERT columns, touch R2, or change account quotas.
+It initializes tracked bytes from **all** object states and daily admitted
+attempts from installation onward. A failed admission consumes nothing; a
+successful reservation consumes the full bytes and count even if the PUT or
+commit fails. Deletion does not refund daily traffic. Normal cleanup removes
+tracked physical bytes only after the existing R2 delete succeeds. Expired
+or abandoned pending writes and pre-migration garbage also reserve separate
+uncertain debt (conservatively double-counted while the garbage row exists)
+because a late PUT can arrive after a deletion. No automatic debt release or
+automatic eviction of existing user works is introduced.
+
+Dynamic Dashboard vars (none set in Git; keep_vars=true):
+
+| Variable | Meaning |
+| --- | --- |
+| PRIVATE_PROJECT_WRITES_PAUSED | Exact true pauses new private reservations; false/unset permits them |
+| PRIVATE_PROJECT_DAILY_WRITE_LIMIT | Maximum admitted snapshot attempts across all accounts per UTC day |
+| PRIVATE_PROJECT_DAILY_WRITE_BYTES | Maximum admitted snapshot bytes per UTC day |
+| PRIVATE_PROJECT_TOTAL_STORAGE_BYTES | Conservative physical ceiling, requires verified initial R2 baseline |
+
+All caps are optional nonnegative safe decimal integers, and zero blocks
+new admission. An invalid setting fails closed on new saves; exact
+successful replays, reads, downloads, deletion and local drafts are not
+gated. All save/copy/overwrite/restore paths share the existing atomic
+reserve statement. Daily caps fail closed on migration day; set them only
+after a complete UTC day. 429 includes Retry-After; 503 is recoverable.
+Already admitted writes may finish: Dashboard rollout is not an in-flight
+kill switch. Keep these controls independent of the five public caps
+(SHARE_DAILY_SHARE_LIMIT, SHARE_DAILY_UPLOAD_BYTES,
+SHARE_ANONYMOUS_DAILY_LIMIT, SHARE_ANONYMOUS_DAILY_BYTES,
+SHARE_TOTAL_STORAGE_BYTES). All five remain absent from Wrangler Git
+configuration; Dashboard settings must be checked by the owner. No
+production limits are proposed or configured by this PR.
+
+**Deployment order:** Review staging and CI; back up D1; verify the existing
+R3-D/0014 compatibility gates, then apply additive 0017 and deploy the new
+Worker. Old history-aware workers continue to write with the same SQL and
+are accounted for by triggers, but cannot enforce the new admission caps.
+Do not rely on a cap or pause until the old writers/in-flight PUTs have
+drained. Keep caps unset during the migration rollout. If rollback is needed,
+leave 0017 and the R2 bucket intact; a pre-E1 writer bypasses these caps, so
+quiesce private PUT and history restore routes at ingress before reverting
+to it, while preserving GET and DELETE, or roll forward. Never roll back to
+pre-history writers or reverse migrations to fix capacity.
+
+**Physical readiness:** tracked bytes are not a proof of actual R2 capacity.
+The hourly job advances at most one 1,000-object LIST page of the entire
+dedicated bucket, comparing each observed key/size against tracked and
+uncertain metadata via indexed ID lookups. A revision CAS prevents counting
+overlapping cron pages twice. Sweeps begin at most weekly; totals are
+observations over time, not invoices or an atomic snapshot. Unexpected
+objects/sizes are counted as unmatched (including a possible concurrent
+cleanup); no object is deleted by inventory. The cap fails closed if
+baseline_verified_at is NULL, the latest complete sweep is missing or older
+than 14 days, or either completed or in-progress inventory has unmatched
+objects. It does not subtract the latest observed R2 total from the ledger.
+
+Before enabling the physical ceiling, the authorized operator must block
+new private writes, drain old writers and ambiguous in-flight PUTs, inspect
+actual R2 keys/size against the D1 ledger, complete a clean sweep, and run
+the independent read-only sums below (in staging first):
+
+    SELECT tracked_bytes, uncertain_bytes, baseline_verified_at, inventory_completed_at,
+      inventory_completed_bytes, inventory_completed_unmatched, inventory_unmatched
+    FROM private_storage_budget WHERE id = 1;
+    SELECT COALESCE(SUM(byte_size), 0) FROM private_project_objects;
+    SELECT COALESCE(SUM(byte_size), 0) FROM private_storage_uncertain;
+
+Both independent sums must agree with the corresponding counters.
+Review unknown and late-put risk; the clean sweep alone is insufficient.
+Only with explicit owner authorization and recorded evidence of a verified
+quiesced baseline may an operator set baseline_verified_at to
+CURRENT_TIMESTAMP in the singleton row. This is a manual gate, not
+automatically set by cron. An unmatched or stale sweep blocks further
+configured-cap writes until investigated and a clean sweep completes.
+Uncertain debt is deliberately retained even after normal garbage cleanup;
+do not manually remove it based solely on a LIST observation. A bounded,
+auditable debt reconciliation and operational email expansion are follow-up
+E1 work. The hourly `private.budget_health` and `private.budget_alert` events
+contain only aggregate counts, bytes, readiness and percent (80% threshold),
+not keys, users or contents. Missing inventory is null, never zero.
+No production migration, deployment, write, or mail delivery is authorized.

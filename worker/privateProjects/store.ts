@@ -1,5 +1,6 @@
 import { CREATOR_EXPIRY_SQL } from '../db/creatorEntitlements';
 import type { ProjectAssetRange } from '../../src/cloudProjectBundle';
+import { privateBudgetAdmission, readPrivateBudgets, type PrivateBudgets } from './budgets';
 
 export const FREE_PROJECT_LIMIT = 5;
 export const CREATOR_PROJECT_LIMIT = 50;
@@ -162,7 +163,8 @@ export async function getReservationStatus(db: D1Database, c: ProjectCandidate) 
   return { revisionMatches: revisionMatches === 1, saveAllowed: saveAllowed === 1, usage };
 }
 
-export async function reserveSnapshot(db: D1Database, c: ProjectCandidate): Promise<boolean> {
+export async function reserveSnapshot(db: D1Database, c: ProjectCandidate, budget: PrivateBudgets = readPrivateBudgets({})): Promise<boolean> {
+  const admission = privateBudgetAdmission(budget);
   // Admit one pending upload per account only when tracked garbage is clear.
   // This limits tracked copy-on-write overhead, not physical R2 bytes from
   // late writes after their debt rows were removed (see reconciliation).
@@ -172,7 +174,8 @@ export async function reserveSnapshot(db: D1Database, c: ProjectCandidate): Prom
     SELECT ?5, ?1, ?2, ?3, ?4, ?6, ?7, ?8, 'pending', ?9 FROM limits, usage, reclaim
     WHERE ${SAVE_ALLOWED} AND ${sourceAllowed('?9')}
       AND NOT EXISTS (SELECT 1 FROM private_project_objects WHERE user_id = ?1 AND state IN ('pending', 'garbage'))
-  `).bind(c.userId, c.projectId, c.baseRevision, c.byteSize, c.objectId, c.title, c.digest, JSON.stringify(c.assetIndex), c.sourceRevision ?? null).run();
+      ${admission.sql}
+  `).bind(c.userId, c.projectId, c.baseRevision, c.byteSize, c.objectId, c.title, c.digest, JSON.stringify(c.assetIndex), c.sourceRevision ?? null, ...admission.bindings).run();
   return result.meta.changes === 1;
 }
 

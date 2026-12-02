@@ -4,6 +4,7 @@ import { consumeRateLimit } from '../db/rateLimits';
 import { logError } from '../observability';
 import { cleanupProjectGarbage } from './cleanup';
 import { validateProjectBundle } from './validation';
+import { hasPrivateBudget, privateBudgetRejection, privateBudgetResponse, readPrivateBudgets, readPrivateBudgetUsage, type PrivateBudgetSettings, type PrivateBudgets } from './budgets';
 import {
   abandonSnapshot, commitSnapshot, deleteProject, deleteProjectVersion, getProject, getProjectUsage,
   getProjectVersion, getReservationStatus, listProjects, listProjectVersions,
@@ -30,7 +31,7 @@ async function cleanupOwner(db: D1Database, bucket: R2Bucket, userId: string) {
   }
 }
 
-async function saveProject(request: Request, db: D1Database, bucket: R2Bucket, userId: string, projectId: string): Promise<Response> {
+async function saveProject(request: Request, db: D1Database, bucket: R2Bucket, userId: string, projectId: string, settings: PrivateBudgetSettings): Promise<Response> {
   const baseRevision = revision(request.headers.get('X-Project-Revision'), true);
   if (baseRevision === null || request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/octet-stream') {
     return invalid();
@@ -41,11 +42,11 @@ async function saveProject(request: Request, db: D1Database, bucket: R2Bucket, u
   } catch (error) {
     return bodyErrorResponse(error) ?? invalid();
   }
-  return persistSnapshot(db, bucket, userId, projectId, baseRevision, bytes);
+  return persistSnapshot(db, bucket, userId, projectId, baseRevision, bytes, settings);
 }
 
 async function persistSnapshot(db: D1Database, bucket: R2Bucket, userId: string, projectId: string,
-  baseRevision: number, bytes: Uint8Array, sourceRevision?: number, expectedDigest?: string): Promise<Response> {
+  baseRevision: number, bytes: Uint8Array, settings: PrivateBudgetSettings, sourceRevision?: number, expectedDigest?: string): Promise<Response> {
   let parsed: ReturnType<typeof validateProjectBundle>;
   try {
     parsed = validateProjectBundle(bytes);
@@ -70,13 +71,38 @@ async function persistSnapshot(db: D1Database, bucket: R2Bucket, userId: string,
   };
   const prior = await replay();
   if (prior) return prior;
+  // An exact committed replay needs no new capacity, even during a pause.
+  let budget: PrivateBudgets;
+  try {
+    budget = readPrivateBudgets(settings);
+  } catch (error) {
+    logError('private.budget_config_invalid', error);
+    return privateBudgetResponse('PROJECT_SITE_BUDGET_UNAVAILABLE');
+  }
+  if (budget.paused) return privateBudgetResponse('PROJECT_SITE_WRITE_PAUSED');
   await cleanupOwner(db, bucket, userId);
-  if (!await reserveSnapshot(db, c)) {
+  let reserved: boolean;
+  try {
+    reserved = await reserveSnapshot(db, c, budget);
+  } catch (error) {
+    logError('private.reservation_failed', error);
+    return hasPrivateBudget(budget) ? privateBudgetResponse('PROJECT_SITE_BUDGET_UNAVAILABLE') : unavailable();
+  }
+  if (!reserved) {
     const duplicate = await replay();
     if (duplicate) return duplicate;
     const { revisionMatches, saveAllowed, usage } = await getReservationStatus(db, c);
     if (!revisionMatches) return conflict();
     if (usage.cleanupBytes) return unavailable();
+    if (hasPrivateBudget(budget)) {
+      try {
+        const code = privateBudgetRejection(budget, await readPrivateBudgetUsage(db), c.byteSize);
+        if (code) return privateBudgetResponse(code);
+      } catch (error) {
+        logError('private.budget_read_failed', error);
+        return privateBudgetResponse('PROJECT_SITE_BUDGET_UNAVAILABLE');
+      }
+    }
     // The winning request may have finished before this diagnostic read.
     // If quota now permits the operation, report contention, not exhaustion.
     if (usage.reservedBytes || saveAllowed) return conflict();
@@ -144,7 +170,7 @@ async function readSnapshot(request: Request, db: D1Database, bucket: R2Bucket, 
   return applySecurityHeaders(new Response(object.body, { headers }), { noStore: true });
 }
 
-async function restoreVersion(request: Request, db: D1Database, bucket: R2Bucket, userId: string, id: string, version: number): Promise<Response> {
+async function restoreVersion(request: Request, db: D1Database, bucket: R2Bucket, userId: string, id: string, version: number, settings: PrivateBudgetSettings): Promise<Response> {
   const base = revision(request.headers.get('X-Project-Revision'));
   if (base === null || version >= base) return invalid();
   const checkHead = async (): Promise<Response | null> => {
@@ -176,7 +202,7 @@ async function restoreVersion(request: Request, db: D1Database, bucket: R2Bucket
   if (bytes.byteLength !== source.byte_size) return unavailable();
   // The reserve also checks that this source is still history. Once reserved,
   // deletion is blocked until the CAS commits or abandons the pending copy.
-  return persistSnapshot(db, bucket, userId, id, base, bytes, version, source.digest);
+  return persistSnapshot(db, bucket, userId, id, base, bytes, settings, version, source.digest);
 }
 
 async function mutationLimit(db: D1Database, userId: string): Promise<Response | null> {
@@ -187,7 +213,7 @@ async function mutationLimit(db: D1Database, userId: string): Promise<Response |
   return response;
 }
 
-async function routeVersions(request: Request, db: D1Database, bucket: R2Bucket, userId: string, id: string, path: string[]): Promise<Response> {
+async function routeVersions(request: Request, db: D1Database, bucket: R2Bucket, userId: string, id: string, path: string[], settings: PrivateBudgetSettings): Promise<Response> {
   if (path.length === 2) {
     if (request.method !== 'GET') return methodNotAllowed(['GET']);
     const versions = await listProjectVersions(db, userId, id);
@@ -206,7 +232,7 @@ async function routeVersions(request: Request, db: D1Database, bucket: R2Bucket,
   if (path.length === 4 && path[3] === 'restore') {
     if (request.method !== 'POST') return methodNotAllowed(['POST']);
     const limited = await mutationLimit(db, userId);
-    return limited ?? restoreVersion(request, db, bucket, userId, id, version);
+    return limited ?? restoreVersion(request, db, bucket, userId, id, version, settings);
   }
   if (path.length !== 3) return notFound();
   if (request.method !== 'DELETE') return methodNotAllowed(['DELETE']);
@@ -226,7 +252,7 @@ async function routeVersions(request: Request, db: D1Database, bucket: R2Bucket,
 /** Called only after the existing Clerk verification. No supplied user ID,
  * bucket key, upload URL or public share identifier can authorize a request.
  */
-export async function routePrivateProjects(request: Request, db: D1Database, bucket: R2Bucket, userId: string): Promise<Response> {
+export async function routePrivateProjects(request: Request, db: D1Database, bucket: R2Bucket, userId: string, settings: PrivateBudgetSettings = {}): Promise<Response> {
   const pathname = new URL(request.url).pathname;
   if (pathname === ROOT) {
     if (request.method !== 'GET') return methodNotAllowed(['GET']);
@@ -239,7 +265,7 @@ export async function routePrivateProjects(request: Request, db: D1Database, buc
   const path = pathname.slice(ROOT.length + 1).split('/');
   const [id, action, assetId] = path;
   if (!PROJECT_ID.test(id) || path.length > 5) return notFound();
-  if (action === 'versions') return routeVersions(request, db, bucket, userId, id, path);
+  if (action === 'versions') return routeVersions(request, db, bucket, userId, id, path, settings);
   if (path.length > 3) return notFound();
   if (action === 'snapshot' && path.length === 2) {
     if (request.method !== 'GET') return methodNotAllowed(['GET']);
@@ -257,7 +283,7 @@ export async function routePrivateProjects(request: Request, db: D1Database, buc
   if (request.method !== 'PUT' && request.method !== 'DELETE') return methodNotAllowed(['GET', 'PUT', 'DELETE']);
   const limited = await mutationLimit(db, userId);
   if (limited) return limited;
-  if (request.method === 'PUT') return saveProject(request, db, bucket, userId, id);
+  if (request.method === 'PUT') return saveProject(request, db, bucket, userId, id, settings);
   const expected = revision(request.headers.get('X-Project-Revision'));
   if (expected === null) return invalid();
   const head = await getProject(db, userId, id);

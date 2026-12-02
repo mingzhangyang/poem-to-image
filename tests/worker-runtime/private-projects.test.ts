@@ -4,6 +4,8 @@ import { ensureUser, createPendingStripeOrder, fulfillStripeOrder } from '../../
 import { DEFAULT_POEM_STYLE } from '../../src/poemStyle';
 import type { EditorDraftState } from '../../src/editorDraft/format';
 import { routePrivateProjects } from '../../worker/privateProjects/routes';
+import { readPrivateBudgets, readPrivateBudgetUsage, type PrivateBudgetSettings } from '../../worker/privateProjects/budgets';
+import { advancePrivateInventory } from '../../worker/privateProjects/budgetHealth';
 import {
   abandonSnapshot, commitSnapshot, getProjectUsage, getReservationStatus, reserveSnapshot, snapshotKey,
   type ProjectCandidate,
@@ -54,11 +56,11 @@ function bundle(title = 'Ink', doc = scene(), raw = ONE_PIXEL_PNG) {
   return bytes;
 }
 
-function req(path = '', method = 'GET', bytes?: Uint8Array<ArrayBuffer>, rev?: number, owner = A, bucket = env.PRIVATE_PROJECTS, db = env.DB) {
+function req(path = '', method = 'GET', bytes?: Uint8Array<ArrayBuffer>, rev?: number, owner = A, bucket = env.PRIVATE_PROJECTS, db = env.DB, settings: PrivateBudgetSettings = {}) {
   const headers = new Headers();
   if (bytes) headers.set('content-type', 'application/octet-stream');
   if (rev !== undefined) headers.set('X-Project-Revision', String(rev));
-  return routePrivateProjects(new Request(ROOT + path, { method, headers, body: bytes }), db, bucket, owner);
+  return routePrivateProjects(new Request(ROOT + path, { method, headers, body: bytes }), db, bucket, owner, settings);
 }
 
 async function reset() {
@@ -68,6 +70,13 @@ async function reset() {
     env.DB.prepare('DELETE FROM private_projects'),
     env.DB.prepare('DELETE FROM private_project_objects'),
     env.DB.prepare('DELETE FROM private_project_gc_state'),
+    env.DB.prepare('DELETE FROM private_storage_uncertain'),
+    env.DB.prepare('DELETE FROM private_budget_days'),
+    env.DB.prepare(`UPDATE private_storage_budget SET started_day = date('now'), baseline_verified_at = NULL,
+      inventory_revision = 0, inventory_cursor = NULL, inventory_started_at = NULL, inventory_bytes = 0,
+      inventory_objects = 0, inventory_unmatched = 0, inventory_completed_at = NULL,
+      inventory_completed_bytes = NULL, inventory_completed_objects = NULL, inventory_completed_unmatched = NULL,
+      inventory_previous_bytes = NULL WHERE id = 1`),
     env.DB.prepare('DELETE FROM rate_limits WHERE key IN (?, ?)').bind('private-project:' + A, 'private-project:' + B),
     env.DB.prepare('DELETE FROM credit_transactions WHERE user_id IN (?, ?)').bind(A, B),
     env.DB.prepare('DELETE FROM orders WHERE user_id IN (?, ?)').bind(A, B),
@@ -433,5 +442,89 @@ describe('private projects against D1 and R2', () => {
     await abandonSnapshot(env.DB, current!.snapshot_id);
     expect(await cleanupProjectGarbage(env.DB, env.PRIVATE_PROJECTS, A)).toBe(0);
     expect(await env.PRIVATE_PROJECTS.get(snapshotKey(current!.snapshot_id))).not.toBeNull();
+  });
+});
+
+describe('private site budgets', () => {
+  it('charges only admitted attempts atomically across owners, including failed uploads', async () => {
+    const budget = readPrivateBudgets({ PRIVATE_PROJECT_DAILY_WRITE_LIMIT: '1', PRIVATE_PROJECT_DAILY_WRITE_BYTES: '100' });
+    const a = candidate(crypto.randomUUID(), 60);
+    const b = candidate(crypto.randomUUID(), 60, 0, B);
+    // Migration day cannot reconstruct earlier traffic.
+    expect(await reserveSnapshot(env.DB, a, budget)).toBe(false);
+    await env.DB.prepare("UPDATE private_storage_budget SET started_day = date('now', '-1 day') WHERE id = 1").run();
+    const admitted = await Promise.all([reserveSnapshot(env.DB, a, budget), reserveSnapshot(env.DB, b, budget)]);
+    expect(admitted.filter(Boolean)).toHaveLength(1);
+    const winner = admitted[0] ? a : b;
+    await abandonSnapshot(env.DB, winner.objectId);
+    await cleanupProjectGarbage(env.DB, env.PRIVATE_PROJECTS);
+    const usage = await readPrivateBudgetUsage(env.DB);
+    expect(usage).toMatchObject({ write_attempts: 1, write_bytes: 60, tracked_bytes: 0, uncertain_bytes: 60 });
+    expect(await reserveSnapshot(env.DB, candidate(crypto.randomUUID(), 1), budget)).toBe(false);
+  });
+
+  it('fails a configured physical cap closed before baseline and reserves across accounts', async () => {
+    const budget = readPrivateBudgets({ PRIVATE_PROJECT_TOTAL_STORAGE_BYTES: '100' });
+    const a = candidate(crypto.randomUUID(), 60);
+    const b = candidate(crypto.randomUUID(), 60, 0, B);
+    expect(await reserveSnapshot(env.DB, a, budget)).toBe(false);
+    await advancePrivateInventory(env.DB, env.PRIVATE_PROJECTS);
+    // Simulated authorized attestation after a clean, quiesced staging sweep.
+    await env.DB.prepare('UPDATE private_storage_budget SET baseline_verified_at = CURRENT_TIMESTAMP WHERE id = 1').run();
+    const admitted = await Promise.all([reserveSnapshot(env.DB, a, budget), reserveSnapshot(env.DB, b, budget)]);
+    expect(admitted.filter(Boolean)).toHaveLength(1);
+    expect(await readPrivateBudgetUsage(env.DB)).toMatchObject({ tracked_bytes: 60, physical_ready: 1 });
+    const winner = admitted[0] ? a : b;
+    await commitSnapshot(env.DB, winner);
+    expect(await readPrivateBudgetUsage(env.DB)).toMatchObject({ tracked_bytes: 60 });
+    expect(await reserveSnapshot(env.DB, candidate(crypto.randomUUID(), 41, 0, admitted[0] ? B : A), budget)).toBe(false);
+  });
+
+  it('keeps exact replays, reads and deletion available during a site pause', async () => {
+    const data = bundle();
+    const paused = { PRIVATE_PROJECT_WRITES_PAUSED: 'true' };
+    const configured = (path: string, method: string, bytes?: Uint8Array<ArrayBuffer>, rev?: number) =>
+      req(path, method, bytes, rev, A, env.PRIVATE_PROJECTS, env.DB, paused);
+    expect((await req('/' + PROJECT, 'PUT', data, 0)).status).toBe(201);
+    expect(await (await configured('/' + PROJECT, 'PUT', data, 0)).json()).toMatchObject({ replayed: true });
+    const blocked = await configured('/' + PROJECT, 'PUT', bundle('Blocked'), 1);
+    expect(blocked.status).toBe(503);
+    expect(await blocked.json()).toMatchObject({ code: 'PROJECT_SITE_WRITE_PAUSED' });
+    expect((await configured('/' + PROJECT + '/snapshot?revision=1', 'GET')).status).toBe(200);
+    expect((await configured('/' + PROJECT, 'DELETE', undefined, 1)).status).toBe(200);
+    expect(await readPrivateBudgetUsage(env.DB)).toMatchObject({ tracked_bytes: 0, write_attempts: 1 });
+  });
+
+  it('blocks restore with daily budget and keeps the prior versions readable', async () => {
+    await upgrade();
+    expect((await req('/' + PROJECT, 'PUT', bundle(), 0)).status).toBe(201);
+    expect((await req('/' + PROJECT, 'PUT', bundle('second'), 1)).status).toBe(200);
+    await env.DB.prepare("UPDATE private_storage_budget SET started_day = date('now', '-1 day') WHERE id = 1").run();
+    const response = await req('/' + PROJECT + '/versions/1/restore', 'POST', undefined, 2, A, env.PRIVATE_PROJECTS, env.DB, { PRIVATE_PROJECT_DAILY_WRITE_LIMIT: '2' });
+    expect(response.status).toBe(429);
+    expect(response.headers.get('Retry-After')).not.toBeNull();
+    expect(await response.json()).toMatchObject({ code: 'PROJECT_SITE_DAILY_BUDGET' });
+    expect((await req('/' + PROJECT + '/versions/1/snapshot')).status).toBe(200);
+    expect(await readPrivateBudgetUsage(env.DB)).toMatchObject({ write_attempts: 2 });
+  });
+
+  it('observes unexpected R2 bytes without deleting objects or claiming readiness', async () => {
+    const key = 'snapshots/' + crypto.randomUUID();
+    await env.PRIVATE_PROJECTS.put(key, new Uint8Array(17));
+    await advancePrivateInventory(env.DB, env.PRIVATE_PROJECTS);
+    await env.DB.prepare('UPDATE private_storage_budget SET baseline_verified_at = CURRENT_TIMESTAMP WHERE id = 1').run();
+    expect(await readPrivateBudgetUsage(env.DB)).toMatchObject({
+      inventory_completed_bytes: 17, inventory_completed_unmatched: 1, physical_ready: 0,
+    });
+    expect(await env.PRIVATE_PROJECTS.head(key)).not.toBeNull();
+    expect(await reserveSnapshot(env.DB, candidate(crypto.randomUUID(), 1), readPrivateBudgets({ PRIVATE_PROJECT_TOTAL_STORAGE_BYTES: '100' }))).toBe(false);
+  });
+
+  it('rejects malformed caps before any R2 write and leaves existing local/remote content alone', async () => {
+    const response = await req('/' + PROJECT, 'PUT', bundle(), 0, A, env.PRIVATE_PROJECTS, env.DB, { PRIVATE_PROJECT_DAILY_WRITE_BYTES: '-1' });
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ code: 'PROJECT_SITE_BUDGET_UNAVAILABLE' });
+    expect((await env.PRIVATE_PROJECTS.list()).objects).toHaveLength(0);
+    expect(await readPrivateBudgetUsage(env.DB)).toMatchObject({ write_attempts: 0, tracked_bytes: 0 });
   });
 });

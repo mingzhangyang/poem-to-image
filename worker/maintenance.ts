@@ -5,6 +5,7 @@ import { pruneOrphanedShareAttempts, pruneRevokedShareAssets } from './shares';
 import { REPORT_RETENTION_DAYS } from './gallery';
 import { drainGalleryNotifications } from './galleryNotifications';
 import { maintainPrivateProjects } from './privateProjects/cleanup';
+import { maintainPrivateBudget } from './privateProjects/budgetHealth';
 import { measureLegacyShareBytes } from './shares/measure';
 import { maintainShareBudgets } from './shares/budgetHealth';
 
@@ -43,6 +44,7 @@ export async function runOperationalChecks(env: WorkerEnv): Promise<void> {
   // Hourly lightweight budget guard; full daily/weekly reporting is gated
   // inside the task. Reporting failures cannot suppress reconciliation.
   await maintainShareBudgets(env).catch(error => logError('share.budget_health_failed', error));
+  await maintainPrivateBudget(env).catch(error => logError('private.budget_health_failed', error));
   const fields = { ...health, prunedRateLimits, cleanedShareAssets, cleanedOrphanedAttempts, cleanedPrivateProjectObjects, measuredLegacyShares };
   const hasAlert = health.paidPendingOrders > 0
     || health.reviewItems > 0

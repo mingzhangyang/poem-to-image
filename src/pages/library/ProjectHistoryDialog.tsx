@@ -75,7 +75,7 @@ export function ProjectHistoryDialog({ project, language, makeOwner, onClose, on
       if (!current()) return;
       const code = caught instanceof Error ? caught.message : '';
       setError(code === 'PROJECT_CONFLICT' ? copy.conflict
-        : ['PROJECT_QUOTA_EXCEEDED', 'PROJECT_RATE_LIMITED', 'PROJECT_SIGN_IN_REQUIRED'].includes(code)
+        : ['PROJECT_QUOTA_EXCEEDED', 'PROJECT_SITE_WRITE_PAUSED', 'PROJECT_SITE_DAILY_BUDGET', 'PROJECT_SITE_STORAGE_BUDGET', 'PROJECT_SITE_BUDGET_UNAVAILABLE', 'PROJECT_RATE_LIMITED', 'PROJECT_SIGN_IN_REQUIRED'].includes(code)
           ? cloudErrorText(cloud, caught) : copy.uncertain);
       // The server may have committed the mutation (or another client changed
       // the head). Reconcile the Library even if the dialog is closed now.

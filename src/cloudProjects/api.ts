@@ -73,6 +73,10 @@ async function request(owner: CloudRequestOwner, path: string, init: RequestInit
     if (response.status === 409 && record(failure) && failure.code === 'PROJECT_QUOTA_EXCEEDED') {
       throw new Error('PROJECT_QUOTA_EXCEEDED');
     }
+    if (record(failure) && ((response.status === 429 && failure.code === 'PROJECT_SITE_DAILY_BUDGET')
+      || (response.status === 503 && ['PROJECT_SITE_WRITE_PAUSED', 'PROJECT_SITE_STORAGE_BUDGET', 'PROJECT_SITE_BUDGET_UNAVAILABLE'].includes(String(failure.code))))) {
+      throw new Error(String(failure.code));
+    }
     if (response.status === 409 || response.status === 404) throw new Error('PROJECT_CONFLICT');
     if (response.status === 413) throw new Error('PROJECT_TOO_LARGE');
     if (response.status === 400) throw new Error('INVALID_PROJECT_BUNDLE');
