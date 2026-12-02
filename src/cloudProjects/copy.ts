@@ -6,6 +6,7 @@ interface CloudCopy {
   active: string; working: string; saved: string; earlier: string; confirmOpen: string; confirmCopy: string;
   conflict: string; quota: string; large: string; unsupported: string; invalid: string;
   failed: string; rate: string; signIn: string; pending: string; changed: string;
+  siteLimited: string; siteDaily: string;
 }
 
 // Route-local copy is loaded only by the signed-in cloud editor, not guests.
@@ -19,6 +20,8 @@ export const cloudProjectCopy: Record<Language, CloudCopy> = {
     confirmCopy: 'The previous save may have reached the cloud. Create a separate copy of the current editor anyway?',
     conflict: 'This project changed on another device or is busy. Check the cloud list, retry the exact save, or save a separate copy. Your editor was not replaced.',
     quota: 'Cloud project or storage quota reached. Existing projects are safe.',
+    siteLimited: "Cloud saving is temporarily limited site-wide. Existing projects and your local draft are safe. Continue editing locally and retry later.",
+    siteDaily: "The site-wide daily cloud write budget is reached or being initialized. Your draft is safe. Try again after 00:00 UTC.",
     large: 'This project or an image exceeds the cloud size limit. Reduce its size before saving.',
     unsupported: 'An image format is unsupported for cloud storage. Use PNG, JPEG or WebP.',
     invalid: 'The project data or an image could not be validated. The current editor is unchanged.',
@@ -36,6 +39,8 @@ export const cloudProjectCopy: Record<Language, CloudCopy> = {
     confirmCopy: '上次保存可能已经到达云端。仍要将当前作品另存为独立副本吗？',
     conflict: '作品已在其他设备修改或正在保存。请查看云端列表、重试同一次保存或另存副本。当前编辑内容未被替换。',
     quota: '云端作品数量或存储空间已达上限，已有作品不受影响。', large: '作品或图片超过云端大小限制，请缩小后保存。',
+    siteLimited: "全站云端写入暂时受限。已有作品和本地草稿不受影响，可继续本地创作，稍后重试。",
+    siteDaily: "全站每日云端写入预算已达上限或正在初始化。本地草稿不受影响，请在 UTC 00:00 后重试。",
     unsupported: '图片格式不支持云端存储，请使用 PNG、JPEG 或 WebP。', invalid: '作品数据或图片校验失败，当前编辑内容未改变。',
     failed: '云端服务暂不可用或保存结果未确认，请先查看列表再创建作品。', rate: '请求过于频繁，请稍后重试。', signIn: '请重新登录后继续。',
     pending: '有一次保存尚未确认。重试会发送完全相同的快照；开始新保存前请先查看云端列表。',
@@ -50,6 +55,8 @@ export const cloudProjectCopy: Record<Language, CloudCopy> = {
     confirmCopy: '上次儲存可能已到達雲端。仍要將目前作品另存為獨立副本嗎？',
     conflict: '作品已在其他裝置修改或正在儲存。請查看雲端清單、重試同一次儲存或另存副本。目前編輯內容未被取代。',
     quota: '雲端作品數量或儲存空間已達上限，既有作品不受影響。', large: '作品或圖片超過雲端大小限制，請縮小後儲存。',
+    siteLimited: "全站雲端寫入暫時受限。既有作品和本機草稿不受影響，可繼續本機創作，稍後重試。",
+    siteDaily: "全站每日雲端寫入預算已達上限或正在初始化。本機草稿不受影響，請在 UTC 00:00 後重試。",
     unsupported: '圖片格式不支援雲端儲存，請使用 PNG、JPEG 或 WebP。', invalid: '作品資料或圖片驗證失敗，目前編輯內容未改變。',
     failed: '雲端服務暫時無法使用或儲存結果未確認，請先查看清單再建立作品。', rate: '要求過於頻繁，請稍後重試。', signIn: '請重新登入後繼續。',
     pending: '有一次儲存尚未確認。重試會傳送完全相同的快照；開始新儲存前請先查看雲端清單。',
@@ -64,6 +71,8 @@ export const cloudProjectCopy: Record<Language, CloudCopy> = {
     confirmCopy: '前回の保存が完了している場合があります。別のコピーを作成しますか？',
     conflict: '別の端末で変更されたか保存中です。一覧を確認するか、同じ保存を再試行するか、コピーを保存してください。現在の作品はそのままです。',
     quota: 'クラウド作品数または容量の上限に達しました。既存の作品は保持されます。', large: '作品または画像がサイズ上限を超えています。縮小してください。',
+    siteLimited: "サービス全体でクラウド保存を一時制限しています。既存作品とローカルの下書きは安全です。ローカルで編集を続け、後でもう一度お試しください。",
+    siteDaily: "サービス全体の1日のクラウド書き込み上限に達したか、初期化中です。下書きは安全です。UTC 00:00 以降に再試行してください。",
     unsupported: '非対応の画像形式です。PNG、JPEG、WebP を使用してください。', invalid: '作品データまたは画像の検証に失敗しました。現在の作品は変更されていません。',
     failed: 'クラウドサービスを利用できないか、結果が未確認です。新規保存の前に一覧を確認してください。', rate: 'リクエストが多すぎます。しばらくしてから再試行してください。', signIn: '再ログインしてください。',
     pending: '未確認の保存があります。再試行は同じスナップショットを送ります。新規保存の前に一覧を確認してください。',
@@ -78,6 +87,8 @@ export const cloudProjectCopy: Record<Language, CloudCopy> = {
     confirmCopy: '이전 저장이 이미 완료되었을 수 있습니다. 별도의 사본을 만드시겠습니까?',
     conflict: '다른 기기에서 변경되었거나 저장 중입니다. 목록을 확인하거나 동일한 저장을 재시도하거나 사본을 저장하세요. 현재 작품은 유지됩니다.',
     quota: '클라우드 작품 수 또는 용량 한도에 도달했습니다. 기존 작품은 유지됩니다.', large: '작품이나 이미지가 크기 제한을 초과했습니다. 크기를 줄여 주세요.',
+    siteLimited: "서비스 전체의 클라우드 저장이 일시적으로 제한됩니다. 기존 작품과 로컬 초안은 안전합니다. 로컬에서 계속 편집하고 나중에 다시 시도하세요.",
+    siteDaily: "서비스 전체의 일일 클라우드 쓰기 한도에 도달했거나 초기화 중입니다. 초안은 안전합니다. UTC 00:00 이후 다시 시도하세요.",
     unsupported: '지원하지 않는 이미지 형식입니다. PNG, JPEG 또는 WebP를 사용하세요.', invalid: '작품 데이터 또는 이미지 검증에 실패했습니다. 현재 작품은 유지됩니다.',
     failed: '클라우드 서비스에 연결할 수 없거나 저장 결과가 확인되지 않았습니다. 새 작품을 만들기 전에 목록을 확인하세요.', rate: '요청이 너무 많습니다. 잠시 후 다시 시도하세요.', signIn: '다시 로그인해 주세요.',
     pending: '확인되지 않은 저장이 있습니다. 재시도는 동일한 스냅샷을 보냅니다. 새 저장 전에 목록을 확인하세요.',
@@ -92,6 +103,8 @@ export const cloudProjectCopy: Record<Language, CloudCopy> = {
     confirmCopy: 'El guardado anterior podría haberse completado. ¿Crear una copia independiente?',
     conflict: 'El proyecto cambió en otro dispositivo o está ocupado. Revisa la lista, reintenta el mismo guardado o guarda una copia. Tu obra actual se conserva.',
     quota: 'Se alcanzó el límite de proyectos o almacenamiento. Las obras existentes se conservan.', large: 'El proyecto o una imagen supera el límite de tamaño. Reduce su tamaño.',
+    siteLimited: "El guardado en la nube está limitado temporalmente en todo el servicio. Tus proyectos y borrador local están a salvo. Sigue editando localmente y vuelve a intentarlo más tarde.",
+    siteDaily: "Se ha alcanzado el límite diario de escrituras en la nube del servicio o se está inicializando. Tu borrador está a salvo. Reintenta después de las 00:00 UTC.",
     unsupported: 'Formato de imagen no compatible. Usa PNG, JPEG o WebP.', invalid: 'No se pudo validar el proyecto o una imagen. La obra actual no cambió.',
     failed: 'Servicio no disponible o resultado sin confirmar. Revisa la lista antes de crear otro proyecto.', rate: 'Demasiadas solicitudes. Inténtalo más tarde.', signIn: 'Vuelve a iniciar sesión.',
     pending: 'Hay un guardado sin confirmar. Reintentar envía la misma versión; consulta la lista antes de guardar otro proyecto.',
@@ -106,6 +119,8 @@ export const cloudProjectCopy: Record<Language, CloudCopy> = {
     confirmCopy: 'L’enregistrement précédent a peut-être abouti. Créer une copie indépendante ?',
     conflict: 'Le projet a changé sur un autre appareil ou est occupé. Consultez la liste, réessayez le même enregistrement ou créez une copie. Votre œuvre actuelle est conservée.',
     quota: 'Limite de projets ou de stockage atteinte. Les projets existants sont conservés.', large: 'Le projet ou une image dépasse la taille autorisée. Réduisez sa taille.',
+    siteLimited: "Les enregistrements cloud sont temporairement limités pour tout le service. Vos projets et votre brouillon local sont préservés. Continuez localement et réessayez plus tard.",
+    siteDaily: "Le budget quotidien des écritures cloud du service est atteint ou en cours d’initialisation. Votre brouillon est préservé. Réessayez après 00:00 UTC.",
     unsupported: 'Format d’image non pris en charge. Utilisez PNG, JPEG ou WebP.', invalid: 'Impossible de valider le projet ou une image. L’œuvre actuelle reste inchangée.',
     failed: 'Service indisponible ou résultat non confirmé. Consultez la liste avant de créer un autre projet.', rate: 'Trop de requêtes. Réessayez plus tard.', signIn: 'Reconnectez-vous.',
     pending: 'Un enregistrement reste non confirmé. Réessayer envoie exactement la même version ; consultez la liste avant un nouvel enregistrement.',
@@ -120,6 +135,8 @@ export const cloudProjectCopy: Record<Language, CloudCopy> = {
     confirmCopy: 'Der letzte Speichervorgang kann bereits erfolgt sein. Eine separate Kopie erstellen?',
     conflict: 'Das Projekt wurde auf einem anderen Gerät geändert oder wird gerade gespeichert. Prüfen Sie die Liste, wiederholen Sie denselben Vorgang oder speichern Sie eine Kopie. Das aktuelle Werk bleibt erhalten.',
     quota: 'Projekt- oder Speicherlimit erreicht. Vorhandene Projekte bleiben erhalten.', large: 'Projekt oder Bild überschreitet die Größenbegrenzung. Bitte verkleinern.',
+    siteLimited: "Cloud-Speichern ist dienstweit vorübergehend eingeschränkt. Bestehende Projekte und Ihr lokaler Entwurf sind sicher. Bearbeiten Sie lokal weiter und versuchen Sie es später erneut.",
+    siteDaily: "Das tägliche Cloud-Schreibbudget des Dienstes ist erreicht oder wird initialisiert. Ihr Entwurf ist sicher. Versuchen Sie es nach 00:00 UTC erneut.",
     unsupported: 'Nicht unterstütztes Bildformat. Verwenden Sie PNG, JPEG oder WebP.', invalid: 'Projekt oder Bild konnte nicht geprüft werden. Das aktuelle Werk bleibt unverändert.',
     failed: 'Dienst nicht verfügbar oder Ergebnis unbestätigt. Prüfen Sie vor einem neuen Projekt die Liste.', rate: 'Zu viele Anfragen. Versuchen Sie es später erneut.', signIn: 'Bitte erneut anmelden.',
     pending: 'Ein Speichervorgang ist unbestätigt. Die Wiederholung sendet denselben Stand; prüfen Sie zuerst die Liste.',
@@ -131,6 +148,10 @@ export function cloudErrorText(copy: CloudCopy, error: unknown): string {
   switch (code) {
     case 'PROJECT_CONFLICT': return copy.conflict;
     case 'PROJECT_QUOTA_EXCEEDED': return copy.quota;
+    case 'PROJECT_SITE_DAILY_BUDGET': return copy.siteDaily;
+    case 'PROJECT_SITE_WRITE_PAUSED':
+    case 'PROJECT_SITE_STORAGE_BUDGET':
+    case 'PROJECT_SITE_BUDGET_UNAVAILABLE': return copy.siteLimited;
     case 'PROJECT_TOO_LARGE': return copy.large;
     case 'PROJECT_UNSUPPORTED_ASSET': return copy.unsupported;
     case 'INVALID_PROJECT_BUNDLE':

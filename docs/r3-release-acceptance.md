@@ -156,3 +156,20 @@ account, localized copy and monitoring work; its remaining focus is
 positioning, onboarding, discovery/acquisition, conversion, actual unit
 economics and refund/dispute policy. No new pricing tiers or production
 operations are authorized by this document.
+
+## R3-E1-A additional release gates
+
+- [ ] Block private PUT/restore at ingress and drain older writers before 0017.
+  Confirm the migration and budget-aware Worker with `RETURNING id` reservation
+  handling before reopening writes; preserve GET and DELETE. Rehearse rollback
+  with the write gate maintained.
+- [ ] Verify the three private site caps and independent pause in the Dashboard;
+  Git contains no production caps. Verify migration-day daily warm-up.
+- [ ] Complete a quiesced R2 baseline verification and independent D1 ledger
+  sums per the runbook before enabling the physical limit; missing or
+  unmatched inventory is not zero.
+- [ ] In staging prove cross-account concurrent admission, copy/overwrite/
+  restore, failed PUT traffic, retained debt, exact replay, read/delete and
+  local drafts when paused or at a cap. Confirm eight-language errors.
+- [ ] Confirm hourly aggregate logs and a completed bounded private R2 sweep.
+  E1-B email and debt reconciliation and E1-C payment review remain pending.

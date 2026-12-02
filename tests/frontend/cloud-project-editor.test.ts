@@ -154,3 +154,11 @@ test('cloud project action and conflict/uncertain-save copy are available in eig
     assert.ok(copy.heading && copy.description && copy.conflict && copy.confirmOpen && copy.pending && copy.retry && copy.copy);
   }
 });
+
+test('private site budget messages are distinct from account quotas and recoverable in every locale', () => {
+  for (const copy of Object.values(cloudProjectCopy)) {
+    assert.ok(copy.siteLimited.length > 20);
+    assert.ok(copy.siteDaily.includes('UTC'));
+    assert.notEqual(copy.siteLimited, copy.quota);
+  }
+});

@@ -286,3 +286,16 @@ desktop/mobile Playwright coverage exercise version validation, owner-scoped
 immutable reads, confirmation, conflicts, refresh and detached draft opening.
 
 R3-C1 public-share storage uses separate metadata and the existing ARTWORKS bucket; its count/byte limits, legacy measurement and cleanup do not affect PRIVATE_PROJECTS, version retention or project usage. See [public share quotas](shareable-artwork-links.md#r3-c1-public-share-quotas-staged-rollout).
+
+## R3-E1-A: independent private site limits
+
+All new immutable snapshots (including restore and copy) use the same
+atomic pre-PUT site gate, independently of account quota. The 0017 ledger
+accounts for current, historical, pending and garbage objects, plus
+uncertain late-put debt. Daily attempts/bytes are charged at admission,
+not successful save. No site budget or Creator expiry automatically deletes
+existing works. Exact committed retries and reads/deletes remain available.
+The physical ceiling is fail-closed until a verified R2 baseline and
+fresh, clean inventory; see [operations runbook](operations-runbook.md#r3-e1-a-private-cloud-admission-budgets)
+for configuration, migration and rollback. The initial baseline and real
+production limits require owner approval; code and CI do not prove activation.

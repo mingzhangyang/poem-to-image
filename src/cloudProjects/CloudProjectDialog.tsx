@@ -147,7 +147,7 @@ export function CloudProjectDialog({ language, editorDocument, exportScene, onRe
       setProjects(null);
     } catch (caught) {
       if (owner.isCurrent() && !owner.signal.aborted && caught instanceof Error
-        && ['PROJECT_QUOTA_EXCEEDED', 'PROJECT_TOO_LARGE', 'INVALID_PROJECT_BUNDLE', 'PROJECT_RATE_LIMITED', 'PROJECT_SIGN_IN_REQUIRED'].includes(caught.message)) {
+        && ['PROJECT_QUOTA_EXCEEDED', 'PROJECT_SITE_WRITE_PAUSED', 'PROJECT_SITE_DAILY_BUDGET', 'PROJECT_SITE_STORAGE_BUDGET', 'PROJECT_SITE_BUDGET_UNAVAILABLE', 'PROJECT_TOO_LARGE', 'INVALID_PROJECT_BUNDLE', 'PROJECT_RATE_LIMITED', 'PROJECT_SIGN_IN_REQUIRED'].includes(caught.message)) {
         // These HTTP rejections are definitive for this request; when this
         // was already an uncertain retry, keep its exact bytes for inspection.
         if (!isRetry) setPending(null);

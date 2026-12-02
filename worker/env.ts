@@ -20,6 +20,10 @@ export type WorkerEnv = Omit<Env,
   | 'SHARE_BUDGET_ALERT_PERCENT' | 'SHARE_CLEANUP_ALERT_HOURS'
 > & SecretBindings & {
   PRIVATE_PROJECTS?: R2Bucket;
+  PRIVATE_PROJECT_WRITES_PAUSED?: string;
+  PRIVATE_PROJECT_DAILY_WRITE_LIMIT?: string;
+  PRIVATE_PROJECT_DAILY_WRITE_BYTES?: string;
+  PRIVATE_PROJECT_TOTAL_STORAGE_BYTES?: string;
   /** Production config enables this; staging/compatibility tests may override it. */
   SHARE_QUOTAS_ENABLED?: string;
   SHARE_PUBLISH_PAUSED?: string;

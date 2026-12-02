@@ -446,7 +446,7 @@ async function routeRequest(request: Request, env: WorkerEnv, ctx?: ExecutionCon
       if (!user) return unauthorized();
       if (!env.PRIVATE_PROJECTS) return json({ code: 'PROJECT_STORAGE_UNAVAILABLE', error: 'Private project storage is not configured.' }, 503);
       if (request.method === 'PUT') await ensureUser(env.DB, user.userId, user.email);
-      return routePrivateProjects(request, env.DB, env.PRIVATE_PROJECTS, user.userId);
+      return routePrivateProjects(request, env.DB, env.PRIVATE_PROJECTS, user.userId, env);
     }
 
     // ── Shares owned by the signed-in account ───────────────────────────
