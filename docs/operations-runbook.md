@@ -380,7 +380,9 @@ pre-history writers or reverse migrations to fix capacity.
 The hourly job advances at most one 1,000-object LIST page of the entire
 dedicated bucket, comparing each observed key/size against tracked and
 uncertain metadata via indexed ID lookups. A revision CAS prevents counting
-overlapping cron pages twice. Sweeps begin at most weekly; totals are
+overlapping cron pages twice. Clean sweeps retain the weekly cadence. A
+completed sweep with unmatched objects can start a recovery sweep after a
+six-hour backoff, with the same one-page-per-invocation limit. Totals are
 observations over time, not invoices or an atomic snapshot. Unexpected
 objects/sizes are counted as unmatched (including a possible concurrent
 cleanup); no object is deleted by inventory. The cap fails closed if

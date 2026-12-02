@@ -13,17 +13,26 @@ interface InventoryState {
   inventory_unmatched: number;
   inventory_completed_at: string | null;
   inventory_completed_bytes: number | null;
+  inventory_completed_unmatched: number | null;
 }
 
 // Read the entire dedicated bucket, including unexpected prefixes. The
 // revision CAS prevents duplicate cron deliveries from counting a page twice.
 // A sweep never removes or modifies an R2 object or clears uncertain debt.
 export async function advancePrivateInventory(db: D1Database, bucket: R2Bucket, now = new Date()): Promise<void> {
-  const state = await db.prepare('SELECT inventory_revision, inventory_cursor, inventory_started_at, inventory_bytes, inventory_objects, inventory_unmatched, inventory_completed_at, inventory_completed_bytes FROM private_storage_budget WHERE id = 1')
+  const state = await db.prepare('SELECT inventory_revision, inventory_cursor, inventory_started_at, inventory_bytes, inventory_objects, inventory_unmatched, inventory_completed_at, inventory_completed_bytes, inventory_completed_unmatched FROM private_storage_budget WHERE id = 1')
     .first<InventoryState>();
   if (!state) throw new Error('Private inventory state unavailable');
-  if (!state.inventory_started_at && state.inventory_completed_at
-    && state.inventory_completed_at.slice(0, 10) > new Date(now.getTime() - 7 * 86400_000).toISOString().slice(0, 10)) return;
+  if (!state.inventory_started_at && state.inventory_completed_at) {
+    if (state.inventory_completed_unmatched === 0) {
+      if (state.inventory_completed_at.slice(0, 10) > new Date(now.getTime() - 7 * 86400_000).toISOString().slice(0, 10)) return;
+    } else {
+      // D1 CURRENT_TIMESTAMP is UTC. Back off dirty sweeps for six hours,
+      // but do not leave admission blocked for the ordinary weekly interval.
+      const completedAt = Date.parse(state.inventory_completed_at.replace(' ', 'T') + 'Z');
+      if (now.getTime() - completedAt < 6 * 3600_000) return;
+    }
+  }
   const page = await bucket.list({ limit: 1000, cursor: state.inventory_cursor ?? undefined });
   const ids = page.objects.filter(o => o.key.startsWith(SNAPSHOT_PREFIX) && PROJECT_ID.test(o.key.slice(SNAPSHOT_PREFIX.length)))
     .map(o => o.key.slice(SNAPSHOT_PREFIX.length));

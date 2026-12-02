@@ -520,6 +520,41 @@ describe('private site budgets', () => {
     expect(await reserveSnapshot(env.DB, candidate(crypto.randomUUID(), 1), readPrivateBudgets({ PRIVATE_PROJECT_TOTAL_STORAGE_BYTES: '100' }))).toBe(false);
   });
 
+  it('retries dirty inventory after six hours and restores physical admission only after a clean sweep', async () => {
+    const budget = readPrivateBudgets({ PRIVATE_PROJECT_TOTAL_STORAGE_BYTES: '100' });
+    await advancePrivateInventory(env.DB, env.PRIVATE_PROJECTS);
+    // Simulate the authorized baseline attestation after a clean sweep.
+    await env.DB.prepare('UPDATE private_storage_budget SET baseline_verified_at = CURRENT_TIMESTAMP WHERE id = 1').run();
+    const clean = await readPrivateBudgetUsage(env.DB);
+    expect(clean).toMatchObject({ inventory_completed_unmatched: 0, physical_ready: 1 });
+    const completedTime = (at: string | null) => Date.parse(at!.replace(' ', 'T') + 'Z');
+    const cleanAt = completedTime(clean.inventory_completed_at);
+    const key = snapshotKey(crypto.randomUUID());
+    await env.PRIVATE_PROJECTS.put(key, new Uint8Array(17));
+
+    // Clean sweeps keep their weekly cadence.
+    await advancePrivateInventory(env.DB, env.PRIVATE_PROJECTS, new Date(cleanAt + 6 * 3600_000));
+    expect(await readPrivateBudgetUsage(env.DB)).toMatchObject({ inventory_completed_unmatched: 0, inventory_completed_bytes: 0 });
+    await advancePrivateInventory(env.DB, env.PRIVATE_PROJECTS, new Date(cleanAt + 7 * 86400_000));
+    const dirty = await readPrivateBudgetUsage(env.DB);
+    expect(dirty).toMatchObject({ inventory_completed_unmatched: 1, inventory_completed_bytes: 17, physical_ready: 0 });
+    expect(await reserveSnapshot(env.DB, candidate(crypto.randomUUID(), 1), budget)).toBe(false);
+
+    // Remediate the object, not the inventory counters. The cap stays
+    // closed during backoff, and the next eligible sweep clears the gate.
+    await env.PRIVATE_PROJECTS.delete(key);
+    const dirtyAt = completedTime(dirty.inventory_completed_at);
+    await advancePrivateInventory(env.DB, env.PRIVATE_PROJECTS, new Date(dirtyAt + 6 * 3600_000 - 1));
+    expect(await readPrivateBudgetUsage(env.DB)).toMatchObject({ inventory_completed_unmatched: 1, physical_ready: 0 });
+    expect(await reserveSnapshot(env.DB, candidate(crypto.randomUUID(), 1), budget)).toBe(false);
+
+    await advancePrivateInventory(env.DB, env.PRIVATE_PROJECTS, new Date(dirtyAt + 6 * 3600_000));
+    expect(await readPrivateBudgetUsage(env.DB)).toMatchObject({
+      inventory_completed_bytes: 0, inventory_completed_unmatched: 0, physical_ready: 1,
+    });
+    expect(await reserveSnapshot(env.DB, candidate(crypto.randomUUID(), 1), budget)).toBe(true);
+  });
+
   it('rejects malformed caps before any R2 write and leaves existing local/remote content alone', async () => {
     const response = await req('/' + PROJECT, 'PUT', bundle(), 0, A, env.PRIVATE_PROJECTS, env.DB, { PRIVATE_PROJECT_DAILY_WRITE_BYTES: '-1' });
     expect(response.status).toBe(503);
