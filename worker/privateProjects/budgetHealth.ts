@@ -3,7 +3,7 @@ import type { WorkerEnv } from '../env';
 import { logError, logInfo } from '../observability';
 import { SNAPSHOT_PREFIX } from './store';
 import { readPrivateBudgets, readPrivateBudgetUsage, type PrivateBudgets } from './budgets';
-import { capturePrivateDaily, maintainPrivateAlerts, PRIVATE_ALERT, type PrivateDailySnapshot } from './operations';
+import { capturePrivateDaily, maintainPrivateAlerts, PRIVATE_ALERT } from './operations';
 
 interface InventoryState {
   inventory_revision: number;
@@ -90,9 +90,8 @@ export async function maintainPrivateBudget(env: WorkerEnv, now = new Date()): P
     logError('private.budget_config_invalid', error);
   }
   let usage = await readPrivateBudgetUsage(env.DB);
-  let daily: PrivateDailySnapshot | null = null;
   try {
-    daily = await capturePrivateDaily(env.DB, usage.day, now);
+    const daily = await capturePrivateDaily(env.DB, usage.day, now);
     if (daily?.ledger_mismatch) {
       mask |= PRIVATE_ALERT.ledgerMismatch;
       // The audit trigger may just have invalidated baseline readiness.
