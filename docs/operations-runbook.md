@@ -304,3 +304,7 @@ continue bookkeeping. Do not roll back schema or delete public objects.
 If share_storage_budget is missing or the independent audit reports a
 mismatch, pause new shares, investigate and reconcile metadata in a reviewed
 maintenance window; do not overwrite live counters concurrently.
+
+## R3-D release acceptance
+
+Follow [R3-D release acceptance](r3-release-acceptance.md) for the compatibility-first order, explicit staging/production checks, read-only HTTP probe and aggregate D1 audit. A green CI or successful public readiness response does not prove that private R2 is inaccessible publicly, caps are configured, or mail is delivered. No new deployment automation or remote mutation is introduced.
