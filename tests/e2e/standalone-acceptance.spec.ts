@@ -33,11 +33,11 @@ test('saved Chinese language applies to the policy chrome, body, About and Accou
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
 });
 
-test('English policy fallback keeps the saved Spanish language on page chrome', async ({ page }) => {
+test('saved Spanish language applies to the policy chrome and body', async ({ page }) => {
   await setInterfaceLanguage(page, 'es');
   await page.goto('/privacy');
-  await expectPolicyLanguage(page, 'es', 'en');
-  await expect(page.getByRole('heading', { name: 'Privacy Policy', exact: true })).toBeVisible();
+  await expectPolicyLanguage(page, 'es', 'es');
+  await expect(page.getByRole('heading', { name: 'Política de privacidad', exact: true })).toBeVisible();
   await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveCount(8);
 });
 
