@@ -16,6 +16,8 @@ import type { LibraryView } from './libraryCollectionModel';
 import { readLibraryView, writeLibraryView } from './useLibraryNavigation';
 import { PrivateProjectThumbnail } from './PrivateProjectThumbnail';
 import { historyCopy } from '../../cloudProjects/historyCopy';
+import { workCopy } from '../../cloudProjects/workCopy';
+import { noteCloudProjectDeletion } from '../../editorDraftStore';
 
 const ProjectHistoryDialog = lazy(async () => ({ default: (await import('./ProjectHistoryDialog')).ProjectHistoryDialog }));
 
@@ -32,7 +34,7 @@ export function PrivateLibrary({ language, accountId }: { language: Language; ac
   const [confirming, setConfirming] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [removed, setRemoved] = useState<ReadonlySet<string>>(() => new Set());
-  const [notice, setNotice] = useState<'deleted' | 'failed' | 'conflict' | null>(null);
+  const [notice, setNotice] = useState<'deleted' | 'failed' | 'conflict' | 'localFailed' | null>(null);
   const deletion = useRef<AbortController | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -53,12 +55,23 @@ export function PrivateLibrary({ language, accountId }: { language: Language; ac
     try {
       // Preserve the displayed revision even after an uncertain result. A
       // conflict is not permission to delete a different, newer snapshot.
+      // Persist uncertainty before dispatch, so even a lost DELETE response
+      // cannot leave the matching browser draft falsely marked Saved.
+      await noteCloudProjectDeletion(accountId, project.id, project.revision, false);
       await deleteCloudProject(owner, project);
+      let persisted = true;
+      try {
+        await noteCloudProjectDeletion(accountId, project.id, project.revision, true);
+      } catch {
+        // The remote deletion succeeded; the preflight marker still protects
+        // the retained draft from being treated as clean.
+        persisted = false;
+      }
       if (!current() || controller.signal.aborted) return;
       setRemoved(previous => new Set([...previous, project.id]));
       setConfirming(null);
       setActions(null);
-      setNotice('deleted');
+      setNotice(persisted ? 'deleted' : 'localFailed');
       headingRef.current?.focus({ preventScroll: true });
       void usage.refetch();
     } catch (error) {
@@ -112,7 +125,8 @@ export function PrivateLibrary({ language, accountId }: { language: Language; ac
         </div>
       </div>
       {notice && <p role={notice === 'deleted' ? 'status' : 'alert'} className={notice === 'deleted' ? 'text-sm text-(--app-brand)' : 'text-sm text-red-700'}>
-        {notice === 'deleted' ? copy.deleted : notice === 'conflict' ? copy.deleteConflict : copy.deleteFailed}
+        {notice === 'deleted' ? copy.deleted : notice === 'conflict' ? copy.deleteConflict
+          : notice === 'localFailed' ? workCopy[language].localFailed : copy.deleteFailed}
       </p>}
       {projects.loading ? <p role="status" className="text-sm text-(--app-muted)">{gallery.loading}</p>
         : projects.error ? <p role="alert" className="text-sm text-red-700">{copy.loadFailed}</p>

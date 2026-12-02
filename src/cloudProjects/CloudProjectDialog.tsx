@@ -141,15 +141,15 @@ export function CloudProjectDialog({
           title, bytes, document: captured,
         };
       }
-      // A first PUT is preceded by a durable provisional ID. A reload
-      // cannot allocate a duplicate when an acknowledgement was lost.
+      // Every PUT must first durably invalidate the old clean snapshot. Undo
+      // during an in-flight update must not resurrect Saved after reload.
+      // The provisional ID also prevents duplicate first creates.
       setPending(attempt);
-      if (attempt.baseRevision === 0) {
-        if (!await onBind({ accountId, id: attempt.id, revision: 0, title: attempt.title }, null)) {
-          throw 'LOCAL_DRAFT_FAILED';
-        }
-        api.requireCloudOwner(owner);
+      if (!await onBind({ accountId, id: attempt.id, revision: attempt.baseRevision,
+        title: attempt.title, uncertain: true }, null)) {
+        throw 'LOCAL_DRAFT_FAILED';
       }
+      api.requireCloudOwner(owner);
       let project;
       try {
         project = await api.putCloudProject(owner, attempt);
@@ -215,7 +215,7 @@ export function CloudProjectDialog({
     });
   };
 
-  const label = busy ? labels.saving : clean ? labels.saved : error || pending || active?.revision === 0
+  const label = busy ? labels.saving : clean ? labels.saved : error || pending || active?.uncertain || active?.revision === 0
     ? labels.retry : active ? copy.update : labels.save;
   const buttonClass = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold sm:text-sm';
   const saveButton = (onClick?: () => void) => (

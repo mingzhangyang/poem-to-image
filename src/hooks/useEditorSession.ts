@@ -190,7 +190,8 @@ export function useEditorSession(
   });
   const workBinding = useStructuralMemo(workState.target ? {
     ...workState.target,
-    clean: workState.target.revision > 0 && workState.saved !== null && isDeepEqual(workState.saved, editorDocument),
+    clean: !workState.target.uncertain && !workState.target.deleted
+      && workState.target.revision > 0 && workState.saved !== null && isDeepEqual(workState.saved, editorDocument),
   } : null);
   // Scene and identity are persisted in the same optimistic IndexedDB write.
   const localDocument = useStructuralMemo<LocalEditorDraftState>({

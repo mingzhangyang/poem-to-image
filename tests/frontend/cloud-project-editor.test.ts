@@ -174,6 +174,13 @@ test('local work association is validated, account-scoped and excluded from the 
   assert.equal(draftTargetForAccount(binding, null), null);
   assert.deepEqual(draftTargetForAccount(binding, 'owner-a'), binding);
   assert.equal(readDraftWorkBinding({ ...binding, revision: 0 })?.clean, false);
+  const uncertain = readDraftWorkBinding({ ...binding, uncertain: true });
+  assert.equal(uncertain?.clean, false);
+  assert.equal(uncertain?.uncertain, true);
+  const deleted = readDraftWorkBinding({ ...binding, deleted: true });
+  assert.equal(deleted?.clean, false);
+  assert.equal(deleted?.deleted, true);
+  assert.equal(draftTargetForAccount(deleted, 'owner-a'), null);
   assert.equal(readDraftWorkBinding({ ...binding, id: 'invalid' }), null);
   assert.equal(readDraftWorkBinding({ ...binding, revision: -1 }), null);
   const doc: LocalEditorDraftState = { ...fixture(false), work: binding };

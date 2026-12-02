@@ -60,6 +60,64 @@ test('signed-out editing never starts cloud project requests', async ({ page }) 
   expect(requests).toBe(0);
 });
 
+test('lost update acknowledgement after Undo never reloads as Saved', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.addInitScript(() => {
+    (window as Window & { __INKPOEM_DEV_TEST_ACCOUNT?: unknown }).__INKPOEM_DEV_TEST_ACCOUNT = {
+      userId: 'cloud-editor-test', token: 'private-test-token',
+    };
+  });
+  let remote: CloudProject | undefined;
+  let remoteTitle = '';
+  const bases: number[] = [];
+  let finishUpdate = () => {};
+  const acknowledgement = new Promise<void>(resolve => { finishUpdate = resolve; });
+  await page.route(/\/api\/me\/projects(?:\/|$)/, async route => {
+    const request = route.request();
+    if (request.method() !== 'PUT') return route.fulfill({ status: 404, json: {} });
+    const base = Number(request.headers()['x-project-revision']);
+    bases.push(base);
+    if (base !== (remote?.revision ?? 0)) return route.fulfill({ status: 409, json: { code: 'PROJECT_CONFLICT' } });
+    const bytes = request.postDataBuffer()!;
+    const { manifest, assetIndex } = parseProjectBundle(new Uint8Array(bytes));
+    remoteTitle = manifest.document.poem.title;
+    remote = { id: new URL(request.url()).pathname.split('/').at(-1)!, title: manifest.title,
+      revision: base + 1, byteSize: bytes.length, createdAt: '2026-12-01T12:00:00Z',
+      updatedAt: '2026-12-01T12:00:00Z', hasThumbnail: Boolean(assetIndex.thumbnail) };
+    if (base === 1) {
+      await acknowledgement;
+      return route.fulfill({ status: 503, json: {} });
+    }
+    return route.fulfill({ json: { project: remote, replayed: false } });
+  });
+  await page.goto('/');
+  await editTitle(page, 'Acknowledged A');
+  await page.getByRole('button', { name: 'Save work', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeDisabled({ timeout: 25_000 });
+  await expect.poll(async () => (await readDraft(page))?.scene.work?.clean).toBe(true);
+  await editTitle(page, 'Committed B');
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  try {
+    await expect.poll(() => bases.length).toBe(2);
+    expect(remoteTitle).toBe('Committed B');
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect.poll(async () => (await readDraft(page))?.scene.poem.title).toBe('Acknowledged A');
+    await expect.poll(async () => (await readDraft(page))?.scene.work).toMatchObject({ revision: 1, clean: false, uncertain: true });
+  } finally { finishUpdate(); }
+  const retry = page.getByRole('button', { name: 'Retry save', exact: true });
+  await expect(retry).toBeEnabled({ timeout: 25_000 });
+  await page.reload();
+  await expect(retry).toBeEnabled();
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  const confirm = page.getByRole('dialog', { name: 'Start a new work?' });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await retry.click();
+  await expect(page.getByRole('dialog', { name: 'Cloud projects', exact: true })).toContainText('changed on another device', { timeout: 25_000 });
+  expect(bases).toEqual([0, 1, 1]);
+  expect(remoteTitle).toBe('Committed B');
+});
+
 test('direct save, exact retry, conflict copy, reload identity and new-work boundary', async ({ page }, testInfo) => {
   test.setTimeout(150_000);
   await page.addInitScript(() => {

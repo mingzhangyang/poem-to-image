@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { CloudProject } from '../../src/cloudProjects/api';
 import { encodeProjectSnapshot } from '../../src/cloudProjects/codec';
+import { parseProjectBundle } from '../../src/cloudProjectBundle';
 import type { EditorDraftState } from '../../src/editorDraft/format';
 import { DEFAULT_POEM_STYLE } from '../../src/poemStyle';
 import { readDraft } from './helpers/readDraft';
@@ -58,7 +59,7 @@ async function signIn(page: Page, dismissOnboarding = true) {
   await page.route('**/api/templates', route => route.fulfill({ json: { templates: [] } }));
 }
 
-async function mockProjects(page: Page) {
+async function mockProjects(page: Page, failInitialDelete = true) {
   const image = new Blob([new Uint8Array(PNG)], { type: 'image/png' });
   const bytes = await encodeProjectSnapshot(fixture(), 'Quiet project', new Map([[ASSET, image]]), image);
   const projects: CloudProject[] = [{
@@ -70,7 +71,7 @@ async function mockProjects(page: Page) {
     createdAt: now, updatedAt: now, hasThumbnail: false,
   }))];
   const calls: { method: string; path: string; revision: string | undefined }[] = [];
-  let failDelete = true;
+  let failDelete = failInitialDelete;
   let failRestore = false;
   let malformedHistoryAcknowledgement = false;
   let history = [{ ...projects[0], revision: 5, isCurrent: false }, { ...projects[0], revision: 3, isCurrent: false }];
@@ -94,6 +95,16 @@ async function mockProjects(page: Page) {
     const [, id, action, asset] = path.split('/');
     const index = projects.findIndex(project => project.id === id);
     const project = projects[index];
+    if (request.method() === 'PUT') {
+      expect(index).toBe(-1);
+      expect(request.headers()['x-project-revision']).toBe('0');
+      const uploaded = request.postDataBuffer()!;
+      const { manifest, assetIndex } = parseProjectBundle(new Uint8Array(uploaded));
+      const created = { id, title: manifest.title, revision: 1, byteSize: uploaded.length,
+        createdAt: now, updatedAt: now, hasThumbnail: Boolean(assetIndex.thumbnail) };
+      projects.push(created);
+      return route.fulfill({ status: 201, json: { project: created, replayed: false } });
+    }
     if (!project) return route.fulfill({ status: 404, json: {} });
     if (action === 'versions' && id === ID) {
       const parts = path.split('/');
@@ -265,6 +276,52 @@ test('continue editing confirms local replacement, rejects wrong revision, and o
   await page.reload();
   await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeDisabled();
   expect(server.calls.filter(call => call.method === 'PUT')).toHaveLength(0);
+});
+
+test('deleting the bound project detaches only that draft, preserves assets and permits a new save', async ({ page }) => {
+  test.setTimeout(60_000);
+  await signIn(page);
+  const server = await mockProjects(page, false);
+  await page.goto('/library?tab=private');
+  await page.getByRole('button', { name: 'Continue editing: Quiet project', exact: true }).click();
+  const cloud = page.getByRole('dialog', { name: 'Cloud projects', exact: true });
+  await cloud.getByRole('button', { name: 'Open', exact: true }).click();
+  const saved = page.getByRole('button', { name: 'Saved', exact: true });
+  await expect(saved).toBeDisabled();
+  await expect.poll(async () => (await readDraft(page))?.scene.work?.clean).toBe(true);
+  const asset = (await readDraft(page))?.scene.background.backgroundImage;
+  expect(asset).toMatch(/^draft-asset:/);
+  const remove = async (title: string) => {
+    await page.getByRole('button', { name: 'Artwork actions: ' + title }).click();
+    await page.getByRole('button', { name: 'Delete cloud project', exact: true }).click();
+    await page.getByRole('button', { name: 'Confirm deletion' }).click();
+    await expect(page.getByText('Cloud project deleted.', { exact: true })).toBeVisible();
+  };
+  await page.goBack();
+  await remove('Other private project 1');
+  await page.getByRole('link', { name: 'Create artwork', exact: true }).click();
+  await expect(saved).toBeDisabled();
+  await page.goBack();
+  await remove('Quiet project');
+  await page.getByRole('link', { name: 'Create artwork', exact: true }).click();
+  const save = page.getByRole('button', { name: 'Save work', exact: true });
+  await expect(save).toBeEnabled();
+  await expect.poll(async () => (await readDraft(page))?.scene.work).toMatchObject({ id: ID, clean: false, deleted: true });
+  await expect.poll(async () => (await readDraft(page))?.scene.background.backgroundImage).toBe(asset);
+  await page.reload();
+  await expect(save).toBeEnabled();
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  const confirm = page.getByRole('dialog', { name: 'Start a new work?' });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole('button', { name: 'Cancel', exact: true }).click();
+  expect((await readDraft(page))?.scene.poem.title).toBe('Restored private poem');
+  await save.click();
+  await expect(saved).toBeDisabled({ timeout: 25_000 });
+  await expect.poll(async () => (await readDraft(page))?.scene.work?.clean).toBe(true);
+  const binding = (await readDraft(page))?.scene.work;
+  expect(binding?.id).not.toBe(ID);
+  expect(binding?.revision).toBe(1);
+  expect(server.calls.filter(call => call.method === 'PUT').map(call => [call.path, call.revision])).toEqual([['/' + binding?.id, '0']]);
 });
 
 test('first editor visit restores onboarding after cancelled or stale Library handoff', async ({ page }) => {

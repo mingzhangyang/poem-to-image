@@ -158,8 +158,9 @@ before release. No production provisioning is performed by this code change.
   sizes produce an explicit error; they are not silently stripped/resized.
 - The account-scoped cloud ID, base revision, title and clean flag live in
   the local IndexedDB draft transaction; metadata is excluded from cloud
-  bundles and the legacy artwork mirror. A new ID is persisted before its
-  first PUT. Reloading or navigating retains the target; another account
+  bundles and the legacy artwork mirror. Before every PUT, the target and
+  uncertainty are durably recorded, even when undo returns to the previous
+  acknowledged scene. Reloading or navigating retains the target; another account
   cannot use it. Exact bytes of an uncertain request are retried within the
   mounted account session. After reload the same ID/base revision is used;
   if exact replay is impossible, a conflict requires explicit Library
@@ -175,7 +176,10 @@ before release. No production provisioning is performed by this code change.
   pending background and logo changes. No automatic account-scoping or erasure
   of the existing browser-local draft on sign-out.
 - History and deletion remain in Library. Historical opens stay detached
-  local copies until explicitly saved. The new controls and the exceptional
+  local copies until explicitly saved. An account/project-scoped local deletion
+  marker guards the matching draft before DELETE and detaches its binding on
+  acknowledgement, without deleting the scene or assets. It remains protected
+  by New and a subsequent Save creates a fresh project ID. The controls and exceptional
   confirmation/error dialogs support all eight app languages.
 
 ## R2-C Library and account contract
