@@ -29,7 +29,7 @@ export async function capturePrivateDaily(db: D1Database, day: string, now = new
         COUNT(CASE WHEN state = 'pending' THEN 1 END) AS pending_count,
         COUNT(CASE WHEN state = 'garbage' THEN 1 END) AS garbage_count,
         COUNT(CASE WHEN state = 'pending' AND created_at <= datetime('now', '-1 hour') THEN 1 END) AS stale_pending,
-        COUNT(CASE WHEN state = 'garbage' AND created_at <= datetime('now', '-24 hours') THEN 1 END) AS stale_garbage
+        COUNT(CASE WHEN state = 'garbage' AND garbage_since <= datetime('now', '-24 hours') THEN 1 END) AS stale_garbage
       FROM private_project_objects
     ), debt AS (
       SELECT COALESCE(SUM(byte_size), 0) AS bytes, COUNT(*) AS n,
@@ -66,7 +66,7 @@ export const PRIVATE_ALERT = {
 } as const;
 
 // The existing fixed recipient/binding only. One accepted message per UTC
-// day; durable unsent days retry hourly, oldest first, one send per invocation.
+// day; durable unsent days retry hourly, oldest first, one attempt per UTC hour.
 export async function maintainPrivateAlerts(env: WorkerEnv, day: string, mask: number): Promise<void> {
   if (env.PRIVATE_PROJECT_BUDGET_ALERT_EMAIL === 'false' || !env.GALLERY_REVIEW_EMAIL) return;
   if (mask) await env.DB.prepare(`
@@ -82,9 +82,10 @@ export async function maintainPrivateAlerts(env: WorkerEnv, day: string, mask: n
   const lease = crypto.randomUUID();
   const row = await env.DB.prepare(`
     UPDATE private_budget_alerts SET lease_token = ?, lease_until = datetime('now', '+10 minutes')
-    WHERE day = (SELECT day FROM private_budget_alerts WHERE sent_at IS NULL
-      AND (lease_until IS NULL OR lease_until <= CURRENT_TIMESTAMP) ORDER BY day LIMIT 1)
+    WHERE day = (SELECT day FROM private_budget_alerts WHERE sent_at IS NULL ORDER BY day LIMIT 1)
       AND sent_at IS NULL AND (lease_until IS NULL OR lease_until <= CURRENT_TIMESTAMP)
+      AND NOT EXISTS (SELECT 1 FROM private_alert_dispatch
+        WHERE id = 1 AND utc_hour >= strftime('%Y-%m-%dT%H', 'now'))
     RETURNING day, reason_mask
   `).bind(lease).first<{ day: string; reason_mask: number }>();
   if (!row) return;
@@ -96,13 +97,13 @@ export async function maintainPrivateAlerts(env: WorkerEnv, day: string, mask: n
         + '\nReview private.budget_health and private.daily_audit in Workers Logs. Aggregate application indicators, not provider bills.',
     });
     if (!result?.messageId?.trim()) throw new Error('Missing email message ID');
-    // Do not mark a newly accumulated reason as delivered by an older message.
+    // Later reasons remain in logs; acknowledge provider acceptance by lease ownership.
     const changed = await env.DB.prepare(`
       UPDATE private_budget_alerts SET sent_at = CURRENT_TIMESTAMP, lease_until = NULL, lease_token = NULL
-      WHERE day = ? AND lease_token = ? AND reason_mask = ?
+      WHERE day = ? AND lease_token = ? AND sent_at IS NULL
       RETURNING day
-    `).bind(row.day, lease, row.reason_mask).first();
-    if (!changed) throw new Error('Private alert changed during delivery');
+    `).bind(row.day, lease).first();
+    if (!changed) throw new Error('Private alert lease lost during delivery');
     logInfo('private.budget_email_sent', { day: row.day });
   } catch (error) {
     logError('private.budget_email_failed', error, { day: row.day });

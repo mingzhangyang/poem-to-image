@@ -63,12 +63,97 @@ describe('R3-E1-B aggregate reporting and guarded debt release', () => {
     await maintainPrivateAlerts(config, '2000-01-02', 0);
     expect(messages).toHaveLength(1);
     await env.DB.prepare("UPDATE private_budget_alerts SET lease_until = datetime('now', '-1 minute') WHERE day = ?").bind(day).run();
+    await env.DB.prepare("UPDATE private_alert_dispatch SET utc_hour = strftime('%Y-%m-%dT%H', 'now', '-1 hour') WHERE id = 1").run();
     await Promise.all([maintainPrivateAlerts(config, '2000-01-02', 0), maintainPrivateAlerts(config, '2000-01-02', 0)]);
     expect(messages).toHaveLength(2);
     expect(messages[1]).toContain('ledgerMismatch');
     expect(await env.DB.prepare('SELECT sent_at FROM private_budget_alerts WHERE day = ?').bind(day).first()).toMatchObject({ sent_at: expect.any(String) });
     await maintainPrivateAlerts(config, '2000-01-02', 0);
     expect(messages).toHaveLength(2);
+  });
+
+  it('acknowledges an accepted alert even when a new reason arrives during delivery', async () => {
+    const day = '2000-01-03';
+    let start!: () => void;
+    let finish!: () => void;
+    const started = new Promise<void>(resolve => { start = resolve; });
+    const hold = new Promise<void>(resolve => { finish = resolve; });
+    const messages: string[] = [];
+    const config = { ...env, PRIVATE_PROJECT_BUDGET_ALERT_EMAIL: 'true',
+      GALLERY_EMAIL_FROM: 'gallery@inkpoem.com', GALLERY_EMAIL_TO: 'ops@example.test',
+      GALLERY_REVIEW_EMAIL: { send: async (m: { text: string }) => {
+        messages.push(m.text); if (messages.length === 1) { start(); await hold; } return { messageId: 'accepted' };
+      } },
+    } as unknown as WorkerEnv;
+    const first = maintainPrivateAlerts(config, day, PRIVATE_ALERT.dailyCount);
+    try {
+      await Promise.race([started, first.then(() => { throw new Error('No dispatch'); })]);
+      await maintainPrivateAlerts(config, day, PRIVATE_ALERT.ledgerMismatch);
+      expect(messages).toHaveLength(1);
+    } finally {
+      finish();
+      await first;
+    }
+    expect(await env.DB.prepare('SELECT reason_mask, sent_at FROM private_budget_alerts WHERE day = ?').bind(day).first())
+      .toMatchObject({ reason_mask: PRIVATE_ALERT.dailyCount | PRIVATE_ALERT.ledgerMismatch, sent_at: expect.any(String) });
+    await env.DB.prepare("UPDATE private_alert_dispatch SET utc_hour = strftime('%Y-%m-%dT%H', 'now', '-1 hour') WHERE id = 1").run();
+    await maintainPrivateAlerts(config, day, 0);
+    expect(messages).toHaveLength(1);
+  });
+
+  it('claims only the oldest backlog day once per UTC hour across overlapping and sequential calls', async () => {
+    const oldest = '2000-02-01', next = '2000-02-02';
+    await env.DB.batch([oldest, next].map(day => env.DB.prepare(
+      'INSERT INTO private_budget_alerts(day, reason_mask) VALUES (?, ?)').bind(day, PRIVATE_ALERT.storage)));
+    let start!: () => void;
+    let finish!: () => void;
+    const started = new Promise<void>(resolve => { start = resolve; });
+    const hold = new Promise<void>(resolve => { finish = resolve; });
+    const messages: string[] = [];
+    const config = { ...env, PRIVATE_PROJECT_BUDGET_ALERT_EMAIL: 'true',
+      GALLERY_EMAIL_FROM: 'gallery@inkpoem.com', GALLERY_EMAIL_TO: 'ops@example.test',
+      GALLERY_REVIEW_EMAIL: { send: async (m: { text: string }) => {
+        messages.push(m.text); if (messages.length === 1) { start(); await hold; } return { messageId: 'accepted' };
+      } },
+    } as unknown as WorkerEnv;
+    const first = maintainPrivateAlerts(config, next, 0);
+    try {
+      await Promise.race([started, first.then(() => { throw new Error('No dispatch'); })]);
+      await maintainPrivateAlerts(config, next, 0);
+      expect(messages).toHaveLength(1);
+      expect(messages[0]).toContain(oldest);
+    } finally {
+      finish();
+      await first;
+    }
+    await maintainPrivateAlerts(config, next, 0);
+    expect(messages).toHaveLength(1);
+    // Pruning an old accepted day must not reset the current-hour gate.
+    await env.DB.prepare('DELETE FROM private_budget_alerts WHERE day = ?').bind(oldest).run();
+    await maintainPrivateAlerts(config, next, 0);
+    expect(messages).toHaveLength(1);
+    await env.DB.prepare("UPDATE private_alert_dispatch SET utc_hour = strftime('%Y-%m-%dT%H', 'now', '-1 hour') WHERE id = 1").run();
+    await maintainPrivateAlerts(config, next, 0);
+    expect(messages).toHaveLength(2);
+    expect(messages[1]).toContain(next);
+  });
+
+  it('measures stale garbage from queue entry, including legacy writer transitions', async () => {
+    const owner = 'cleanup-age-' + crypto.randomUUID();
+    await ensureUser(env.DB, owner, 'cleanup@example.test');
+    const fresh = crypto.randomUUID(), stale = crypto.randomUUID();
+    for (const id of [fresh, stale]) {
+      await env.DB.prepare(`INSERT INTO private_project_objects(id,user_id,project_id,base_revision,title,byte_size,digest,asset_index,state,created_at)
+        VALUES (?,?,?,0,'',1,'','{}','history',datetime('now','-7 days'))`).bind(id, owner, crypto.randomUUID()).run();
+      await env.DB.prepare("UPDATE private_project_objects SET state = 'garbage' WHERE id = ?").bind(id).run();
+    }
+    await env.DB.prepare("UPDATE private_project_objects SET garbage_since = datetime('now','-25 hours') WHERE id = ?").bind(stale).run();
+    // Repeated retirement/metadata cleanup must not restart the clock.
+    await env.DB.prepare("UPDATE private_project_objects SET state = 'garbage', title = '' WHERE id = ?").bind(stale).run();
+    const { day } = (await env.DB.prepare("SELECT date('now') AS day").first<{ day: string }>())!;
+    await env.DB.prepare('DELETE FROM private_ops_daily WHERE day = ?').bind(day).run();
+    expect(await capturePrivateDaily(env.DB, day, new Date(day + 'T09:00:00Z')))
+      .toMatchObject({ garbage_count: 2, stale_garbage: 1 });
   });
 
   it('requires exact debt, no references or pending writers, and records immutable release without refunding traffic', async () => {

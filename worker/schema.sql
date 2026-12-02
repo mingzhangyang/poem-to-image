@@ -247,7 +247,8 @@ CREATE TABLE IF NOT EXISTS private_project_objects (
   state TEXT NOT NULL CHECK (state IN ('pending', 'current', 'history', 'garbage')),
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   retain_history INTEGER CHECK (retain_history IN (0, 1)),
-  restored_from_revision INTEGER CHECK (restored_from_revision > 0)
+  restored_from_revision INTEGER CHECK (restored_from_revision > 0),
+  garbage_since TEXT
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_private_project_pending_owner
   ON private_project_objects(user_id) WHERE state = 'pending';
@@ -488,6 +489,18 @@ BEGIN
 END;
 
 -- R3-E1-B: daily audit, durable aggregate alerts, operator debt release.
+-- Record entry into the cleanup queue without changing snapshot creation time.
+CREATE TRIGGER IF NOT EXISTS private_ops_garbage_insert
+AFTER INSERT ON private_project_objects WHEN NEW.state = 'garbage'
+BEGIN
+  UPDATE private_project_objects SET garbage_since = CURRENT_TIMESTAMP WHERE id = NEW.id;
+END;
+CREATE TRIGGER IF NOT EXISTS private_ops_garbage_retire
+AFTER UPDATE OF state ON private_project_objects
+WHEN OLD.state <> 'garbage' AND NEW.state = 'garbage'
+BEGIN
+  UPDATE private_project_objects SET garbage_since = CURRENT_TIMESTAMP WHERE id = NEW.id;
+END;
 -- Additive only; no trigger changes to the existing 0017 reservation writer.
 CREATE TABLE IF NOT EXISTS private_ops_daily (
   day TEXT PRIMARY KEY,
@@ -515,6 +528,19 @@ CREATE TABLE IF NOT EXISTS private_budget_alerts (
 );
 CREATE INDEX IF NOT EXISTS idx_private_budget_alerts_unsent
   ON private_budget_alerts(day) WHERE sent_at IS NULL;
+-- The singleton slot survives alert pruning and is consumed by the same
+-- atomic statement that claims a day. Failed attempts retry in a later hour.
+CREATE TABLE IF NOT EXISTS private_alert_dispatch (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  utc_hour TEXT NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS private_alert_dispatch_claim
+AFTER UPDATE OF lease_token ON private_budget_alerts
+WHEN NEW.lease_token IS NOT NULL AND NEW.lease_token IS NOT OLD.lease_token
+BEGIN
+  INSERT OR REPLACE INTO private_alert_dispatch(id, utc_hour)
+  VALUES (1, strftime('%Y-%m-%dT%H', 'now'));
+END;
 
 -- Audit evidence references an operator-owned restricted record, never an
 -- email address, object content, or raw provider response. The debt key is

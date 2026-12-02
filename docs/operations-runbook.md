@@ -431,7 +431,9 @@ unquiesced. No production operations are authorized here.
 
 - The existing hourly cron keeps bounded R2 inventory and indexed day/ledger
   checks. After 09:00 UTC, one daily D1 aggregate records current/history,
-  pending/garbage/uncertain counts and bytes, stale pending (1h) and debt (24h),
+  pending/garbage/uncertain counts and bytes, stale pending (1h), cleanup queue
+  age (24h from retirement; pre-existing garbage starts a 24h grace period
+  at migration) and debt (24h),
   and independent sums against both counters. Drift invalidates the physical
   baseline in the same transaction. Re-attestation requires investigation,
   not merely a later good scan. Failed daily audits retry next hour.
@@ -441,8 +443,10 @@ unquiesced. No production operations are authorized here.
   `PRIVATE_PROJECT_BUDGET_ALERT_EMAIL=false` disables private alert email
   independently (default enabled when the binding exists). One accepted
   message per UTC day; later reasons remain in logs. Unsent alerts survive
-  midnight and retry oldest eligible day first, one send per hour. Lease and
-  reason-mask CAS protect overlapping invocations; provider acceptance plus
+  midnight and retry the oldest unsent day first, at most one dispatch attempt
+  per UTC hour across invocations. The durable shared hour slot and per-day
+  lease are claimed atomically; a successful acceptance is acknowledged by
+  lease token even if new reasons arrived during delivery. Provider acceptance plus
   lost D1 acknowledgment can duplicate delivery. Check Email Service Activity
   for actual receipt, not just sent_at. No raw R2 keys, email addresses,
   user IDs, content, Stripe identifiers or error strings appear in the body.
