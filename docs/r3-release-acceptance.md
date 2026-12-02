@@ -1,0 +1,150 @@
+# R3-D: release acceptance and operational handoff
+
+Status at baseline (2026-12-01): R1–R3 implementation PRs #101–#109 and
+compatibility PR #110 are merged; #109 and #110 PR CI succeeded. Baseline
+main: 63fae63cb7c098c9a57fb0b4568450ff2b93d73b. No open PR at review start.
+This is **not** evidence of deployment. Production read-only HTTP probes
+could not obtain a response in the authoring environment (DNS failure);
+no production outage is inferred. Cloudflare deployment versions, migration
+history, dashboard variables, R2 access and mail activity were not available.
+No production database, objects, configuration, payment or email was changed.
+
+## 1. Compatibility-first release (blocking)
+
+Use the [operations runbook](operations-runbook.md#required-compatibility-release-before-migration-0014)
+and a separately configured staging environment with test-mode Clerk/Stripe.
+Record deployed versions and D1 recovery bookmark before any approved change.
+Do not apply a migration automatically as part of this check.
+
+- [ ] Confirm 0011 private project schema and 0012 version schema were deployed
+  using their documented private-write quiescence and rollback requirements.
+- [ ] Confirm schema 0013 and the #110 compatibility Worker
+  (main merge 5f6f0ae6997207188f0906fe54fe0318e5f41075) were deployed and
+  verified on all production traffic **before** 0014. Record the version ID.
+  If 0014 is already applied, verify that no incompatible old Worker remains.
+  If ordering cannot be established, stop further migration/deployment and
+  investigate; an approved new-public-upload maintenance window is the fallback.
+- [ ] Test #110 against migrated staging schema and current main against
+  0014–0016. After approval, apply missing migrations in order and deploy the
+  verified build. Roll back only to a version compatible with the installed
+  schema and private history; never roll back to the original pre-0014 code
+  or reverse migrations/delete R2 to recover.
+- [ ] Verify current main CI (typecheck, lint, unit, Worker, build budget,
+  dry-run, audits and browser shards). Dry-run is not a real deploy.
+
+For authorized **read-only** inventory, use the explicit config:
+
+```sh
+npx wrangler versions list --config wrangler.jsonc
+npx wrangler d1 migrations list DB --remote --config wrangler.jsonc
+npx wrangler d1 time-travel info poem-to-image --remote --config wrangler.jsonc
+npx wrangler d1 execute DB --remote --config wrangler.jsonc --file worker/queries/r3-release-audit.sql
+```
+
+Run the audit only after 0011–0016 are installed. Use staging config and
+its own database name for staging. Expect one ledger row and all four ledger
+deltas zero. Unknown sizes are not zero; wait for measurement/cleanup and
+investigate stale attempts before enabling a physical cap. Weekly records
+are expected only after an eligible completed week. Compare daily snapshot
+freshness with 09:00 UTC and cron invocation logs. This SQL is read-only and
+returns aggregate counts/timestamps, not user metadata.
+
+## 2. Read-only HTTP release probe
+
+```sh
+npm run release:check -- https://inkpoem.com off
+# AFTER explicit authorized activation:
+npm run release:check -- https://inkpoem.com on
+# Staging: substitute its actual HTTPS origin.
+```
+
+Explicitly supply the origin and expected switch, never default to production.
+The probe verifies JSON status/shape/no-store, sharing readiness, policy,
+Gallery, packages, raw pricing metadata, protected routes returning 401,
+and invalid authorization failing closed. It reports status and fixed
+diagnostic text, not response payloads. Network, timeouts and redirects are
+inconclusive and exit nonzero. No publishing, account provisioning, object
+download, checkout, migration or configuration change is attempted.
+
+For authenticated checks, use a disposable **existing** test account with a
+short-lived Clerk token supplied privately via the environment variable
+INKPOEM_RELEASE_TEST_TOKEN (not a command-line argument or pasted into a
+chat/issue/log). Pass `free` or `creator` as the third argument, run once per
+tier, then unset the token. Never send a production token to staging or an
+untrusted origin. This checks template entitlement, private listing/usage
+and account share listing/usage, including over-limit response shapes.
+It does not fetch private images, mutate a project, or prove R2 privacy.
+Without a token authenticated checks are explicitly skipped, not passed.
+
+- [ ] Public checks pass on staging and production.
+- [ ] Authenticated read-only checks pass for free and Creator test accounts.
+- [ ] Record actual deployment ID/date and sanitized results for both origins.
+
+## 3. Storage, safety and configuration (operator evidence)
+
+- [ ] PRIVATE_PROJECTS binding targets a dedicated bucket; disable r2.dev
+  and public custom domains, and verify access only through authenticated
+  Worker requests. ARTWORKS uses the intended separate bucket.
+- [ ] Confirm Clerk issuer/authorized parties and runtime secrets (presence,
+  not values), Stripe environment and email binding. No secrets in evidence.
+- [ ] Confirm C2 clients and the new Worker are deployed before switching
+  SHARE_QUOTAS_ENABLED to true. Verify the expected state via the probe.
+- [ ] Confirm site caps in the Dashboard, including total/day/anonymous
+  count and byte limits. Repository defaults are unset, not actual caps.
+  Choose limits from observed traffic and costs with owner approval; allow
+  a complete UTC day after migration and resolve unknown physical entries.
+  Validate emergency pause and rollback in staging before activation.
+- [ ] Confirm existing edge rules protect publishing/auth endpoints without
+  blocking read/revoke/export/private access; avoid Turnstile until justified.
+- [ ] Check Workers logs, D1/R2/Clerk provider usage and real invoices
+  separately. Do not treat internal counters as actual bill amounts.
+
+## 4. Staging end-to-end acceptance (approved disposable fixtures)
+
+Use two distinct test accounts; do not use live user works or live charges.
+Record pass/fail and clean up only the disposable fixtures created for this
+test. CI covers isolated cases but does not replace this exercise.
+
+- [ ] Signed-out create/export/direct share remain free; anonymous link
+  default/only 7d; old permanent anonymous fixture remains readable/revocable.
+- [ ] Free and Creator account share defaults/limits, Gallery eligibility,
+  repeat/replay, quota refusal, unchanged existing over-limit links.
+- [ ] Concurrent uploads and failed writes do not over-admit; physical debt
+  is retained until deletion; site pause leaves existing links readable.
+- [ ] Save, open on another device, restore/delete an old version, revision
+  conflict, detached historical copy; account B cannot access A's project,
+  assets or versions. Inspect private response no-store.
+- [ ] Stripe test-mode purchase, webhook replay, expiry and existing balance;
+  verify exactly one fulfilled topup and the Creator benefit. Refund/dispute
+  automation remains out of scope; approve a documented manual policy before
+  paid promotion. Never use real card payments for this test.
+- [ ] Desktop/mobile and eight languages: pricing leads with storage/share
+  rights; Account/Library present independent usage; feedback is accessible
+  while signed out. Test mobile image export.
+- [ ] Validate legacy share URL/card/removal capability and Gallery moderation.
+
+## 5. Mail and maintenance
+
+- [ ] Hourly maintenance and cheap threshold checks are running; full
+  `share.budget_health` appears daily after 09:00 UTC, without hourly full scans.
+- [ ] Enable budget alert email if approved and verify a staging alert
+  without intentionally exhausting production budget. Confirm actual receipt,
+  not only `sent_at` or accepted message ID.
+- [ ] Weekly summary uses the existing gallery sender and configured recipient
+  contact@orangely.xyz, enabled unless SHARE_WEEKLY_SUMMARY_EMAIL=false.
+  Confirm the next eligible weekly report and Email Service Activity.
+- [ ] Send a harmless manually approved test to contact@inkpoem.com, confirm
+  forwarding/receipt and reply path. This is distinct from outgoing ops mail.
+
+## 6. Sign-off and R4 handoff
+
+All checkboxes above require operator evidence. Attach date, environment,
+version ID, sanitized status codes/aggregate counts and receipt confirmation
+to the release record; no user data or credentials. If any blocking item is
+unverified, R3-D remains open even if the release-check script exits zero.
+In particular, do not advertise activated capacity enforcement before
+verifying the runtime flag and caps. R4 can reuse the completed pricing,
+account, localized copy and monitoring work; its remaining focus is
+positioning, onboarding, discovery/acquisition, conversion, actual unit
+economics and refund/dispute policy. No new pricing tiers or production
+operations are authorized by this document.
