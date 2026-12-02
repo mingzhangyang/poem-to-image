@@ -299,3 +299,12 @@ The physical ceiling is fail-closed until a verified R2 baseline and
 fresh, clean inventory; see [operations runbook](operations-runbook.md#r3-e1-a-private-cloud-admission-budgets)
 for configuration, migration and rollback. The initial baseline and real
 production limits require owner approval; code and CI do not prove activation.
+
+## R3-E1-B: operations audit and debt release
+
+Daily private ledger snapshots check all object states and uncertain debt;
+a mismatch invalidates physical readiness. Weekly aggregate reporting and
+leased private alerts use the existing email service. Uncertain debt is
+never released automatically: migration 0018 adds a guarded, immutable
+operator release audit, requiring write quiescence, confirmed R2 deletion,
+no references and fresh baseline verification. See the [runbook](operations-runbook.md#r3-e1-b-operating-metrics-private-alerts-and-debt-review).

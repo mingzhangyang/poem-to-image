@@ -2,6 +2,7 @@ import type { WorkerEnv } from '../env';
 import { logError, logInfo } from '../observability';
 import type { ShareHealth } from './budgetHealth';
 import type { BudgetUsage, ShareBudgets } from './budgets';
+import { weeklyBusinessLines, weeklyPrivateBudgetLines } from './businessReport';
 
 const DAY_MS = 86400_000;
 
@@ -102,6 +103,16 @@ async function weeklyBody(env: WorkerEnv, config: ShareBudgets, u: BudgetUsage, 
     SELECT inventory_completed_at, inventory_completed_bytes, inventory_completed_objects
     FROM share_storage_budget WHERE id = 1
   `).first<{ inventory_completed_at: string | null; inventory_completed_bytes: number | null; inventory_completed_objects: number | null }>();
+  // An unavailable new section must not suppress the existing operations email.
+  // Do not present a failed aggregate as zero, or log raw database errors.
+  const business = await weeklyBusinessLines(env.DB, start, end).catch(error => {
+    logError('ops.weekly_business_failed', error);
+    return ['ACCOUNTS, CREATOR, BILLING AND AI — aggregate unavailable'];
+  });
+  const privateBudget = await weeklyPrivateBudgetLines(env, start, end).catch(error => {
+    logError('ops.weekly_private_budget_failed', error);
+    return ['PRIVATE STORAGE BUDGET — aggregate unavailable'];
+  });
   const knownPhysical = u.published_bytes + u.attempt_bytes;
   const anonymous = health.anonymousLive, free = health.freeLive, creator = health.creatorLive;
   const total = anonymous + free + creator;
@@ -141,6 +152,10 @@ async function weeklyBody(env: WorkerEnv, config: ShareBudgets, u: BudgetUsage, 
     'Active private projects now: ' + privateUsage.active,
     'Current and history bytes: ' + byteText(privateUsage.used),
     'Pending / cleanup: ' + byteText(privateUsage.pending) + ' / ' + byteText(privateUsage.garbage),
+    '',
+    ...business,
+    '',
+    ...privateBudget,
     '',
     'PUBLICATION OUTCOME SAMPLE — completed week',
     'Uniform 10% best-effort sample of POSTs reaching the publish handler; not a full request census. Auth/edge rejections are outside this sample.',

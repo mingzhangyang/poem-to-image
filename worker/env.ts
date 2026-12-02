@@ -24,6 +24,8 @@ export type WorkerEnv = Omit<Env,
   PRIVATE_PROJECT_DAILY_WRITE_LIMIT?: string;
   PRIVATE_PROJECT_DAILY_WRITE_BYTES?: string;
   PRIVATE_PROJECT_TOTAL_STORAGE_BYTES?: string;
+  /** Defaults to enabled with the existing mail binding; false opts out independently of public alerts. */
+  PRIVATE_PROJECT_BUDGET_ALERT_EMAIL?: string;
   /** Production config enables this; staging/compatibility tests may override it. */
   SHARE_QUOTAS_ENABLED?: string;
   SHARE_PUBLISH_PAUSED?: string;
