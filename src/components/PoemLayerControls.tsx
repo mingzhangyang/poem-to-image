@@ -1,9 +1,20 @@
 import { useId } from 'react';
 import { AlignCenter, AlignLeft, AlignRight } from 'lucide-react';
-import type { ContentSectionProps, FontWeight, PoemLayerStyle, PoemSectionPlacement, TextAlign, TranslateFn } from '../types';
+import type { ContentSectionProps, FontWeight, PoemLayerStyle, PoemSectionPlacement, TextAlign, TranslateFn, TypographySectionProps, WritingMode } from '../types';
+import { getPoemSectionFontSize, getPoemSectionGapValue } from '../poemContent';
+import { normalizeVerticalBlockCount, normalizeVerticalBlockGap } from '../poemStyle';
+import { resolvePoemColumns, resolvePoemLineGap } from '../typographySpacing';
+import { SpacingSlider, TextSpacingControls } from './TextSpacingControls';
 
 interface LayerControlCardProps {
   title: string;
+  writingMode: WritingMode;
+  fontSize: number;
+  verticalCharacterGap?: number;
+  verticalLineGap: number;
+  showLineGap: boolean;
+  onVerticalCharacterGapChange: (value: number) => void;
+  onVerticalLineGapChange: (value: number) => void;
   scale?: number;
   fontWeight?: FontWeight | 'inherit';
   opacity?: number;
@@ -26,6 +37,13 @@ interface LayerControlCardProps {
 
 function LayerControlCard({
   title,
+  writingMode,
+  fontSize,
+  verticalCharacterGap,
+  verticalLineGap,
+  showLineGap,
+  onVerticalCharacterGapChange,
+  onVerticalLineGapChange,
   scale,
   fontWeight,
   opacity,
@@ -116,54 +134,34 @@ function LayerControlCard({
           </div>
         ) : null}
 
-        {lineHeight !== undefined && onLineHeightChange ? (
-          <div>
-            <label htmlFor={`${controlId}-line-height`} className="mb-1 block text-xs text-(--app-accent-600)">
-              {t('lineHeight')} ({lineHeight.toFixed(2)})
-            </label>
-            <input
-              id={`${controlId}-line-height`}
-              type="range"
-              min="0.85"
-              max="3"
-              step="0.05"
-              value={lineHeight}
-              aria-valuetext={lineHeight.toFixed(2)}
-              onChange={(event) => onLineHeightChange(Number(event.target.value))}
-              className="app-range"
-            />
-          </div>
-        ) : null}
-
-        {letterSpacing !== undefined && onLetterSpacingChange ? (
-          <div>
-            <label htmlFor={`${controlId}-letter-spacing`} className="mb-1 block text-xs text-(--app-accent-600)">
-              {t('letterSpacing')} ({letterSpacing}px)
-            </label>
-            <input
-              id={`${controlId}-letter-spacing`}
-              type="range"
-              min="-8"
-              max="20"
-              step="1"
-              value={letterSpacing}
-              aria-valuetext={`${letterSpacing}px`}
-              onChange={(event) => onLetterSpacingChange(Number(event.target.value))}
-              className="app-range"
-            />
-          </div>
+        {lineHeight !== undefined && letterSpacing !== undefined && onLineHeightChange && onLetterSpacingChange ? (
+          <TextSpacingControls
+            t={t}
+            writingMode={writingMode}
+            fontSize={fontSize}
+            lineHeight={lineHeight}
+            letterSpacing={letterSpacing}
+            verticalCharacterGap={verticalCharacterGap}
+            verticalLineGap={verticalLineGap}
+            showLineGap={showLineGap}
+            onLineHeightChange={onLineHeightChange}
+            onLetterSpacingChange={onLetterSpacingChange}
+            onVerticalCharacterGapChange={onVerticalCharacterGapChange}
+            onVerticalLineGapChange={onVerticalLineGapChange}
+          />
         ) : null}
 
         {bodyGap !== undefined && onBodyGapChange ? (
           <div>
             <label htmlFor={`${controlId}-section-gap`} className="mb-1 block text-xs text-(--app-accent-600)">
-              {t('sectionGap')} ({bodyGap}px)
+              {t('sectionSpacingTowardBody')} ({bodyGap}px)
             </label>
             <input
               id={`${controlId}-section-gap`}
               type="range"
+              aria-label={t('sectionSpacingTowardBody')}
               min="0"
-              max="120"
+              max={Math.max(240, Math.ceil(bodyGap))}
               step="1"
               value={bodyGap}
               aria-valuetext={`${bodyGap}px`}
@@ -173,7 +171,7 @@ function LayerControlCard({
           </div>
         ) : null}
 
-        {align !== undefined && onAlignChange ? (
+        {writingMode === 'horizontal-tb' && align !== undefined && onAlignChange ? (
           <div>
             <label className="mb-1.5 block text-xs text-(--app-accent-500)">{t('alignment')}</label>
             <div className="app-segment flex p-1 rounded-lg">
@@ -223,7 +221,32 @@ function LayerControlCard({
 
 export type PoemStyleScope = 'title' | 'author' | 'body' | 'source';
 
-export function PoemLayerControls({ t, content, scope }: { t: TranslateFn; content: Pick<ContentSectionProps, 'poemStyle' | 'onPoemStyleChange'>; scope: PoemStyleScope }) {
+export function PoemLayerControls({ t, content, scope, typography }: {
+  t: TranslateFn;
+  content: Pick<ContentSectionProps, 'poem' | 'poemStyle' | 'onPoemStyleChange'>;
+  scope: PoemStyleScope;
+  typography: Pick<TypographySectionProps, 'writingMode' | 'fontSize' | 'columns' | 'columnGap'>;
+}) {
+  const { writingMode, fontSize, columns, columnGap } = typography;
+  const style = content.poemStyle;
+  const isVertical = writingMode === 'vertical-rl';
+  const sectionText = scope === 'source' ? content.poem.sourceNote : content.poem[scope];
+  const sharedSpacing = {
+    writingMode,
+    fontSize: getPoemSectionFontSize(scope, fontSize, style, writingMode),
+    verticalCharacterGap: style[`${scope}VerticalCharacterGap`],
+    verticalLineGap: resolvePoemLineGap(style, scope, writingMode, columnGap),
+    showLineGap: !isVertical || scope === 'body' || sectionText.trim().includes('\n'),
+    onVerticalCharacterGapChange: (value: number) => content.onPoemStyleChange({ [`${scope}VerticalCharacterGap`]: value }),
+    onVerticalLineGapChange: (value: number) => content.onPoemStyleChange({ [`${scope}VerticalLineGap`]: value }),
+  };
+  const sectionGap = (key: Exclude<PoemStyleScope, 'body'>) => getPoemSectionGapValue({
+    poem: content.poem, poemStyle: style, writingMode, fontSize, columnGap,
+  }, key);
+  const bodyColumns = resolvePoemColumns(style, writingMode, columns);
+  const bodyColumnGap = resolvePoemLineGap(style, 'body', writingMode, columnGap);
+  const blocks = normalizeVerticalBlockCount(style.bodyVerticalBlocks);
+  const blockGap = normalizeVerticalBlockGap(style.bodyVerticalBlockGap);
   const titlePlacementOptions = [
     { value: 'before-body' as const, label: t('positionBeforeBody') },
     { value: 'after-body' as const, label: t('positionAfterBody') },
@@ -243,6 +266,7 @@ export function PoemLayerControls({ t, content, scope }: { t: TranslateFn; conte
     <div className="space-y-4">
       {(scope === 'title') && (
         <LayerControlCard
+          {...sharedSpacing}
           title={t('poemTitle')}
           scale={content.poemStyle.titleScale}
           fontWeight={content.poemStyle.titleFontWeight ?? 'inherit'}
@@ -252,12 +276,12 @@ export function PoemLayerControls({ t, content, scope }: { t: TranslateFn; conte
           onOpacityChange={(value) => content.onPoemStyleChange({ titleOpacity: value })}
           lineHeight={content.poemStyle.titleLineHeight}
           letterSpacing={content.poemStyle.titleLetterSpacing}
-          bodyGap={content.poemStyle.titleBodyGap}
+          bodyGap={sectionGap('title')}
           align={content.poemStyle.titleAlign}
           placement={content.poemStyle.titlePlacement}
           onLineHeightChange={(value) => content.onPoemStyleChange({ titleLineHeight: value })}
           onLetterSpacingChange={(value) => content.onPoemStyleChange({ titleLetterSpacing: value })}
-          onBodyGapChange={(value) => content.onPoemStyleChange({ titleBodyGap: value })}
+          onBodyGapChange={(value) => content.onPoemStyleChange({ titleSectionGap: value })}
           onAlignChange={(value) => content.onPoemStyleChange({ titleAlign: value })}
           onPlacementChange={(value) => content.onPoemStyleChange({ titlePlacement: value as 'before-body' | 'after-body' })}
           placementOptions={titlePlacementOptions}
@@ -266,6 +290,7 @@ export function PoemLayerControls({ t, content, scope }: { t: TranslateFn; conte
       )}
       {(scope === 'body') && (
         <LayerControlCard
+          {...sharedSpacing}
           title={t('poemBody')}
           scale={content.poemStyle.bodyScale}
           fontWeight={content.poemStyle.bodyFontWeight ?? 'inherit'}
@@ -280,8 +305,31 @@ export function PoemLayerControls({ t, content, scope }: { t: TranslateFn; conte
           t={t}
         />
       )}
+      {scope === 'body' && (
+        <div className="rounded-xl border border-[rgba(34,48,52,0.08)] bg-[rgba(255,253,249,0.9)] p-4 space-y-3">
+          <h4 className="text-sm font-semibold text-(--app-ink)">{t('layout')}</h4>
+          {isVertical ? (
+            <>
+              <SpacingSlider label={t('verticalBlockCount')} value={blocks} min={1} max={4}
+                onChange={value => content.onPoemStyleChange({ bodyVerticalBlocks: value })} />
+              {blocks > 1 && <SpacingSlider label={t('verticalBlockGap')} value={blockGap} min={0} max={200} unit="px"
+                onChange={value => content.onPoemStyleChange({ bodyVerticalBlockGap: value })} />}
+              {!sectionText.trim().includes('\n') && <SpacingSlider label={t('verticalSingleLineColumns')} value={bodyColumns} min={1} max={4}
+                onChange={value => content.onPoemStyleChange({ bodyVerticalColumns: value })} />}
+            </>
+          ) : (
+            <>
+              <SpacingSlider label={t('columns')} value={bodyColumns} min={1} max={4}
+                onChange={value => content.onPoemStyleChange({ bodyHorizontalColumns: value })} />
+              {bodyColumns > 1 && <SpacingSlider label={t('columnGap')} value={bodyColumnGap} min={0} max={200} unit="px"
+                onChange={value => content.onPoemStyleChange({ bodyHorizontalColumnGap: value })} />}
+            </>
+          )}
+        </div>
+      )}
       {(scope === 'author') && (
         <LayerControlCard
+          {...sharedSpacing}
           title={t('poemAuthor')}
           scale={content.poemStyle.authorScale}
           fontWeight={content.poemStyle.authorFontWeight ?? 'inherit'}
@@ -291,12 +339,12 @@ export function PoemLayerControls({ t, content, scope }: { t: TranslateFn; conte
           onOpacityChange={(value) => content.onPoemStyleChange({ authorOpacity: value })}
           lineHeight={content.poemStyle.authorLineHeight}
           letterSpacing={content.poemStyle.authorLetterSpacing}
-          bodyGap={content.poemStyle.authorBodyGap}
+          bodyGap={sectionGap('author')}
           align={content.poemStyle.authorAlign}
           placement={content.poemStyle.authorPlacement}
           onLineHeightChange={(value) => content.onPoemStyleChange({ authorLineHeight: value })}
           onLetterSpacingChange={(value) => content.onPoemStyleChange({ authorLetterSpacing: value })}
-          onBodyGapChange={(value) => content.onPoemStyleChange({ authorBodyGap: value })}
+          onBodyGapChange={(value) => content.onPoemStyleChange({ authorSectionGap: value })}
           onAlignChange={(value) => content.onPoemStyleChange({ authorAlign: value })}
           onPlacementChange={(value) => content.onPoemStyleChange({ authorPlacement: value as PoemLayerStyle['authorPlacement'] })}
           placementOptions={authorPlacementOptions}
@@ -305,13 +353,14 @@ export function PoemLayerControls({ t, content, scope }: { t: TranslateFn; conte
       )}
       {(scope === 'source') && (
         <LayerControlCard
+          {...sharedSpacing}
           title={t('poemSource')}
           scale={content.poemStyle.sourceScale}
           fontWeight={content.poemStyle.sourceFontWeight ?? 'inherit'}
           opacity={content.poemStyle.sourceOpacity}
           lineHeight={content.poemStyle.sourceLineHeight}
           letterSpacing={content.poemStyle.sourceLetterSpacing}
-          bodyGap={content.poemStyle.sourceGap}
+          bodyGap={sectionGap('source')}
           align={content.poemStyle.sourceAlign}
           placement={content.poemStyle.sourcePlacement}
           onScaleChange={(value) => content.onPoemStyleChange({ sourceScale: value })}
@@ -319,7 +368,7 @@ export function PoemLayerControls({ t, content, scope }: { t: TranslateFn; conte
           onOpacityChange={(value) => content.onPoemStyleChange({ sourceOpacity: value })}
           onLineHeightChange={(value) => content.onPoemStyleChange({ sourceLineHeight: value })}
           onLetterSpacingChange={(value) => content.onPoemStyleChange({ sourceLetterSpacing: value })}
-          onBodyGapChange={(value) => content.onPoemStyleChange({ sourceGap: value })}
+          onBodyGapChange={(value) => content.onPoemStyleChange({ sourceSectionGap: value })}
           onAlignChange={(value) => content.onPoemStyleChange({ sourceAlign: value })}
           onPlacementChange={(value) => content.onPoemStyleChange({ sourcePlacement: value as PoemSectionPlacement })}
           placementOptions={sourcePlacementOptions}

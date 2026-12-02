@@ -153,6 +153,32 @@ test('curly Chinese quotes use vertical corner glyphs and rotate source glyphs a
   }
 });
 
+test('short standalone numbers use one upright cell and preserve source text', () => {
+  const text = '十四行诗·第18首';
+  const items = glyphs(text, 1, 32, 4, 1.5);
+  assert.equal(items.map(item => item.text).join(''), text);
+  const index = items.findIndex(item => item.text === '18');
+  assert.ok(index > 0);
+  const item = items[index];
+  assert.equal(item.renderText, '18');
+  assert.equal(item.rotation, 0);
+  assert.equal(item.sideways, false);
+  assert.equal(item.letterSpacing, 0);
+  assert.ok(item.scaleX !== undefined && item.scaleX > 0 && item.scaleX <= 1);
+  assert.ok(item.width <= 32);
+  assert.equal(item.y - items[index - 1].y, 52);
+  assert.equal(items[index + 1].y - item.y, 52);
+  for (const token of ['8', '123', '１８']) {
+    const run = glyphs('第' + token + '首').find(item => item.text === token)!;
+    assert.equal(run.rotation, 0);
+    assert.ok(run.width <= 30);
+  }
+  for (const token of ['2026', 'A18', '3.14']) {
+    assert.equal(glyphs('第' + token + '首').find(item => item.text === token)?.rotation, 90);
+  }
+  assert.ok(splitVerticalColumns(text, 4).some(column => column.includes('18')));
+});
+
 test('Latin, numeric runs, punctuation and spacing remain finite and in reading order', () => {
   const items = glyphs('春A12夏，秋2026。', 1, 32, 6, 1.8);
   assert.ok(items.some(item => item.sideways && item.rotation === 90));

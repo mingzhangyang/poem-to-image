@@ -53,13 +53,13 @@ export const TextLayoutBlock = forwardRef<HTMLDivElement, TextLayoutBlockProps>(
               data-original-char={item.text}
               x={item.startX}
               y={item.baselineY}
-              transform={`translate(${item.x} ${item.y}) rotate(${item.rotation})`}
+              transform={`translate(${item.x} ${item.y}) rotate(${item.rotation})${item.scaleX !== undefined ? ` scale(${item.scaleX} 1)` : ''}`}
               style={{
                 fontFamily,
                 fontSize: `${fontSize}px`,
                 fontWeight,
                 fill: color,
-                letterSpacing: `${letterSpacing}px`,
+                letterSpacing: `${item.letterSpacing ?? letterSpacing}px`,
                 textShadow,
                 whiteSpace: 'pre',
               }}

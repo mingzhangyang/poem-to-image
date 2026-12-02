@@ -1,4 +1,5 @@
 import type { FontWeight, PoemLayerStyle, UserCustomTemplate, WritingMode } from './types';
+import { boundedSpacing, COLUMN_COUNT_RANGE, HORIZONTAL_COLUMN_GAP_RANGE, POEM_SPACING_FIELDS, SECTION_GAP_RANGE, VERTICAL_CHARACTER_GAP_RANGE, VERTICAL_LINE_GAP_RANGE } from './typographySpacing';
 
 export const DEFAULT_POEM_STYLE: PoemLayerStyle = {
   titleScale: 1,
@@ -82,6 +83,16 @@ export function normalizePoemLayerStyle(input?: Partial<PoemLayerStyle> | null):
     ...DEFAULT_POEM_STYLE,
     ...(input ?? {}),
   };
+  for (const field of POEM_SPACING_FIELDS) {
+    const range = field.endsWith('VerticalCharacterGap') ? VERTICAL_CHARACTER_GAP_RANGE
+      : field.endsWith('VerticalLineGap') ? VERTICAL_LINE_GAP_RANGE
+      : field.endsWith('SectionGap') ? SECTION_GAP_RANGE
+      : field.endsWith('Columns') ? COLUMN_COUNT_RANGE
+      : HORIZONTAL_COLUMN_GAP_RANGE;
+    const value = boundedSpacing(merged[field], range);
+    if (value === undefined) delete merged[field];
+    else merged[field] = field.endsWith('Columns') ? Math.round(value) : value;
+  }
   return {
     ...merged,
     bodyScale: getBodyFontScale(merged),
@@ -110,7 +121,7 @@ export function isSamePoemLayerStyle(left: PoemLayerStyle, right: PoemLayerStyle
   // matching a localized built-in template to avoid losing its sync identity.
   const normalizedLeft = normalizePoemLayerStyle(left);
   const normalizedRight = normalizePoemLayerStyle(right);
-  return (Object.keys(DEFAULT_POEM_STYLE) as Array<keyof PoemLayerStyle>)
+  return [...Object.keys(DEFAULT_POEM_STYLE) as Array<keyof PoemLayerStyle>, ...POEM_SPACING_FIELDS]
     .every((key) => normalizedLeft[key] === normalizedRight[key]);
 }
 

@@ -9,6 +9,7 @@ function isHorizontalRunGlyph(text: string) {
 interface VerticalLineSegment {
   text: string;
   sideways: boolean;
+  combined?: boolean;
 }
 
 export function splitVerticalLineSegments(line: string) {
@@ -19,7 +20,11 @@ export function splitVerticalLineSegments(line: string) {
   const flushSidewaysBuffer = () => {
     const text = sidewaysBuffer.trim();
 
-    if (text) {
+    // CLREQ horizontal-in-vertical: short standalone ASCII/fullwidth digit
+    // tokens stay upright in one cell. Long or mixed runs remain sideways.
+    if (/^[0-9０-９]{1,3}$/u.test(text)) {
+      segments.push({ text, sideways: false, combined: true });
+    } else if (text) {
       segments.push({ text, sideways: true });
     }
 
@@ -101,4 +106,12 @@ export function getUprightGlyphDrawOffset(
     inkTopY: centerY - inkHeight / 2,
     inkBottomY: centerY + inkHeight / 2,
   };
+}
+
+/** Fit upright short numbers to one em, centered by actual painted ink. */
+export function getCombinedRunDrawOffset(measurer: TextLayoutMeasurer, text: string, fontSize: number) {
+  const metrics = getUprightGlyphDrawOffset(measurer, text, fontSize, false);
+  const width = Math.max(metrics.width, measurer.measureText(text).width);
+  const scaleX = width > fontSize ? fontSize / width : 1;
+  return { ...metrics, width: metrics.width * scaleX, scaleX };
 }

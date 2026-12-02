@@ -11,6 +11,11 @@ that case only nonempty groups are rendered.
 
 ## Controls
 
+Controls are now in Typography → Body, not Global. Character spacing
+(up/down) and line spacing (left/right) are independent. Custom text has its
+own spacing in Elements. Old stored values remain fallbacks; editing an
+explicit spacing does not change the other writing mode or section gaps.
+
 - Vertical blocks: 1–4, default 1.
 - Block gap: 0–200 canvas pixels, default 32; independent of the vertical line
   gap. The gap is measured between logical/painted block bounds so a compact

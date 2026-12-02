@@ -14,6 +14,7 @@ import {
   nudgePreviewPosition, resizePreviewTextBox, resizePreviewTextBoxByKeyboard,
 } from '../../positioningRect';
 import { createCanvasTextMeasurer, createTextLayout } from '../../textLayout';
+import { resolveCustomTextSpacing } from '../../typographySpacing';
 import type { CustomText } from '../../types';
 import { TextLayoutBlock } from './TextLayoutBlock';
 import { usePreviewPointerInteraction } from './previewInteraction';
@@ -75,15 +76,18 @@ const DraggableCustomTextItem: FC<DraggableCustomTextItemProps> = ({
   const [isResizing, setIsResizing] = useState(false);
   const effectiveFont = customText.fontFamily || fontFamily;
   const fontRevision = useFontLayoutRevision(effectiveFont, customText.text);
+  const spacing = resolveCustomTextSpacing(customText, { lineHeight, letterSpacing });
+  const { lineHeight: effectiveLineHeight, letterSpacing: effectiveLetterSpacing, verticalCharacterGap, columnGap } = spacing;
   const textLayout = useMemo(() => createTextLayout(
     {
       text: customText.text || ' ',
       writingMode: customText.writingMode,
       fontSize: customText.fontSize,
-      lineHeight,
-      letterSpacing,
+      lineHeight: effectiveLineHeight,
+      letterSpacing: effectiveLetterSpacing,
+      verticalCharacterGap,
       columns: 1,
-      columnGap: 0,
+      columnGap,
       textAlign: 'left',
       wrapWidth: liveBoxWidth !== undefined
         ? Math.max(1, (frameWidth * liveBoxWidth) / 100)
@@ -92,7 +96,7 @@ const DraggableCustomTextItem: FC<DraggableCustomTextItemProps> = ({
     createCanvasTextMeasurer(effectiveFont, customText.fontSize),
   ), [
     customText.text, customText.writingMode, customText.fontSize,
-    lineHeight, letterSpacing, liveBoxWidth, frameWidth, effectiveFont, fontRevision,
+    effectiveLineHeight, effectiveLetterSpacing, verticalCharacterGap, columnGap, liveBoxWidth, frameWidth, effectiveFont, fontRevision,
   ]);
 
   useEffect(() => {
@@ -343,8 +347,8 @@ const DraggableCustomTextItem: FC<DraggableCustomTextItemProps> = ({
             fontFamily={effectiveFont}
             fontSize={customText.fontSize}
             color={customText.color}
-            letterSpacing={letterSpacing}
-            lineHeight={lineHeight}
+            letterSpacing={effectiveLetterSpacing}
+            lineHeight={effectiveLineHeight}
             textShadow={sharedTextShadow}
           />
         </div>

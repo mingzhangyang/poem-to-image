@@ -1,9 +1,10 @@
 import { normalizeVerticalBlockCount, normalizeVerticalBlockGap } from '../poemStyle';
+import { boundedSpacing, VERTICAL_CHARACTER_GAP_RANGE } from '../typographySpacing';
 import { getVerticalGlyphPresentation, isVerticalPausePunctuation, splitVerticalColumns } from '../verticalPunctuation';
 import type { TextLayoutInput, TextLayoutMeasurer, TextLayoutResult, VerticalTextLayoutItem } from './contracts';
 import { distributeEvenly, splitLines } from './lineGroups';
 import { measureTextWidth } from './measure';
-import { getRotatedRunDrawOffset, getUprightGlyphDrawOffset, splitVerticalLineSegments } from './verticalGlyphs';
+import { getCombinedRunDrawOffset, getRotatedRunDrawOffset, getUprightGlyphDrawOffset, splitVerticalLineSegments } from './verticalGlyphs';
 
 function normalizeVerticalLines(text: string, columns: number) {
   const sourceLines = splitLines(text || ' ');
@@ -60,15 +61,24 @@ export function createVerticalTextLayout(input: TextLayoutInput, measurer: TextL
     : distributeEvenly(normalizedLines, actualColumns).filter((group) => group.length > 0);
   const stacked = blockCount > 1 && columnGroups.length > 1;
   const items: VerticalTextLayoutItem[] = [];
+  const explicitGap = boundedSpacing(input.verticalCharacterGap, VERTICAL_CHARACTER_GAP_RANGE);
+  type Segment = ReturnType<typeof splitVerticalLineSegments>[number];
+  const advanceFor = (segment: Segment) => {
+    const runWidth = segment.sideways
+      ? Math.max(input.fontSize, measureTextWidth(measurer, segment.text, input.letterSpacing))
+      : input.fontSize;
+    if (explicitGap !== undefined) return Math.max(runWidth * 0.5, runWidth + input.fontSize * explicitGap / 100);
+    return segment.sideways ? runWidth : input.fontSize * input.lineHeight;
+  };
+  const extraAfter = (advance: number, last: boolean) =>
+    explicitGap !== undefined || last ? 0 : Math.max(input.letterSpacing, -advance * 0.5);
 
   const groupMeasurements = columnGroups.map((group) => {
     const lineLayouts = group.map((line) => {
       const segments = splitVerticalLineSegments(line);
       const height = segments.reduce((total, segment, index) => {
-        const advance = segment.sideways
-          ? Math.max(input.fontSize, measureTextWidth(measurer, segment.text, input.letterSpacing))
-          : input.fontSize * input.lineHeight;
-        return total + advance + (index === segments.length - 1 ? 0 : Math.max(input.letterSpacing, -advance * 0.5));
+        const advance = advanceFor(segment);
+        return total + advance + extraAfter(advance, index === segments.length - 1);
       }, 0);
       return { segments, height: Math.max(input.fontSize, height) };
     });
@@ -101,9 +111,7 @@ export function createVerticalTextLayout(input: TextLayoutInput, measurer: TextL
       let cursorY = 0;
 
       lineLayout.segments.forEach((segment, segmentIndex) => {
-        const advance = segment.sideways
-          ? Math.max(input.fontSize, measureTextWidth(measurer, segment.text, input.letterSpacing))
-          : input.fontSize * input.lineHeight;
+        const advance = advanceFor(segment);
         const centerY = cursorY + advance / 2;
         const candidate = segment.sideways
           ? { renderText: segment.text, rotation: 90 as const }
@@ -113,12 +121,15 @@ export function createVerticalTextLayout(input: TextLayoutInput, measurer: TextL
         const presentation = supportsVariant
           ? candidate
           : getVerticalGlyphPresentation(segment.text, false);
-        const metrics = presentation.rotation === 90
+        const combinedMetrics = segment.combined
+          ? getCombinedRunDrawOffset(measurer, presentation.renderText, input.fontSize)
+          : undefined;
+        const metrics = combinedMetrics ?? (presentation.rotation === 90
           ? getRotatedRunDrawOffset(measurer, presentation.renderText, input.letterSpacing)
           : getUprightGlyphDrawOffset(
             measurer, presentation.renderText, input.fontSize,
             isVerticalPausePunctuation(segment.text),
-          );
+          ));
 
         items.push({
           kind: 'vertical-segment',
@@ -126,6 +137,7 @@ export function createVerticalTextLayout(input: TextLayoutInput, measurer: TextL
           renderText: presentation.renderText,
           rotation: presentation.rotation,
           sideways: segment.sideways,
+          ...(combinedMetrics ? { scaleX: combinedMetrics.scaleX, letterSpacing: 0 } : {}),
           x: columnX,
           y: centerY,
           width: metrics.width,
@@ -135,7 +147,7 @@ export function createVerticalTextLayout(input: TextLayoutInput, measurer: TextL
           inkTopY: metrics.inkTopY,
           inkBottomY: metrics.inkBottomY,
         });
-        cursorY += advance + (segmentIndex === lineLayout.segments.length - 1 ? 0 : Math.max(input.letterSpacing, -advance * 0.5));
+        cursorY += advance + extraAfter(advance, segmentIndex === lineLayout.segments.length - 1);
       });
     });
     if (stacked) {

@@ -21,6 +21,21 @@ export interface PoemAutofillSuggestion extends PoemContentData {
 export type PoemSectionPlacement = 'before-body' | 'after-body' | 'after-author';
 
 export interface PoemLayerStyle {
+  /** Explicit spacing overrides; absent values use the original document geometry. */
+  titleVerticalCharacterGap?: number;
+  authorVerticalCharacterGap?: number;
+  bodyVerticalCharacterGap?: number;
+  sourceVerticalCharacterGap?: number;
+  titleVerticalLineGap?: number;
+  authorVerticalLineGap?: number;
+  bodyVerticalLineGap?: number;
+  sourceVerticalLineGap?: number;
+  titleSectionGap?: number;
+  authorSectionGap?: number;
+  sourceSectionGap?: number;
+  bodyHorizontalColumns?: number;
+  bodyHorizontalColumnGap?: number;
+  bodyVerticalColumns?: number;
   titleFontFamily?: string;
   bodyFontFamily?: string;
   authorFontFamily?: string;

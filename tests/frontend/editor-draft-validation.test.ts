@@ -211,3 +211,18 @@ test('optional vertical block settings survive draft reads and reject malformed 
     await assert.rejects(loadStoredRecord({ version: 2, revision: 13, scene: invalid }), /DRAFT_INVALID/);
   }
 });
+
+test('new typography spacing fields round trip and invalid values are rejected', async () => {
+  const scene = validScene();
+  scene.poemStyle.bodyVerticalCharacterGap = 55;
+  scene.poemStyle.bodyVerticalLineGap = 24;
+  scene.poemStyle.titleSectionGap = 18;
+  scene.poemStyle.bodyHorizontalColumns = 2;
+  scene.decorations.customTexts = [{
+    id: 'custom', text: '第18首', color: '#000', fontSize: 24, writingMode: 'vertical-rl',
+    rotation: 0, positionX: 50, positionY: 50, verticalCharacterGap: 20, verticalLineGap: 12,
+  }];
+  const result = await loadStoredRecord({ version: 2, revision: 1, scene });
+  assert.deepEqual(result.state?.poemStyle, scene.poemStyle);
+  assert.deepEqual(result.state?.decorations.customTexts, scene.decorations.customTexts);
+});

@@ -2,15 +2,18 @@ import { ArrowDownToLine, ArrowUpToLine, ChevronDown, ChevronUp, Text, TextCurso
 import { BAKUDAI_FONT, MASA_FONT, getAllFontOptions } from '../../fontOptions';
 import type { DecorationsSectionProps, TranslateFn } from '../../types';
 import { TraditionalFontHint } from '../TraditionalFontHint';
+import { TextSpacingControls } from '../TextSpacingControls';
+import { resolveCustomTextSpacing } from '../../typographySpacing';
 
 interface CustomTextListProps {
   t: TranslateFn;
   decorations: DecorationsSectionProps;
   cardFontFamily: string;
+  legacySpacing: { lineHeight: number; letterSpacing: number };
 }
 
 /** Controls for each custom text box on the card. */
-export function CustomTextList({ t, decorations, cardFontFamily }: CustomTextListProps) {
+export function CustomTextList({ t, decorations, cardFontFamily, legacySpacing }: CustomTextListProps) {
   if (decorations.customTexts.length === 0) return null;
 
   return (
@@ -93,6 +96,18 @@ export function CustomTextList({ t, decorations, cardFontFamily }: CustomTextLis
               <TextCursorInput className="w-4 h-4 rotate-90" />
             </button>
           </div>
+          <TextSpacingControls
+            t={t}
+            writingMode={customText.writingMode}
+            fontSize={customText.fontSize}
+            {...resolveCustomTextSpacing(customText, legacySpacing)}
+            verticalLineGap={resolveCustomTextSpacing(customText, legacySpacing).columnGap}
+            showLineGap
+            onLineHeightChange={value => decorations.onCustomTextChange(customText.id, { lineHeight: value })}
+            onLetterSpacingChange={value => decorations.onCustomTextChange(customText.id, { letterSpacing: value })}
+            onVerticalCharacterGapChange={value => decorations.onCustomTextChange(customText.id, { verticalCharacterGap: value })}
+            onVerticalLineGapChange={value => decorations.onCustomTextChange(customText.id, { verticalLineGap: value })}
+          />
           <div className="flex items-center gap-2">
             <span className="text-xs text-(--app-accent-500) w-8">{t('angle')}</span>
             <input

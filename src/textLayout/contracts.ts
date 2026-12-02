@@ -20,6 +20,8 @@ export interface TextLayoutInput {
   fontSize: number;
   lineHeight: number;
   letterSpacing: number;
+  /** Extra vertical advance as a percent of font size; undefined uses legacy geometry. */
+  verticalCharacterGap?: number;
   columns?: number;
   columnGap?: number;
   /** Vertical-only: top-to-bottom groups of right-to-left text lines. */
@@ -44,6 +46,10 @@ export interface VerticalTextLayoutItem {
   /** Actual glyph to paint; the source text remains unchanged. */
   renderText: string;
   rotation: 0 | 90;
+  /** Horizontal-in-vertical run compression, applied equally by both painters. */
+  scaleX?: number;
+  /** Combined digits have no inter-digit letter spacing. */
+  letterSpacing?: number;
   x: number;
   y: number;
   width: number;

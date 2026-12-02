@@ -1,5 +1,6 @@
 import { createCanvasTextMeasurer, createTextLayout, type TextLayoutMeasurer, type TextLayoutResult, type VerticalTextLayoutItem } from './textLayout';
 import { getBodyFontScale, resolveAuthorPlacement, resolvePoemFontWeight } from './poemStyle';
+import { boundedSpacing, resolvePoemColumns, resolvePoemLineGap, SECTION_GAP_RANGE, VERTICAL_CHARACTER_GAP_RANGE } from './typographySpacing';
 import type { FontWeight, PoemContentData, PoemLayerStyle, TextAlign, WritingMode } from './types';
 
 export interface StructuredPoemSectionLayout {
@@ -52,8 +53,18 @@ function createGap(baseFontSize: number, value: number) {
   return Math.max(0, Math.round(baseFontSize * value));
 }
 
-function roundFontSize(value: number) {
-  return Math.max(12, Math.round(value));
+type SpacingScope = 'title' | 'body' | 'author' | 'source';
+function sectionScope(key: BaseSectionSpec['key']): SpacingScope {
+  return key === 'sourceNote' ? 'source' : key;
+}
+
+export function getPoemSectionFontSize(scope: SpacingScope, fontSize: number, style: PoemLayerStyle, mode: WritingMode) {
+  const metaScale = mode === 'vertical-rl' ? 0.74 : 0.72;
+  const scale = scope === 'title' ? (mode === 'vertical-rl' ? 1.12 : 1.18) * style.titleScale
+    : scope === 'body' ? getBodyFontScale(style)
+    : scope === 'author' ? metaScale * style.authorScale
+    : (metaScale - 0.04) * style.sourceScale;
+  return Math.max(12, Math.round(fontSize * scale));
 }
 
 function normalizeSourceNoteForWritingMode(sourceNote: string, writingMode: WritingMode) {
@@ -78,12 +89,10 @@ function createSectionSpecs(
   const sourceNote = normalizeSourceNoteForWritingMode(poem.sourceNote.trim(), writingMode);
   const bodyText = body || placeholder;
   const authorPlacement = resolveAuthorPlacement(poemStyle.authorPlacement, writingMode);
-  const titleScale = writingMode === 'vertical-rl' ? 1.12 : 1.18;
-  const metaScale = writingMode === 'vertical-rl' ? 0.74 : 0.72;
   const titleSection = title ? {
     key: 'title' as const,
     text: title,
-    fontSize: roundFontSize(fontSize * titleScale * poemStyle.titleScale),
+    fontSize: getPoemSectionFontSize('title', fontSize, poemStyle, writingMode),
     fontWeight: resolvePoemFontWeight(poemStyle.titleFontWeight, fontWeight),
     lineHeight: poemStyle.titleLineHeight,
     letterSpacing: poemStyle.titleLetterSpacing,
@@ -96,7 +105,7 @@ function createSectionSpecs(
     text: bodyText,
     // Independent relative size, using the same structured layout in preview
     // and export. Old drafts without bodyScale keep their original font size.
-    fontSize: roundFontSize(fontSize * getBodyFontScale(poemStyle)),
+    fontSize: getPoemSectionFontSize('body', fontSize, poemStyle, writingMode),
     fontWeight: resolvePoemFontWeight(poemStyle.bodyFontWeight, fontWeight),
     lineHeight: poemStyle.bodyLineHeight,
     letterSpacing: poemStyle.bodyLetterSpacing,
@@ -107,7 +116,7 @@ function createSectionSpecs(
   const authorSection = author ? {
     key: 'author' as const,
     text: author,
-    fontSize: roundFontSize(fontSize * metaScale * poemStyle.authorScale),
+    fontSize: getPoemSectionFontSize('author', fontSize, poemStyle, writingMode),
     fontWeight: resolvePoemFontWeight(poemStyle.authorFontWeight, fontWeight),
     lineHeight: poemStyle.authorLineHeight,
     letterSpacing: poemStyle.authorLetterSpacing,
@@ -118,7 +127,7 @@ function createSectionSpecs(
   const sourceSection = sourceNote ? {
     key: 'sourceNote' as const,
     text: sourceNote,
-    fontSize: roundFontSize(fontSize * (metaScale - 0.04) * poemStyle.sourceScale),
+    fontSize: getPoemSectionFontSize('source', fontSize, poemStyle, writingMode),
     fontWeight: resolvePoemFontWeight(poemStyle.sourceFontWeight, fontWeight),
     lineHeight: poemStyle.sourceLineHeight,
     letterSpacing: poemStyle.sourceLetterSpacing,
@@ -302,6 +311,40 @@ export function getStructuredPoemSectionSpecs({
   }));
 }
 
+/**
+ * Each boundary is owned by the section farther from the body. Its control
+ * therefore works even when the automatic author separates title and body.
+ * Missing overrides retain the original boundary and the original column-gap
+ * floor; the new body line gap never feeds that floor.
+ */
+function resolveSectionBoundaries<T extends Pick<BaseSectionSpec, 'key' | 'gapBefore'>>(
+  sections: T[], style: PoemLayerStyle, mode: WritingMode, fontSize: number, legacyColumnGap: number,
+) {
+  const bodyIndex = sections.findIndex(section => section.key === 'body');
+  return sections.map((section, index) => {
+    const previous = sections[index - 1];
+    if (!previous) return { ...section, gapOwner: undefined };
+    const owner = sectionScope(index <= bodyIndex ? previous.key : section.key);
+    const explicit = owner === 'body' ? undefined : boundedSpacing(style[`${owner}SectionGap`], SECTION_GAP_RANGE);
+    const legacyGap = getSectionGap(fontSize, mode, previous.key, section);
+    const bodyAdjacent = (section.key === 'body' && (previous.key === 'title' || previous.key === 'author'))
+      || (previous.key === 'body' && (section.key === 'title' || section.key === 'author'));
+    const gapBefore = explicit ?? (mode === 'vertical-rl' && bodyAdjacent
+      ? Math.max(legacyGap, legacyColumnGap + Math.round(fontSize * 0.15))
+      : legacyGap);
+    return { ...section, gapBefore, gapOwner: owner };
+  });
+}
+
+export function getPoemSectionGapValue(params: Pick<CreateStructuredPoemLayoutParams, 'poem' | 'poemStyle' | 'writingMode' | 'fontSize' | 'columnGap'>, scope: Exclude<SpacingScope, 'body'>) {
+  const { poem, poemStyle, writingMode, fontSize, columnGap } = params;
+  const specs = createSectionSpecs(poem, poemStyle, '', writingMode, fontSize, 400);
+  const boundary = resolveSectionBoundaries(specs, poemStyle, writingMode, fontSize, columnGap)
+    .find(section => section.gapOwner === scope);
+  return boundary?.gapBefore ?? (boundedSpacing(poemStyle[`${scope}SectionGap`], SECTION_GAP_RANGE)
+    ?? (scope === 'source' ? poemStyle.sourceGap : poemStyle[`${scope}BodyGap`]));
+}
+
 export function createStructuredPoemLayout({
   poem,
   poemStyle,
@@ -315,9 +358,14 @@ export function createStructuredPoemLayout({
   wrapWidth,
   measurerFactory,
 }: CreateStructuredPoemLayoutParams): StructuredPoemLayout {
-  const sections = getStructuredPoemSectionSpecs({
+  const specs = getStructuredPoemSectionSpecs({
     poem, poemStyle, placeholder, writingMode, fontFamily, fontSize, fontWeight,
-  }).map((section) => {
+  });
+  const sections = resolveSectionBoundaries(specs, poemStyle, writingMode, fontSize, columnGap).map((section) => {
+    const scope = sectionScope(section.key);
+    const verticalCharacterGap = writingMode === 'vertical-rl'
+      ? boundedSpacing(poemStyle[`${scope}VerticalCharacterGap`], VERTICAL_CHARACTER_GAP_RANGE)
+      : undefined;
     const layout = createTextLayout(
       {
         text: section.text,
@@ -325,8 +373,9 @@ export function createStructuredPoemLayout({
         fontSize: section.fontSize,
         lineHeight: section.lineHeight,
         letterSpacing: section.letterSpacing,
-        columns: section.key === 'body' ? columns : 1,
-        columnGap: section.key === 'body' ? columnGap : 0,
+        verticalCharacterGap,
+        columns: section.key === 'body' ? resolvePoemColumns(poemStyle, writingMode, columns) : 1,
+        columnGap: resolvePoemLineGap(poemStyle, scope, writingMode, columnGap),
         verticalBlocks: section.key === 'body' ? poemStyle.bodyVerticalBlocks : undefined,
         verticalBlockGap: section.key === 'body' ? poemStyle.bodyVerticalBlockGap : undefined,
         textAlign: section.textAlign,
@@ -343,6 +392,8 @@ export function createStructuredPoemLayout({
 
     return {
       ...section,
+      // In vertical mode this is used for top alignment, not a second spacing control.
+      lineHeight: verticalCharacterGap === undefined ? section.lineHeight : 1 + verticalCharacterGap / 100,
       layout,
       x: 0,
       y: 0,
@@ -359,18 +410,7 @@ export function createStructuredPoemLayout({
   }
 
   if (writingMode === 'vertical-rl') {
-    // In vertical mode, ensure section gaps adjacent to body are larger than column gap
-    const minBodySectionGap = columnGap + Math.round(fontSize * 0.15);
-    const adjustedSections = sections.map((section, index) => {
-      const prevSection = sections[index - 1];
-      if (!prevSection || section.gapBefore === undefined) return section;
-      const isBodyAdjacent =
-        (section.key === 'body' && (prevSection.key === 'title' || prevSection.key === 'author'))
-        || ((section.key === 'title' || section.key === 'author') && prevSection.key === 'body');
-      return isBodyAdjacent
-        ? { ...section, gapBefore: Math.max(section.gapBefore, minBodySectionGap) }
-        : section;
-    });
+    const adjustedSections = sections;
 
     const totalGap = adjustedSections.reduce(
       (sum, section, index) => sum + getSectionGap(fontSize, writingMode, section.key, adjustedSections[index + 1]),

@@ -17,8 +17,11 @@ an opening bracket.
   different font bounding boxes and line-height/letter-spacing changes.
 - Brackets and book-title/quote marks prefer Unicode vertical presentation
   forms (FE3x/FE4x, FE17/18). If coverage metrics resemble a missing glyph,
-  rotate the original glyph once. Latin/numeric runs retain their sideways
-  handling. Avoid double rotation.
+  rotate the original glyph once. Standalone runs of one to three ASCII or
+  fullwidth digits use upright horizontal-in-vertical layout in a single cell;
+  both painters horizontally compress the run only if it exceeds one em.
+  Longer numbers, decimals and mixed Latin/numeric runs retain sideways layout.
+  Avoid double rotation.
 - Automatic column boundaries cannot precede a pause/closing mark or follow
   an opening mark. When there are too few safe boundaries, use fewer columns
   rather than invent blank columns or delete text. **Manual newlines remain
