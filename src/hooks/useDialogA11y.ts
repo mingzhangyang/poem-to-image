@@ -50,8 +50,14 @@ export function useDialogA11y({ isOpen, dialogRef, onClose }: UseDialogA11yOptio
     const focusRaf = window.requestAnimationFrame(focusInitialElement);
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      // A native confirmation or sign-in dialog may temporarily sit above a
-      // drawer. Its own focus handling must take precedence over this trap.
+      // A native modal owns the keyboard even when Tab moves focus to BODY
+      // or browser chrome. Modeless dialogs must not disable this trap.
+      const otherNativeModal = Array.from(document.querySelectorAll('dialog:modal')).some(
+        (modal) => modal !== dialog && !modal.contains(dialog),
+      );
+      if (otherNativeModal) return;
+
+      // A custom sign-in dialog may also temporarily sit above the drawer.
       const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const activeDialog = active?.closest('dialog[open], [role="dialog"][aria-modal="true"]');
       if (activeDialog && activeDialog !== dialog && !activeDialog.contains(dialog)) return;

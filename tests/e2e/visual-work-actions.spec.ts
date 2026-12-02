@@ -250,10 +250,33 @@ test('a dialog above the mobile drawer retains keyboard control', async ({ page 
     dialog.showModal();
   });
   const external = page.getByRole('dialog', { name: 'External sign-in' });
-  await expect(external.getByRole('button', { name: 'First' })).toBeFocused();
+  const drawer = page.locator('#mobile-controls-drawer');
+  const first = external.getByRole('button', { name: 'First' });
+  const second = external.getByRole('button', { name: 'Second' });
+  const expectOutsideModal = async () => {
+    await expect.poll(() => external.evaluate(element => element.contains(document.activeElement))).toBe(false);
+  };
+  await expect(first).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(external.getByRole('button', { name: 'Second' })).toBeFocused();
+  await expect(second).toBeFocused();
+  // Chromium can put focus on BODY/browser chrome at a modal boundary.
+  await page.keyboard.press('Tab');
+  await expectOutsideModal();
+  await page.keyboard.press('Tab');
+  await expect(first).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  // Reverse traversal may wrap directly or briefly leave the document.
+  if (!(await external.evaluate(element => element.contains(document.activeElement)))) {
+    await page.keyboard.press('Shift+Tab');
+  }
+  await expect(second).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expectOutsideModal();
   await page.keyboard.press('Escape');
   await expect(external).toBeHidden();
-  await expect(page.locator('#mobile-controls-drawer')).toBeVisible();
+  await expect(drawer).toBeVisible();
+  // The drawer regains keyboard control once the native modal is closed.
+  await drawer.getByRole('button', { name: 'Close controls' }).focus();
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
 });
