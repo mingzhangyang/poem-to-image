@@ -326,6 +326,7 @@ async function handleCreateTemplate(request: Request, env: WorkerEnv): Promise<R
     const row = await createUserTemplate(env.DB, user.userId, name, dataStr);
     return json({ ...rest, id: row.id, name: row.name, createdAt: new Date(row.created_at).getTime() }, 201);
   } catch (err) {
+    if (isAccountClosingError(err)) return accountClosingResponse();
     if (err instanceof Error && err.message === 'Template limit reached.') {
       return json({ error: 'Template limit reached.', code: 'TEMPLATE_LIMIT_REACHED' }, 400);
     }

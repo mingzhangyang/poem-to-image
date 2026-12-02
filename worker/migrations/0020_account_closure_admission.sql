@@ -110,9 +110,13 @@ BEGIN
   SELECT RAISE(ABORT, 'ACCOUNT_CLOSING');
 END;
 
+-- Retained versions cannot be retired by an in-flight user DELETE after freeze.
+-- Pending -> garbage and already-garbage cleanup remain available.
 CREATE TRIGGER IF NOT EXISTS account_closure_guard_9
 BEFORE UPDATE OF state ON private_project_objects
-WHEN OLD.state = 'pending' AND NEW.state IN ('current', 'history') AND EXISTS (SELECT 1 FROM account_closure_requests WHERE user_id = NEW.user_id)
+WHEN ((OLD.state = 'pending' AND NEW.state IN ('current', 'history'))
+  OR (OLD.state IN ('current', 'history') AND NEW.state = 'garbage'))
+  AND EXISTS (SELECT 1 FROM account_closure_requests WHERE user_id = NEW.user_id)
 BEGIN
   SELECT RAISE(ABORT, 'ACCOUNT_CLOSING');
 END;
@@ -125,8 +129,10 @@ BEGIN
 END;
 
 CREATE TRIGGER IF NOT EXISTS account_closure_guard_11
-BEFORE UPDATE OF snapshot_id, revision ON private_projects
-WHEN NEW.deleted_at IS NULL AND (NEW.snapshot_id IS NOT OLD.snapshot_id OR NEW.revision <> OLD.revision) AND EXISTS (SELECT 1 FROM account_closure_requests WHERE user_id = NEW.user_id)
+BEFORE UPDATE OF snapshot_id, revision, deleted_at ON private_projects
+WHEN ((NEW.deleted_at IS NULL AND (NEW.snapshot_id IS NOT OLD.snapshot_id OR NEW.revision <> OLD.revision))
+  OR (OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL))
+  AND EXISTS (SELECT 1 FROM account_closure_requests WHERE user_id = NEW.user_id)
 BEGIN
   SELECT RAISE(ABORT, 'ACCOUNT_CLOSING');
 END;

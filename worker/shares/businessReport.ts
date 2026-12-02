@@ -21,8 +21,9 @@ interface BusinessTotals {
 export async function readWeeklyBusiness(db: D1Database, start: string, end: string): Promise<BusinessTotals> {
   const row = await db.prepare(`
     WITH tiers AS (
-      SELECT u.id, (${CREATOR_EXPIRY_SQL.replace('?', 'u.id')}) AS expires_at FROM users u
-      WHERE NOT EXISTS (SELECT 1 FROM account_closure_requests c WHERE c.user_id = u.id)
+      SELECT u.id, (${CREATOR_EXPIRY_SQL.replace('?', 'u.id')}) AS expires_at,
+        EXISTS (SELECT 1 FROM account_closure_requests c WHERE c.user_id = u.id) AS frozen
+      FROM users u
     ), projects AS (
       SELECT user_id, COUNT(*) AS n FROM private_projects WHERE deleted_at IS NULL GROUP BY user_id
     ), assets AS (
@@ -35,7 +36,7 @@ export async function readWeeklyBusiness(db: D1Database, start: string, end: str
     ), templates AS (
       SELECT user_id, COUNT(*) AS n FROM custom_templates GROUP BY user_id
     ), flags AS (
-      SELECT t.expires_at,
+      SELECT t.expires_at, t.frozen,
         COALESCE(p.n, 0) > CASE WHEN t.expires_at > CURRENT_TIMESTAMP THEN ${CREATOR_PROJECT_LIMIT} ELSE ${FREE_PROJECT_LIMIT} END
           OR COALESCE(a.bytes, 0) > CASE WHEN t.expires_at > CURRENT_TIMESTAMP THEN ${CREATOR_PROJECT_BYTES} ELSE ${FREE_PROJECT_BYTES} END AS overPrivate,
         COALESCE(s.n, 0) > CASE WHEN t.expires_at > CURRENT_TIMESTAMP THEN ${CREATOR_SHARE_LIMIT} ELSE ${FREE_SHARE_LIMIT} END
@@ -58,7 +59,7 @@ export async function readWeeklyBusiness(db: D1Database, start: string, end: str
     )
     SELECT
       (SELECT COUNT(*) FROM users WHERE created_at >= ?1 AND created_at < ?2) AS newAccounts,
-      (SELECT COUNT(*) FROM flags WHERE expires_at > CURRENT_TIMESTAMP) AS activeCreators,
+      (SELECT COUNT(*) FROM flags WHERE expires_at > CURRENT_TIMESTAMP AND frozen = 0) AS activeCreators,
       (SELECT COUNT(*) FROM flags WHERE expires_at >= ?1 AND expires_at < ?2 AND expires_at <= CURRENT_TIMESTAMP) AS expiredCreators,
       (SELECT COUNT(*) FROM flags WHERE overPrivate OR overShare OR overTemplates) AS overAccounts,
       (SELECT COUNT(*) FROM flags WHERE overPrivate) AS overPrivate,
