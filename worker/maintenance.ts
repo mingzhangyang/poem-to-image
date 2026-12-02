@@ -6,6 +6,7 @@ import { REPORT_RETENTION_DAYS } from './gallery';
 import { drainGalleryNotifications } from './galleryNotifications';
 import { maintainPrivateProjects } from './privateProjects/cleanup';
 import { maintainPrivateBudget } from './privateProjects/budgetHealth';
+import { drainPaymentRiskAlerts } from './paymentRiskNotifications';
 import { measureLegacyShareBytes } from './shares/measure';
 import { maintainShareBudgets } from './shares/budgetHealth';
 
@@ -33,6 +34,7 @@ export async function runOperationalChecks(env: WorkerEnv): Promise<void> {
       OR created_at < datetime('now', ?)`).bind('-' + REPORT_RETENTION_DAYS + ' days').run()
     .catch((error) => logError('ops.report_prune_failed', error));
   await drainGalleryNotifications(env).catch((error) => logError('gallery.notification_drain_failed', error));
+  await drainPaymentRiskAlerts(env).catch(error => logError('billing.risk_drain_failed', error));
   const [health, prunedRateLimits, cleanedShareAssets, cleanedOrphanedAttempts, cleanedPrivateProjectObjects, measuredLegacyShares] = await Promise.all([
     getOperationalHealth(env.DB),
     cleanupCount('ops.rate_limit_prune_failed', () => pruneExpiredRateLimits(env.DB)),

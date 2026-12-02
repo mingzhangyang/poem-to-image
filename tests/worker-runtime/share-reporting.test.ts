@@ -65,6 +65,7 @@ describe('daily and weekly reporting cadence', () => {
     expect(messages[0].text).toContain('New D1 application accounts during week:');
     expect(messages[0].text).toContain('not Clerk registrations or MRU');
     expect(messages[0].text).toContain('Gross fulfilled USD topups:');
+    expect(messages[0].text).toContain('PAYMENT RISK — signed Stripe observations');
     expect(messages[0].text).toContain('PRIVATE STORAGE BUDGET — independent of public sharing');
     expect(messages[0].text).toContain('not provider bills');
     expect(await env.DB.prepare('SELECT sent_at FROM share_weekly_reports WHERE week_start = ?').bind(weekStart).first())

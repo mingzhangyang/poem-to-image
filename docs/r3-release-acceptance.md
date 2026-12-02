@@ -172,7 +172,7 @@ operations are authorized by this document.
   restore, failed PUT traffic, retained debt, exact replay, read/delete and
   local drafts when paused or at a cap. Confirm eight-language errors.
 - [ ] Confirm hourly aggregate logs and a completed bounded private R2 sweep.
-  Verify E1-B gates below; E1-C payment review remains pending.
+  Verify E1-B and E1-C gates below.
 
 ## R3-E1-B additional release gates
 
@@ -190,3 +190,20 @@ operations are authorized by this document.
 - [ ] Rehearse guarded debt release in staging: stale or referenced metadata
   rejected, exact release audited once, no daily refund, fresh inventory and
   operator re-attestation required. Do not delete production data as a test.
+
+## R3-E1-C additional release gates
+
+- [ ] Verify additive 0019 after 0018, then deploy and drain old Workers
+  before enabling the new Stripe snapshot event subscriptions. Check
+  account/mode/signing secret compatibility, no secrets in evidence.
+- [ ] In staging/test mode prove signed full/partial refund and dispute
+  create/update/close, invalid/stale signature, duplicate/out-of-order event,
+  wrong or missing intent, ambiguous order, mode mismatch and D1 failure
+  retry. Confirm no changes to credits, paid order status, Creator expiry
+  or works; normal checkout still fulfills exactly once.
+- [ ] Verify durable queue and retry with the existing email binding,
+  bounded hourly delivery and privacy-safe weekly metrics. Confirm actual
+  delivery rather than only accepted message ID. Review historical coverage.
+- [ ] Rehearse restricted read-only review and immutable disposition with
+  test data. Refund/dispute/credit policy and retention require owner
+  approval, not automatic enforcement. Document rollback/replay gaps.

@@ -1,4 +1,4 @@
--- R3-D read-only aggregate audit, after migrations 0011-0018.
+-- R3-D read-only aggregate audit, after migrations 0011-0019.
 -- No user IDs, titles, object keys, payment details, credentials or writes.
 -- Run only against the explicitly selected D1 environment.
 SELECT
@@ -32,3 +32,13 @@ SELECT day, snapshot_at, stale_pending, stale_garbage, stale_uncertain, ledger_m
 FROM private_ops_daily ORDER BY day DESC LIMIT 7;
 SELECT day, reason_mask, sent_at, lease_until FROM private_budget_alerts ORDER BY day DESC LIMIT 7;
 SELECT COUNT(*) AS approved_debt_releases, COALESCE(SUM(byte_size), 0) AS released_debt_bytes FROM private_storage_debt_releases;
+
+-- E1-C aggregate-only risk observation and alert evidence.
+SELECT (SELECT COUNT(*) FROM billing_risk_events) AS risk_events,
+  (SELECT COUNT(*) FROM billing_risk_events WHERE association <> 'matched') AS unlinked_events,
+  (SELECT COUNT(*) FROM billing_risk_events e WHERE NOT EXISTS
+    (SELECT 1 FROM billing_risk_reviews r WHERE r.event_id = e.event_id)) AS unreviewed_events,
+  (SELECT COUNT(*) FROM billing_risk_notifications WHERE sent_at IS NULL) AS unsent_risk_alerts,
+  (SELECT COUNT(*) FROM billing_risk_events e WHERE NOT EXISTS
+    (SELECT 1 FROM billing_risk_notifications n WHERE n.event_id = e.event_id)) AS missing_risk_outbox,
+  started_at, dispatch_hour FROM billing_risk_state WHERE id = 1;

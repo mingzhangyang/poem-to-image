@@ -19,6 +19,7 @@ import {
   REQUEST_BODY_LIMITS,
 } from './http';
 import { logError, logInfo } from './observability';
+import { parsePaymentRisk, paymentRiskKind, recordPaymentRisk } from './paymentRisk';
 
 export interface BillingPackage {
   id: string;
@@ -276,6 +277,7 @@ export async function handleStripeWebhook(
   request: Request,
   db: D1Database,
   stripeWebhookSecret: string,
+  stripeSecretKey?: string,
 ): Promise<Response> {
   let rawBody: string;
   try {
@@ -294,6 +296,25 @@ export async function handleStripeWebhook(
     parsed = JSON.parse(rawBody) as unknown;
   } catch {
     return jsonResponse({ error: 'Invalid JSON.' }, 400);
+  }
+
+  // Dispatch before interpreting a refund/dispute object as Checkout data.
+  // Signature verification above is mandatory for every recognized event.
+  if (isRecord(parsed) && typeof parsed.type === 'string' && paymentRiskKind(parsed.type)) {
+    const observation = parsePaymentRisk(parsed);
+    if (!observation) return jsonResponse({ error: 'Invalid Stripe risk event.' }, 400);
+    try {
+      const outcome = await recordPaymentRisk(db, observation, stripeSecretKey);
+      if (outcome === 'conflict') {
+        logError('billing.risk_event_conflict', new Error('Event identity conflict'));
+        return jsonResponse({ error: 'Conflicting Stripe event. Review required.' }, 409);
+      }
+      logInfo('billing.risk_observed', { kind: observation.kind, replay: outcome === 'replay' });
+      return jsonResponse({ received: true, status: 'needs_review' }, 202);
+    } catch (error) {
+      logError('billing.risk_persist_failed', error);
+      return jsonResponse({ error: 'Risk event persistence failed. Stripe should retry.' }, 503);
+    }
   }
 
   const event = stripeEventFrom(parsed);
@@ -454,12 +475,15 @@ async function verifyStripeWebhookSignature(
       if (separator < 1) continue;
       const key = part.slice(0, separator).trim();
       const value = part.slice(separator + 1).trim();
-      if (key === 't') timestamp = value;
+      if (key === 't') {
+        if (timestamp) return false;
+        timestamp = value;
+      }
       if (key === 'v1' && value) expectedSignatures.push(value);
     }
 
     const timestampNumber = Number(timestamp);
-    if (!Number.isFinite(timestampNumber) || expectedSignatures.length === 0) return false;
+    if (!/^\d+$/.test(timestamp) || !Number.isSafeInteger(timestampNumber) || !secret || expectedSignatures.length === 0) return false;
     if (Math.abs(Date.now() / 1000 - timestampNumber) > 300) return false;
 
     const key = await crypto.subtle.importKey(
