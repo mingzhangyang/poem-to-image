@@ -95,6 +95,12 @@ test('lost update acknowledgement after Undo never reloads as Saved', async ({ p
   await page.getByRole('button', { name: 'Save work', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeDisabled({ timeout: 25_000 });
   await expect.poll(async () => (await readDraft(page))?.scene.work?.clean).toBe(true);
+  // Reopen the acknowledged scene as the undo baseline. Save is not an
+  // undo boundary; fast consecutive edits can share one history entry.
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+  await expect.poll(async () => (await readDraft(page))?.scene.poem.title).toBe('Acknowledged A');
   await editTitle(page, 'Committed B');
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   try {
