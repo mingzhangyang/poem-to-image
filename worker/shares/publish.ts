@@ -1,4 +1,5 @@
 import { consumeRateLimit } from '../db';
+import { accountClosingResponse, isAccountClosingError } from '../accountClosure';
 import { bodyErrorResponse, jsonResponse, methodNotAllowed, readBoundedBytes } from '../http';
 import type { WorkerEnv } from '../env';
 import { logError, logInfo } from '../observability';
@@ -297,6 +298,7 @@ async function publishShareInternal(request: Request, env: WorkerEnv, userId: st
     // If a D1 UPDATE may have committed but cannot be checked, do not delete
     // an image that might have become the canonical snapshot.
     if (!finalizationAttempted || didCheckDatabase) await reconcileOwnUpload(winner);
+    if (isAccountClosingError(error)) return accountClosingResponse();
     if (winner?.revoked_at) {
       return jsonResponse({ error: 'This publication was cancelled.', code: 'SHARE_CANCELLED' }, 409);
     }

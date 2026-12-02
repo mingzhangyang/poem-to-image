@@ -59,3 +59,8 @@ remains discoverable at its existing URL. The raw built route shells identify
 the correct page before the client loads. The draft is clearly labeled in
 all eight languages. No production deployment, financial operation, or
 account deletion is authorized by E2-A.
+
+E2-B1 establishes verified closure intake and a durable account freeze,
+not a completed deletion workflow. Do not change the proposed privacy
+notice to imply coordinated deletion is available until B2 and staging
+verification are complete.

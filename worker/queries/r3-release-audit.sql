@@ -42,3 +42,8 @@ SELECT (SELECT COUNT(*) FROM billing_risk_events) AS risk_events,
   (SELECT COUNT(*) FROM billing_risk_events e WHERE NOT EXISTS
     (SELECT 1 FROM billing_risk_notifications n WHERE n.event_id = e.event_id)) AS missing_risk_outbox,
   started_at, dispatch_hour FROM billing_risk_state WHERE id = 1;
+
+-- B1 aggregate-only closure intake; no identifiers or deletion evidence.
+SELECT (SELECT COUNT(*) FROM account_closure_requests) AS pending_closure_registrations,
+  (SELECT COUNT(*) FROM clerk_identity_deleted_events) AS identity_deletion_observations,
+  (SELECT COUNT(*) FROM account_closure_storage_refs) AS retained_storage_references;

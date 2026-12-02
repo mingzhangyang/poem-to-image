@@ -638,3 +638,108 @@ for explicit policy and owner sign-off gates, including refund, credit,
 legal identity, retention, provider settings, and E2-B/C deletion/backup.
 Support remains contact@inkpoem.com; no new consent mechanism, mail service,
 account mutation or billing policy is introduced.
+
+## R3-E2-B1: account-closure admission and identity-deletion intake
+
+**Phase B1 registers and freezes only.** It does not perform account
+deletion, revoke existing links, remove objects, alter balances, cancel
+Stripe sessions, or delete Clerk identities. B2 must implement and test
+authorized cleanup and final verification before claiming closure is complete.
+Do not register a real closure merely to test the system: the freeze is
+durable and there is deliberately no ordinary unfreeze or self-service API.
+
+### Clerk controls and deployment
+
+Clerk documents a self-service account deletion option in its Dashboard
+and a `user.deleted` webhook; identities can also be deleted through the
+Dashboard or Backend API. The application uses Clerk's UserButton without
+its own coordinated deletion mechanism. Inspect the actual Clerk instance's
+user/profile settings and disable self-service account deletion during
+this transition; verify the resulting profile UI with a staging account.
+Do not assume this is configured correctly merely from source code.
+See https://clerk.com/docs/guides/users/managing and
+https://clerk.com/docs/guides/development/webhooks/syncing.
+
+Apply additive migration 0020 after 0019 and before the new Worker. BEFORE
+admission triggers do not add writes for active accounts; capture triggers
+only affect deletion of existing storage records for frozen accounts.
+Deploy and drain older Workers before registering closures or configuring
+Clerk's webhook. Older Workers do not check the freeze at authentication
+and cannot process the new webhook; do not roll back to them while closure
+requests exist unless account ingress is independently blocked and Clerk
+deliveries are preserved/replayed. Do not drop the migration or audit data.
+Test on staging and verify existing billing, private saves, shares, and
+cleanup first.
+
+Configure the Clerk webhook endpoint for `user.deleted` only:
+`POST /api/account/webhook/clerk`. Set the endpoint-specific
+`CLERK_DELETION_WEBHOOK_SECRET` (Svix whsec_ secret, distinct from Stripe
+and Clerk API keys) and exact `CLERK_DELETION_INSTANCE_ID` in the appropriate
+environment; do not commit credentials or substitute another instance.
+Verify a real signed staging delivery before accepting production requests.
+The receiver bounds the body, validates the raw-byte Svix HMAC and signed
+timestamp within 300 seconds, verifies the configured instance and deletion
+object, and atomically persists the event and freeze keyed by Clerk user ID.
+Replays do not duplicate a freeze or overwrite operator evidence. A
+conflicting message ID returns 409; persistence failures return 503.
+An identity deletion can precede account creation or affect a share-only
+owner without a D1 users row. Never associate by email. Only a verified
+event can register a freeze, not authorize destruction.
+
+### Authorized operator registration
+
+Receive and independently verify the account owner's deletion request,
+identity and exact Clerk user ID; obtain explicit authorization, confirm
+the environment, communicate the effect of the irreversible freeze, and
+confirm backup/export needs **before** registration. A user should open
+and export current/historical works, download public images, save local
+drafts and secure anonymous removal keys before requesting closure. Use
+the existing Account support contact; do not ask for passwords, session
+tokens, card details or private removal keys.
+
+Use an authorized D1 console with the exact verified user ID and opaque
+operator and evidence ticket slugs:
+
+    INSERT INTO account_closure_requests(user_id, source, operator_ref, evidence_ref)
+    VALUES ('<verified Clerk user ID>', 'operator', '<operator slug>', '<restricted ticket slug>');
+
+The request is immutable and uniquely keyed by user ID. Re-read the row on
+an ambiguous result or duplicate; never overwrite evidence. The restricted
+read-only query `worker/queries/account-closure-review.sql` reports the
+oldest 50 registrations with account/resource and payment blocker counts.
+Do not copy identifiers or raw evidence into shared logs or emails.
+This is not an administrative HTTP endpoint.
+
+### Concurrency and unresolved resources
+
+The authenticated API returns 423 ACCOUNT_CLOSING for a frozen identity,
+including still-valid signed sessions. Authentication gating alone is
+insufficient: D1 guards reject new users/credit accounts, orders, AI
+reservations and debits, private snapshots and canonical commits, templates,
+share reservations/finalization/claims and new Gallery submissions even
+if a request passed authentication before freeze. Existing work and public
+links remain intact in B1; anonymous local creation is independent.
+Existing admitted Stripe orders/topups and AI finalization are intentionally
+not blocked or reversed; an already issued checkout may still settle.
+A provider request already in flight may create a session or finish a PUT
+after freeze. Do not mistake admission freeze for ingress drain; reconcile
+open sessions, payment reviews and pending generations before completion.
+No checkout URL is issued when a frozen order cannot be persisted, but
+provider-side sessions require independent reconciliation. Do not modify
+real Stripe state as part of this phase.
+
+Ordinary cleanup remains enabled. Private garbage/attempt records removed
+after registration preserve owner-specific exact storage references in
+account_closure_storage_refs for B2 verification (including ambiguous late
+PUTs). These records are not proof of deletion and do not release budget
+debt. Existing private uncertain debt without an ownership reference and
+untracked public objects that predate registration must be reconciled
+separately using bucket inventory; never attribute an orphan to a user
+without evidence. B2 must use owner-scoped guarded cleanup, verify R2
+deletion and absence after writers are drained, preserve financial
+and minimal audit records, scrub personal information, handle Clerk identity
+deletion last when possible, and record durable completion. Existing public
+copies and third-party caches cannot be recalled. Review actual Clerk
+delivery history and reconcile historical missing identities; lack of a
+webhook is not proof that an identity exists. B1 has no automatic deletion
+deadline, worker-driven purge, or production mutation authorization.

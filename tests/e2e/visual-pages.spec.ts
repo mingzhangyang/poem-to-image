@@ -197,13 +197,18 @@ for (const compact of [false, true]) {
     await expect(main.getByRole('heading', { name: 'Account', level: 1, exact: true })).toBeVisible();
     await expect(main).toHaveCSS('max-width', '672px');
     const panels = main.locator('section.app-panel-surface');
-    await expect(panels).toHaveCount(8);
-    // Assert all eight populated surfaces, including the new feedback panel.
+    await expect(panels).toHaveCount(9);
+    // Assert all nine populated surfaces, including closure and feedback.
     for (const panel of await panels.all()) {
       await expect(panel).toBeVisible();
       await expect(panel).toHaveCSS('border-top-left-radius', '12px');
       await expect(panel).toHaveCSS('background-color', 'rgb(255, 253, 248)');
     }
+    const closure = main.getByRole('region', { name: 'Account closure and data deletion', exact: true });
+    await expect(closure).toBeVisible();
+    await expect(closure).toContainText('export the current and any historical versions you want to keep');
+    await expect(closure).toContainText('Identity deletion alone does not delete cloud data.');
+    await expect(closure.getByRole('link', { name: 'contact@inkpoem.com', exact: true })).toHaveAttribute('href', 'mailto:contact@inkpoem.com');
     const feedback = main.getByRole('region', { name: 'Help & feedback', exact: true });
     await expect(feedback).toBeVisible();
     const email = feedback.getByRole('link', { name: 'contact@inkpoem.com', exact: true });

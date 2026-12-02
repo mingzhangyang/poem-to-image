@@ -38,7 +38,8 @@ test('serves deep-linked product routes', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Privacy Policy' })).toBeVisible();
 
   await page.goto('/account', { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Account', level: 1, exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Account closure and data deletion', exact: true })).toBeVisible();
 });
 
 test('uses thumbnails until an image template is applied', async ({ page }) => {

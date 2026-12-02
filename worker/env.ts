@@ -2,6 +2,10 @@ export interface SecretBindings {
   GEMINI_API_KEY?: string;
   OPENAI_API_KEY?: string;
   CLERK_SECRET_KEY?: string;
+  /** Endpoint-specific Svix signing secret, not the Clerk API key. */
+  CLERK_DELETION_WEBHOOK_SECRET?: string;
+  /** Exact Clerk instance identifier; set separately in each environment. */
+  CLERK_DELETION_INSTANCE_ID?: string;
   CLERK_JWT_ISSUER?: string;
   CLERK_JWT_AUDIENCE?: string;
   CLERK_ALLOWED_AUTHORIZED_PARTIES?: string;
