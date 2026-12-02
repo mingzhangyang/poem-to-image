@@ -521,7 +521,7 @@ async function routeRequest(request: Request, env: WorkerEnv, ctx?: ExecutionCon
     if (pathname === '/api/billing/webhook/stripe') {
       if (request.method !== 'POST') return methodNotAllowed(['POST']);
       if (!env.DB || !env.STRIPE_WEBHOOK_SECRET) return json({ error: 'Webhook not configured.' }, 503);
-      return handleStripeWebhook(request, env.DB, env.STRIPE_WEBHOOK_SECRET);
+      return handleStripeWebhook(request, env.DB, env.STRIPE_WEBHOOK_SECRET, env.STRIPE_SECRET_KEY);
     }
 
     if (pathname === '/api/billing/history') {

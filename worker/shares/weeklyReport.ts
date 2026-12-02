@@ -3,6 +3,7 @@ import { logError, logInfo } from '../observability';
 import type { ShareHealth } from './budgetHealth';
 import type { BudgetUsage, ShareBudgets } from './budgets';
 import { weeklyBusinessLines, weeklyPrivateBudgetLines } from './businessReport';
+import { weeklyPaymentRiskLines } from './paymentRiskReport';
 
 const DAY_MS = 86400_000;
 
@@ -109,6 +110,10 @@ async function weeklyBody(env: WorkerEnv, config: ShareBudgets, u: BudgetUsage, 
     logError('ops.weekly_business_failed', error);
     return ['ACCOUNTS, CREATOR, BILLING AND AI — aggregate unavailable'];
   });
+  const risk = await weeklyPaymentRiskLines(env.DB, start, end).catch(error => {
+    logError('ops.weekly_payment_risk_failed', error);
+    return ['PAYMENT RISK — aggregate unavailable'];
+  });
   const privateBudget = await weeklyPrivateBudgetLines(env, start, end).catch(error => {
     logError('ops.weekly_private_budget_failed', error);
     return ['PRIVATE STORAGE BUDGET — aggregate unavailable'];
@@ -154,6 +159,8 @@ async function weeklyBody(env: WorkerEnv, config: ShareBudgets, u: BudgetUsage, 
     'Pending / cleanup: ' + byteText(privateUsage.pending) + ' / ' + byteText(privateUsage.garbage),
     '',
     ...business,
+    '',
+    ...risk,
     '',
     ...privateBudget,
     '',

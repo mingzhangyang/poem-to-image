@@ -197,4 +197,4 @@ C3 才加入全站预算与额外反滥用，R4 商业展示不提前。详见
 
 ### R3-E：商业发布前安全收尾
 
-E1-A 增加独立私人云端全站准入预算（每日次数、字节及物理容量）、紧急暂停、保守物理账本和有界 R2 清点；不设置生产预算，不改变账户权益或已保存作品。迁移 0017 前须隔离旧 Worker 的私人写入，基线核验及回滚见 [运维手册](operations-runbook.md#r3-e1-a-private-cloud-admission-budgets)。E1-B 补齐独立私人预算告警邮件、每日账本审计及每周业务统计，新增 0018 人工容量债务核销审计（不自动释放，须隔离写入、确认删除及重新核验基线），详见 [运维手册](operations-runbook.md#r3-e1-b-operating-metrics-private-alerts-and-debt-review)；E1-C 处理支付异常与人工审核，不自动撤销权益。待各 PR 从最新 main 独立审查合并后进入 E2（用户服务、隐私与数据治理）及 E3（生产验收和私有化准备）。R4 不提前启动。
+E1-A 增加独立私人云端全站准入预算（每日次数、字节及物理容量）、紧急暂停、保守物理账本和有界 R2 清点；不设置生产预算，不改变账户权益或已保存作品。迁移 0017 前须隔离旧 Worker 的私人写入，基线核验及回滚见 [运维手册](operations-runbook.md#r3-e1-a-private-cloud-admission-budgets)。E1-B 补齐独立私人预算告警邮件、每日账本审计及每周业务统计，新增 0018 人工容量债务核销审计（不自动释放，须隔离写入、确认删除及重新核验基线），详见 [运维手册](operations-runbook.md#r3-e1-b-operating-metrics-private-alerts-and-debt-review)；E1-C 通过 0019 持久化已签名退款及拒付事件、保守订单匹配、独立告警队列、不可变人工审核及每周观察统计；不自动调整支付、积分或 Creator 权益。详见 [运维手册](operations-runbook.md#r3-e1-c-stripe-refund-and-dispute-review)。待各 PR 从最新 main 独立审查合并后进入 E2（用户服务、隐私与数据治理）及 E3（生产验收和私有化准备）。R4 不提前启动。

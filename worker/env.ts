@@ -26,6 +26,8 @@ export type WorkerEnv = Omit<Env,
   PRIVATE_PROJECT_TOTAL_STORAGE_BYTES?: string;
   /** Defaults to enabled with the existing mail binding; false opts out independently of public alerts. */
   PRIVATE_PROJECT_BUDGET_ALERT_EMAIL?: string;
+  /** Independent payment-risk notification opt-out; ingestion is never disabled by this flag. */
+  BILLING_RISK_ALERT_EMAIL?: string;
   /** Production config enables this; staging/compatibility tests may override it. */
   SHARE_QUOTAS_ENABLED?: string;
   SHARE_PUBLISH_PAUSED?: string;

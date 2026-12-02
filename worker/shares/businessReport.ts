@@ -104,7 +104,7 @@ export async function weeklyBusinessLines(db: D1Database, start: string, end: st
     'Payment-confirmed pending orders now: ' + t.paidPending + '; review orders: ' + t.reviewOrders + '; review events: ' + t.reviewEvents,
     'Refunded order records now: ' + t.refundedOrders + '; billing ledger mismatches: ' + t.billingMismatch,
     'Stale AI reservations now: ' + t.staleGenerations,
-    'Refund/dispute counts are incomplete until E1-C event ingestion and review; not Stripe totals.',
+    'Order statuses above are application ledger states, not Stripe refund/dispute totals. See signed event observations below.',
   ];
 }
 

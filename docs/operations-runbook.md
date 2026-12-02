@@ -119,7 +119,7 @@ A listed share that three distinct visitors report goes back to `pending` automa
 
 ## Refunds and disputes
 
-Refund and dispute events are not automatically converted into credit reversals. Credits already granted remain until an operator reviews the account and records an explicit, auditable adjustment. Never assume a Stripe refund changed the D1 balance. Product/legal owners still need to approve the customer-facing refund and credit-expiration policy before commercial launch.
+Refund and dispute events are observed and queued for human review by E1-C (see below). They never automatically change order status, credits, Creator entitlements or stored content. The review disposition is not a financial adjustment. Product/legal owners still need to approve refund, dispute, credit and retention policy before any financial or entitlement adjustment is implemented.
 
 ## Rollback and recovery
 
@@ -465,7 +465,7 @@ unquiesced. No production operations are authorized here.
   AI counts are terminal stored requests by completion time, credits are
   matching successful debits, not all provider attempts or invoices.
   Current paid-pending/review/refunded record and ledger mismatch counts
-  are application records, not Stripe refund/dispute totals (E1-C pending).
+  are application records, not Stripe refund/dispute totals. E1-C adds separate signed event observations.
   Private week traffic includes failed admitted writes, migration coverage
   is explicit, trends need at least two daily snapshots, and physical usage
   is unknown unless ready. Current caps compared with historical peaks are
@@ -523,3 +523,105 @@ keys, use these steps; do not copy keys or private data into reports:
    late object appears, investigate before any re-attestation. Keep the
    release record; do not reverse/delete the audit. No real deletion or
    release is performed by the deployment or maintenance job.
+
+## R3-E1-C: Stripe refund and dispute review
+
+Migration 0019 adds independent immutable event/review tables, a durable
+notification queue and one dispatch slot; no existing financial or private
+storage write triggers change. The nonunique payment-intent index deliberately
+allows legacy duplicates to be recognized as ambiguous, not silently merged.
+Apply 0019 after 0018, deploy the new Worker, verify staging first. The
+0018-compatible Worker remains schema compatible, but **old Workers silently
+acknowledge these events as ignored**. Do not configure new Stripe event
+subscriptions until the E1-C Worker is verified and older instances drained.
+If rolling back, preserve 0019 and record the precise coverage gap; route
+risk events to a compatible Worker or temporarily fail webhook delivery
+rather than silently acknowledge lost events. Reconcile all missing events
+from the Stripe Dashboard and resend signed events through the normal
+endpoint after roll-forward. Do not synthesize production events or bypass
+signature verification. Preserve existing checkout.session.completed.
+
+In the Stripe Dashboard select these **snapshot** events on the existing
+/api/billing/webhook/stripe endpoint in the correct test/live environment:
+
+- refund.created, refund.updated, refund.failed (legacy charge.refund.updated
+  also recognized; no need to subscribe twice), charge.refunded;
+- charge.dispute.created, charge.dispute.updated, charge.dispute.closed,
+  charge.dispute.funds_withdrawn, charge.dispute.funds_reinstated.
+
+References: [event types](https://docs.stripe.com/api/events/types),
+[refund object](https://docs.stripe.com/api/refunds/object),
+[dispute object](https://docs.stripe.com/api/disputes/object).
+Confirm the endpoint signing secret and Stripe API key belong to the same
+account and mode; this application does not support connected-account
+payments. Do not copy keys or signing secrets into evidence.
+
+The existing bounded raw-body HMAC with a 300-second timestamp window
+runs before parsing. Each recognized, structurally valid signed event ID
+is atomically inserted with its outbox row; an exact normalized replay
+cannot change a review or enqueue another alert. Conflicting normalized
+payload for the same ID is refused; a persistence failure returns 503 to
+request retry. Unknown order, missing intent, duplicate payment-intent
+mapping, mode/currency/amount mismatch and unsupported connected-account
+context remain unlinked for review, not falsely assigned to a user.
+Association requires a unique stored payment intent and matching session
+and configured mode, amount bounds, and currency; refunds can be partial.
+Early events or historical orders without an intent may require manual
+Stripe Checkout/charge/PaymentIntent verification. No automatic backfill
+or order reassignment. Each distinct signed event is an immutable
+observation, not a current provider status: delivery can be out of order.
+No raw webhook bodies, user emails, card details, metadata or dispute
+evidence are stored. The audit stores provider reference IDs and minimal
+amount/status snapshots in restricted D1 only.
+
+The existing hourly cron drains up to 20 queued observations in one
+aggregate email per UTC hour, via the fixed existing Email Service
+binding/addresses. Set BILLING_RISK_ALERT_EMAIL=false to opt out (ingestion
+continues). Lease and hour-slot CAS coordinate overlapping runs. Missing
+message ID, failed send or lost D1 acknowledgement leave records pending;
+next eligible hour retries, including across midnight. Provider acceptance
+is not proof of delivery; check Email Service Activity. A provider-success/
+D1-failure race may duplicate a message. Unsent >2h logs
+billing.risk_alert_backlog. No payment IDs, amounts, user identifiers or
+payloads appear in new alert or weekly bodies. Weekly risk figures are
+received event counts, separate distinct observed refund objects, refunded
+charge summaries and disputes; charge and refund counts can overlap and
+must not be added. Coverage starts with 0019 but depends on verified event
+subscriptions and historical delivery. Never sum event amounts or present
+them as refunds, dispute losses, net revenue or Stripe invoices.
+
+### Operator review (no financial action)
+
+Use authorized, explicitly selected staging or production D1 console and
+the restricted read-only query worker/queries/payment-risk-review.sql.
+The output contains provider IDs, so keep it out of shared logs, email
+and public release evidence. Review oldest 50 at a time. Locate the exact
+Stripe event and current refund/dispute, Checkout Session, charge and
+PaymentIntent in the correct Stripe mode. Compare stored order snapshot,
+account ownership, currency and amount; do not trust event metadata as an
+account identity. For unlinked/ambiguous/mismatched events, record evidence
+of resolution without changing order links. If evidence is incomplete or
+a decision is still required, leave the event unreviewed. A new update or
+closure event remains separately reviewable even if an earlier event was
+reviewed. Record operator reference, evidence/change-ticket slug, observed
+provider status, and the approved nonfinancial disposition in a restricted
+record. Only an authorized operator may insert:
+
+    INSERT INTO billing_risk_reviews(event_id, outcome, reviewer_ref, evidence_ref)
+    VALUES ('<exact evt id>', 'verified_no_action', '<operator slug>', '<restricted ticket slug>');
+
+Allowed outcomes: verified_no_action (observation verified and no automatic
+action), unrelated (verified not this app), duplicate_notice (verified
+redundant notification, reference earlier evidence in ticket). These
+describe **review of an event**, not resolution of a dispute or approval of
+refund policy. Guarded primary key and immutable review prevent accidental
+reopening on replay. No self-service API or admin dashboard is added.
+For correction or additional findings record a new restricted evidence
+record and keep the original; retention/correction policy awaits E2.
+Never edit orders, Stripe state, balances or Creator entitlements using
+this procedure. Do not automatically remove credits, even if a refund or
+dispute is verified. If further financial action is needed, escalate to the
+owner for separate policy and authorized implementation. Existing payment
+fulfillment behavior is unchanged, including events arriving before
+fulfillment; E1-C is an observation layer, not an automatic purchase hold.
+No production Stripe operation, email or database change is authorized.
