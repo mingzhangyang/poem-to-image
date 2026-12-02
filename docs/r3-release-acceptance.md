@@ -52,9 +52,9 @@ returns aggregate counts/timestamps, not user metadata.
 ## 2. Read-only HTTP release probe
 
 ```sh
-npm run release:check -- https://inkpoem.com off
-# AFTER explicit authorized activation:
 npm run release:check -- https://inkpoem.com on
+# For pre-activation or compatibility deployments only:
+npm run release:check -- https://inkpoem.com off
 # Staging: substitute its actual HTTPS origin.
 ```
 
@@ -87,8 +87,12 @@ Without a token authenticated checks are explicitly skipped, not passed.
   Worker requests. ARTWORKS uses the intended separate bucket.
 - [ ] Confirm Clerk issuer/authorized parties and runtime secrets (presence,
   not values), Stripe environment and email binding. No secrets in evidence.
-- [ ] Confirm C2 clients and the new Worker are deployed before switching
-  SHARE_QUOTAS_ENABLED to true. Verify the expected state via the probe.
+- [ ] Confirm C2 clients, the new Worker and required migrations 0011–0016
+  are ready before deploying the production config with
+  SHARE_QUOTAS_ENABLED=true. Verify the expected state via the probe.
+  The version-controlled setting takes effect on deployment, not merge.
+  To revert this policy, deploy a compatible Worker with the config set to
+  false; do not rely on an out-of-band Dashboard override surviving a deploy.
 - [ ] Confirm site caps in the Dashboard, including total/day/anonymous
   count and byte limits. Repository defaults are unset, not actual caps.
   Choose limits from observed traffic and costs with owner approval; allow

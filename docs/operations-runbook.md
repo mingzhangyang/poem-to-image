@@ -187,7 +187,12 @@ reconstructed, configured daily budgets fail closed on the migration UTC
 day (429 SHARE_BUDGET_WARMING_UP); they are fully usable from the next UTC
 day. Allow old Worker traffic to finish before relying on enforcement:
 old code writes are accounted for by triggers but cannot enforce new
-limits. Independent SHARE_QUOTAS_ENABLED remains the C1/C2 rollout switch.
+limits. Independent SHARE_QUOTAS_ENABLED is the C1/C2 policy switch.
+Production Wrangler config declares it true; deploy after the R3-D gates
+and verify /api/shares/entitlements returns enforced=true. Keep dynamic
+site caps and emergency pause outside the config (keep_vars=true). To
+roll back account policy, set the version-controlled switch to false and
+deploy a schema-compatible Worker, not the pre-#110 release.
 
 The admission statement checks the account and site caps before R2 PUT.
 D1 triggers atomically charge reservations on insertion, without a table

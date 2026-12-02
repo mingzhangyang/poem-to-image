@@ -18,6 +18,9 @@ export default defineConfig(async () => {
             STRIPE_SECRET_KEY: 'test_stripe_secret',
             STRIPE_WEBHOOK_SECRET: 'test_webhook_secret',
             SHARE_REPORT_SECRET: 'test_share_report_secret_0123456789abcdef',
+            // Preserve legacy rollout/compatibility coverage. Strict quota and
+            // site budget tests explicitly exercise SHARE_QUOTAS_ENABLED=true.
+            SHARE_QUOTAS_ENABLED: 'false',
           },
           serviceBindings: {
             ASSETS: async (request: Request) => {

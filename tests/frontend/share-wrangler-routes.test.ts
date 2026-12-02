@@ -50,3 +50,17 @@ test('private project storage is a distinct binding from public share snapshots'
   assert.equal(projects.bucket_name, 'inkpoem-private-projects');
   assert.notEqual(shares.bucket_name, projects.bucket_name);
 });
+
+
+test('production deploy enables account share quotas without owning dynamic site caps', () => {
+  const config = JSON.parse(readFileSync('wrangler.jsonc', 'utf8')) as {
+    keep_vars?: boolean;
+    vars?: Record<string, string>;
+  };
+  assert.equal(config.vars?.SHARE_QUOTAS_ENABLED, 'true');
+  assert.equal(config.keep_vars, true);
+  for (const name of ['SHARE_PUBLISH_PAUSED', 'SHARE_DAILY_SHARE_LIMIT', 'SHARE_DAILY_UPLOAD_BYTES',
+    'SHARE_ANONYMOUS_DAILY_LIMIT', 'SHARE_ANONYMOUS_DAILY_BYTES', 'SHARE_TOTAL_STORAGE_BYTES']) {
+    assert.equal(config.vars?.[name], undefined, `${name} remains operator-managed`);
+  }
+});

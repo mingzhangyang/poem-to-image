@@ -12,9 +12,9 @@ export interface SecretBindings {
 }
 
 // Missing email configuration must not prevent listing or enqueueing.
-export type WorkerEnv = Omit<Env, 'GALLERY_REVIEW_EMAIL' | 'GALLERY_EMAIL_FROM' | 'GALLERY_EMAIL_TO' | 'PRIVATE_PROJECTS'> & SecretBindings & {
+export type WorkerEnv = Omit<Env, 'GALLERY_REVIEW_EMAIL' | 'GALLERY_EMAIL_FROM' | 'GALLERY_EMAIL_TO' | 'PRIVATE_PROJECTS' | 'SHARE_QUOTAS_ENABLED'> & SecretBindings & {
   PRIVATE_PROJECTS?: R2Bucket;
-  /** Enable only after quota-aware clients and migration 0013 are deployed. */
+  /** Production config enables this; staging/compatibility tests may override it. */
   SHARE_QUOTAS_ENABLED?: string;
   SHARE_PUBLISH_PAUSED?: string;
   SHARE_DAILY_SHARE_LIMIT?: string;
