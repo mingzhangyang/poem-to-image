@@ -5,6 +5,15 @@ import { ensureUser, createPendingStripeOrder, fulfillStripeOrder } from '../../
 import { capturePrivateDaily, maintainPrivateAlerts, PRIVATE_ALERT } from '../../worker/privateProjects/operations';
 import { readWeeklyBusiness, weeklyBusinessLines } from '../../worker/shares/businessReport';
 
+// Worker-runtime tests share the test D1 database. Each independent alert
+// scenario starts with an empty outbox and unused UTC-hour dispatch slot.
+async function resetAlertFixture(): Promise<void> {
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM private_budget_alerts'),
+    env.DB.prepare('DELETE FROM private_alert_dispatch'),
+  ]);
+}
+
 describe('R3-E1-B aggregate reporting and guarded debt release', () => {
   it('uses fulfilled ledger, account and terminal generation records without leaking identifiers', async () => {
     const owner = 'ops-report-' + crypto.randomUUID();
@@ -51,6 +60,7 @@ describe('R3-E1-B aggregate reporting and guarded debt release', () => {
   });
 
   it('retries a prior-day alert even if current reasons disappear, without duplicate accepted delivery', async () => {
+    await resetAlertFixture();
     const day = '2000-01-01';
     const messages: string[] = [];
     const config = { ...env, PRIVATE_PROJECT_BUDGET_ALERT_EMAIL: 'true',
@@ -73,6 +83,7 @@ describe('R3-E1-B aggregate reporting and guarded debt release', () => {
   });
 
   it('acknowledges an accepted alert even when a new reason arrives during delivery', async () => {
+    await resetAlertFixture();
     const day = '2000-01-03';
     let start!: () => void;
     let finish!: () => void;
@@ -102,6 +113,7 @@ describe('R3-E1-B aggregate reporting and guarded debt release', () => {
   });
 
   it('claims only the oldest backlog day once per UTC hour across overlapping and sequential calls', async () => {
+    await resetAlertFixture();
     const oldest = '2000-02-01', next = '2000-02-02';
     await env.DB.batch([oldest, next].map(day => env.DB.prepare(
       'INSERT INTO private_budget_alerts(day, reason_mask) VALUES (?, ?)').bind(day, PRIVATE_ALERT.storage)));
