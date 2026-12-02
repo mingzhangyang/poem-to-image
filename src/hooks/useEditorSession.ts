@@ -7,7 +7,8 @@ import type { Language } from '../translations';
 import { DEFAULT_CANVAS_PRESET_ID, getCanvasSizePresetById } from '../canvasPresets';
 import { createEditorDocument, createEditorExportScene, type EditorDocument } from '../editorDocument';
 import type { LocalEditorDraftState } from '../editorDraftStore';
-import { readDraftWorkBinding, type DraftProjectTarget } from '../editorDraft/workBinding';
+import { checkCurrentDraftWorkDeletion, readDraftWorkBinding, type DraftProjectTarget } from '../editorDraft/workBinding';
+import { readCloudProjectDeletion, subscribeCloudProjectDeletionChanges } from '../editorDraft/database';
 import { createDefaultEditorDocument } from '../editor/defaultDocument';
 import { DEFAULT_POEMS } from '../defaultPoems';
 import { isStampSupportedForEditor } from '../stampDefaults';
@@ -193,6 +194,35 @@ export function useEditorSession(
     clean: !workState.target.uncertain && !workState.target.deleted
       && workState.target.revision > 0 && workState.saved !== null && isDeepEqual(workState.saved, editorDocument),
   } : null);
+  // A separate Library tab may delete this target without changing the
+  // current scene revision. Reconcile even while this editor stays mounted.
+  const workBindingRef = useRef(workBinding);
+  workBindingRef.current = workBinding;
+  const workMountedRef = useRef(true);
+  useEffect(() => {
+    workMountedRef.current = true;
+    return () => { workMountedRef.current = false; };
+  }, []);
+  const reconcileCloudWork = useCallback((target: DraftProjectTarget) => checkCurrentDraftWorkDeletion(
+    target,
+    () => workMountedRef.current ? workBindingRef.current : null,
+    readCloudProjectDeletion,
+    binding => flushSync(() => setWorkState({ target: binding, saved: null })),
+  ), []);
+  useEffect(() => {
+    if (!workBinding || workBinding.deleted) return;
+    const refresh = () => { void reconcileCloudWork(workBinding); };
+    const unsubscribe = subscribeCloudProjectDeletionChanges(refresh);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    // Covers the gap between load, save acknowledgement and subscription.
+    refresh();
+    return () => {
+      unsubscribe();
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [workBinding, reconcileCloudWork]);
   // Scene and identity are persisted in the same optimistic IndexedDB write.
   const localDocument = useStructuralMemo<LocalEditorDraftState>({
     ...editorDocument, ...(workBinding ? { work: workBinding } : {}),
@@ -240,7 +270,7 @@ export function useEditorSession(
     background, typography, decorations, editorCommands,
     customTemplates, handleApplyTemplate, handleApplyCustomTemplate, customTemplateSaveForm,
     stampSupported, editorDocument, exportScene, restoreCloudDocument, canUndo, canRedo, handleUndo, handleRedo,
-    workBinding, bindCloudWork, isPristine,
+    workBinding, bindCloudWork, reconcileCloudWork, isPristine,
     saveError, retrySave, balance, isLoadingBalance,
   };
 }

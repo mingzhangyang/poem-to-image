@@ -179,7 +179,11 @@ before release. No production provisioning is performed by this code change.
   local copies until explicitly saved. An account/project-scoped local deletion
   marker guards the matching draft before DELETE and detaches its binding on
   acknowledgement, without deleting the scene or assets. It remains protected
-  by New and a subsequent Save creates a fresh project ID. The controls and exceptional
+  by New and a subsequent Save creates a fresh project ID. A mounted editor
+  reconciles the durable marker on cross-tab notifications and focus/visibility
+  changes. Before any clean-work New (including Save and start new), it reads
+  the marker again and requires confirmation if validation fails or the work
+  changes, even if a notification was missed. The controls and exceptional
   confirmation/error dialogs support all eight app languages.
 
 ## R2-C Library and account contract

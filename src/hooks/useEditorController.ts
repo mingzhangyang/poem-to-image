@@ -30,7 +30,7 @@ export function useEditorController(initial: EditorSessionInitialState) {
     background, typography, decorations, editorCommands,
     customTemplates, handleApplyTemplate, handleApplyCustomTemplate, customTemplateSaveForm,
     stampSupported, editorDocument, exportScene, restoreCloudDocument, canUndo, canRedo, handleUndo, handleRedo,
-    workBinding, bindCloudWork, isPristine,
+    workBinding, bindCloudWork, reconcileCloudWork, isPristine,
     saveError, retrySave, balance, isLoadingBalance,
   } = useEditorSession(initial, showPanel);
   const draftMessages = getDraftSafetyMessages(language);
@@ -360,7 +360,7 @@ export function useEditorController(initial: EditorSessionInitialState) {
 
   return {
     language, t, draftMessages, elementSelection, sidebarProps, canvasPreviewProps,
-    editorDocument, exportScene, openCloudDocument, newArtwork, workBinding, bindCloudWork, isPristine,
+    editorDocument, exportScene, openCloudDocument, newArtwork, workBinding, bindCloudWork, reconcileCloudWork, isPristine,
     canLeaveEditor, saveError, retrySave, canUndo, canRedo, handleUndo, handleRedo,
     publishDialogVisited, publishDialogOpen, shareLibraryOpen, setPublishDialogOpen, publishArtwork,
     isOnboardingOpen, handleCloseOnboarding, handleStartFromOnboarding,

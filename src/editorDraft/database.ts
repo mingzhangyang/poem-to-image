@@ -113,6 +113,27 @@ function readDraftFromDatabase(db: IDBDatabase): Promise<{ record: StoredDraft |
 // Separate keys in the existing document store survive detached route writes
 // and emergency recovery without modifying the artwork, assets or revision.
 const deletionKey = (accountId: string, projectId: string) => ['cloud-project-deletion', accountId, projectId];
+const deletionChannelName = 'inkpoem-cloud-project-deletions';
+
+/** Notifications are only a hint; the IndexedDB marker is authoritative. */
+function notifyCloudProjectDeletion(): void {
+  try {
+    const channel = new BroadcastChannel(deletionChannelName);
+    try { channel.postMessage(null); } finally { channel.close(); }
+  } catch {
+    // Older/restricted browsers still have the focus and New preflight checks.
+  }
+}
+
+export function subscribeCloudProjectDeletionChanges(refresh: () => void): () => void {
+  try {
+    const channel = new BroadcastChannel(deletionChannelName);
+    channel.addEventListener('message', refresh);
+    return () => channel.close();
+  } catch {
+    return () => {};
+  }
+}
 
 export async function noteCloudProjectDeletion(accountId: string, projectId: string, revision: number, confirmed: boolean): Promise<void> {
   const db = await openDatabase();
@@ -132,6 +153,8 @@ export async function noteCloudProjectDeletion(accountId: string, projectId: str
       tx.onabort = () => reject(tx.error ?? new Error('DRAFT_WRITE_FAILED'));
     });
   } finally { db.close(); }
+  // Never announce a marker that has not committed.
+  notifyCloudProjectDeletion();
 }
 
 export async function readCloudProjectDeletion(accountId: string, projectId: string): Promise<DraftDeletionMarker | null> {

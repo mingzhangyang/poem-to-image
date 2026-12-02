@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DEFAULT_POEM_STYLE } from '../../src/poemStyle';
 import type { EditorDraftState, LocalEditorDraftState } from '../../src/editorDraft/format';
-import { draftTargetForAccount, readDraftWorkBinding } from '../../src/editorDraft/workBinding';
+import { checkCurrentDraftWorkDeletion, draftTargetForAccount, readDraftWorkBinding, type DraftWorkBinding, type DraftDeletionMarker } from '../../src/editorDraft/workBinding';
 import { createDefaultEditorDocument } from '../../src/editor/defaultDocument';
 import { workCopy } from '../../src/cloudProjects/workCopy';
 import { isDraftState } from '../../src/editorDraft/validation';
@@ -186,6 +186,44 @@ test('local work association is validated, account-scoped and excluded from the 
   const doc: LocalEditorDraftState = { ...fixture(false), work: binding };
   const bytes = await encodeProjectSnapshot(doc, 'Ink', new Map());
   assert.deepEqual(parseProjectBundle(bytes).manifest.document, fixture(false));
+});
+
+test('active work checks durable deletion markers and fails closed before New', async () => {
+  const binding: DraftWorkBinding = { accountId: 'owner-a', id: ID, revision: 3, title: 'Ink', clean: true };
+  const state: { current: DraftWorkBinding | null } = { current: binding };
+  const check = (read: (account: string, id: string) => Promise<DraftDeletionMarker | null>) =>
+    checkCurrentDraftWorkDeletion(binding, () => state.current, read, next => { state.current = next; });
+  assert.equal(await check(async (account, id) => {
+    assert.equal(account, binding.accountId);
+    assert.equal(id, binding.id);
+    return null;
+  }), true);
+  assert.equal(await check(async () => ({ revision: 2, confirmed: false })), true);
+  assert.equal(await check(async () => ({ revision: 3, confirmed: false })), false);
+  assert.equal(state.current?.uncertain, true);
+  assert.equal(state.current?.clean, false);
+  assert.equal(await check(async () => ({ revision: 3, confirmed: true })), false);
+  assert.equal(state.current?.deleted, true);
+  assert.equal(draftTargetForAccount(state.current, binding.accountId), null);
+
+  state.current = binding;
+  assert.equal(await check(async () => { throw new Error('storage unavailable'); }), false);
+  assert.equal(state.current?.clean, false);
+  assert.equal(state.current?.uncertain, true);
+
+  state.current = binding;
+  const replacement = { ...binding, accountId: 'owner-b' };
+  assert.equal(await check(async () => {
+    state.current = replacement;
+    return { revision: 3, confirmed: true };
+  }), false);
+  assert.equal(state.current, replacement);
+  assert.equal(await check(async () => { throw new Error('foreign target must not be read'); }), false);
+  assert.equal(state.current, replacement);
+
+  state.current = binding;
+  assert.equal(await check(async () => { state.current = null; return null; }), false);
+  assert.equal(state.current, null);
 });
 
 test('blank new work is a valid independent default document in every supported language', () => {

@@ -22,6 +22,7 @@ export interface CloudEditorProps {
   onBind: (target: DraftProjectTarget, saved: EditorDocument | null) => Promise<boolean>;
   onRestore: (document: EditorDocument, target: DraftProjectTarget | null) => Promise<boolean>;
   onNew: () => Promise<boolean>;
+  onVerifyClean: (target: DraftProjectTarget) => Promise<boolean>;
 }
 
 interface Props extends CloudEditorProps {
@@ -45,7 +46,7 @@ const definitiveRejections = new Set([
 /** New and Save are always visible. Dialogs are only for destructive
  * transitions, existing Library handoffs, and exceptional version conflicts. */
 export function CloudProjectDialog({
-  language, editorDocument, exportScene, workBinding, isPristine, onBind, onRestore, onNew,
+  language, editorDocument, exportScene, workBinding, isPristine, onBind, onRestore, onNew, onVerifyClean,
   accountId, authLoaded, initialProject, onClose, getToken, isAccountCurrent,
 }: Props) {
   const copy = cloudProjectCopy[language];
@@ -60,7 +61,9 @@ export function CloudProjectDialog({
   const [error, setError] = useState<unknown>(null);
   const [confirmation, setConfirmation] = useState<'new' | 'conflict' | null>(null);
   const active = draftTargetForAccount(workBinding, accountId);
-  const clean = Boolean(active?.clean && !pending);
+  // A confirmed deletion invalidates any retained retry for the old ID.
+  const pendingForWork = workBinding?.deleted ? null : pending;
+  const clean = Boolean(active?.clean && !pendingForWork);
   const mode = initialProject ? 'open' : confirmation;
   const errorText = (caught: unknown) => caught === 'LOCAL_DRAFT_FAILED' ? labels.localFailed : cloudErrorText(copy, caught);
 
@@ -122,7 +125,7 @@ export function CloudProjectDialog({
     if (!accountId || operation.current) return;
     const captured = editorDocument;
     const scene = exportScene;
-    const retry = asCopy ? null : pending;
+    const retry = asCopy ? null : pendingForWork;
     const target = asCopy ? null : active;
     // Pin the scene before any dynamic import or asynchronous preview work.
     const release = pinDraftAssetSnapshot(captured);
@@ -174,6 +177,16 @@ export function CloudProjectDialog({
           setError(new Error('PROJECT_EDITOR_CHANGED'));
           return;
         }
+        // A matching deletion may have committed in another tab after the
+        // save acknowledgement but before this destructive transition.
+        const stillClean = await onVerifyClean({
+          accountId, id: project.id, revision: project.revision, title: project.title,
+        });
+        api.requireCloudOwner(owner);
+        if (!stillClean || !isDeepEqual(documentRef.current, attempt.document)) {
+          setConfirmation('new');
+          return;
+        }
         await startNew();
       } else {
         setConfirmation(null);
@@ -184,8 +197,26 @@ export function CloudProjectDialog({
   const requestNew = () => {
     if (operation.current) return;
     setError(null);
-    if (!pending && (clean || isPristine)) void run(async () => { await startNew(); });
-    else setConfirmation('new');
+    if (pendingForWork || (!clean && !isPristine)) {
+      setConfirmation('new');
+      return;
+    }
+    if (isPristine) {
+      void run(async () => { await startNew(); });
+      return;
+    }
+    const before = documentRef.current;
+    void run(async owner => {
+      // Do not trust the displayed Saved state or delivery of cross-tab
+      // notifications. Re-read the exact target's durable deletion marker.
+      const stillClean = active && await onVerifyClean(active);
+      if (!owner.isCurrent() || owner.signal.aborted) return;
+      if (!stillClean || documentRef.current !== before) {
+        setConfirmation('new');
+        return;
+      }
+      await startNew();
+    });
   };
 
   const open = (project: CloudOpenProject) => {
@@ -215,7 +246,8 @@ export function CloudProjectDialog({
     });
   };
 
-  const label = busy ? labels.saving : clean ? labels.saved : error || pending || active?.uncertain || active?.revision === 0
+  const label = busy ? labels.saving : clean ? labels.saved : workBinding?.deleted ? labels.save
+    : error || pendingForWork || active?.uncertain || active?.revision === 0
     ? labels.retry : active ? copy.update : labels.save;
   const buttonClass = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold sm:text-sm';
   const saveButton = (onClick?: () => void) => (
@@ -255,7 +287,7 @@ export function CloudProjectDialog({
             {mode === 'new' ? labels.unsaved : mode === 'conflict' ? copy.conflict
               : initialProject?.historical ? historyCopy[language].confirmOpen : copy.confirmOpen}
           </p>
-          {mode === 'new' && pending && <p className="mt-2 text-xs text-(--app-muted)">{copy.pending}</p>}
+          {mode === 'new' && pendingForWork && <p className="mt-2 text-xs text-(--app-muted)">{copy.pending}</p>}
           <div className="mt-4 space-y-3" aria-busy={busy}>
             {mode === 'open' && initialProject && <>
               <p className="break-words font-semibold">{initialProject.title}</p>

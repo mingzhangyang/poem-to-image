@@ -25,7 +25,7 @@ function EditorApp(initial: EditorSessionInitialState) {
   });
   const {
     language, t, draftMessages, elementSelection, sidebarProps, canvasPreviewProps,
-    editorDocument, exportScene, openCloudDocument, newArtwork, workBinding, bindCloudWork, isPristine,
+    editorDocument, exportScene, openCloudDocument, newArtwork, workBinding, bindCloudWork, reconcileCloudWork, isPristine,
     canLeaveEditor, saveError, retrySave, canUndo, canRedo, handleUndo, handleRedo,
     publishDialogVisited, publishDialogOpen, shareLibraryOpen, setPublishDialogOpen, publishArtwork,
     isOnboardingOpen, handleCloseOnboarding, handleStartFromOnboarding,
@@ -51,7 +51,7 @@ function EditorApp(initial: EditorSessionInitialState) {
 
       <CanvasPreview {...canvasPreviewProps} canUndo={canUndo} canRedo={canRedo} onUndo={handleUndo} onRedo={handleRedo}
         cloudAction={<CloudProjectAction language={language} editorDocument={editorDocument} exportScene={exportScene} onRestore={openCloudDocument}
-          onNew={newArtwork} workBinding={workBinding} onBind={bindCloudWork} isPristine={isPristine}
+          onNew={newArtwork} workBinding={workBinding} onBind={bindCloudWork} onVerifyClean={reconcileCloudWork} isPristine={isPristine}
           libraryProject={cloudHandoff.project} onHandoffClose={cloudHandoff.close} />} />
 
       {publishDialogVisited ? (

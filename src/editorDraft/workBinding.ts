@@ -45,3 +45,33 @@ export function reconcileDraftWorkDeletion(binding: DraftWorkBinding, marker: Dr
   if (binding.revision > marker.revision || binding.uncertain) return binding;
   return { ...binding, clean: false, uncertain: true };
 }
+
+/** Reconcile an already-mounted editor using authoritative local storage.
+ * A stale read (another work/revision, edits, or unmount) cannot invalidate
+ * a replacement binding or authorize an unconfirmed destructive transition.
+ */
+export async function checkCurrentDraftWorkDeletion(
+  target: DraftProjectTarget,
+  readCurrent: () => DraftWorkBinding | null,
+  readMarker: (accountId: string, projectId: string) => Promise<DraftDeletionMarker | null>,
+  invalidate: (binding: DraftWorkBinding) => void,
+): Promise<boolean> {
+  const before = readCurrent();
+  if (!before || before.deleted || before.accountId !== target.accountId
+    || before.id !== target.id || before.revision !== target.revision) return false;
+  let marker: DraftDeletionMarker | null;
+  try {
+    marker = await readMarker(before.accountId, before.id);
+  } catch {
+    // Storage could not establish that the old acknowledgement is still
+    // valid. Preserve the draft and require explicit confirmation.
+    marker = { revision: before.revision, confirmed: false };
+  }
+  if (readCurrent() !== before) return false;
+  const next = reconcileDraftWorkDeletion(before, marker);
+  if (next !== before) {
+    invalidate(next);
+    return false;
+  }
+  return before.clean;
+}
