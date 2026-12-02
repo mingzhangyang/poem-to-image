@@ -18,6 +18,18 @@ export default defineConfig(async () => {
             STRIPE_SECRET_KEY: 'test_stripe_secret',
             STRIPE_WEBHOOK_SECRET: 'test_webhook_secret',
             SHARE_REPORT_SECRET: 'test_share_report_secret_0123456789abcdef',
+            // Preserve legacy rollout/compatibility coverage. Strict quota and
+            // site budget tests explicitly exercise SHARE_QUOTAS_ENABLED=true.
+            SHARE_QUOTAS_ENABLED: 'false',
+            // Keep the previous default test behavior. Dedicated reporting tests
+            // opt into alerts/inventory; do not inherit production side effects.
+            SHARE_WEEKLY_SUMMARY_EMAIL: 'true',
+            SHARE_BUDGET_ALERT_EMAIL: 'false',
+            SHARE_INVENTORY_ENABLED: 'false',
+            SHARE_NETWORK_HOURLY_LIMIT: '5',
+            SHARE_NETWORK_DAILY_LIMIT: '20',
+            SHARE_BUDGET_ALERT_PERCENT: '80',
+            SHARE_CLEANUP_ALERT_HOURS: '24',
           },
           serviceBindings: {
             ASSETS: async (request: Request) => {

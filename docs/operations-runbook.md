@@ -2,7 +2,7 @@
 
 The root `wrangler.jsonc` is the production configuration. Never point staging commands at it. Create staging from `wrangler.staging.example.jsonc`, store the real file as ignored `wrangler.staging.jsonc`, and replace the placeholder with a separately created staging D1 database ID.
 
-The Clerk issuer and authorized parties are plain `vars` in `wrangler.jsonc`, so every deploy carries them. Change them there, not in the Dashboard: a deploy overwrites a Dashboard value with the same name. `keep_vars: true` keeps any other variable added in the Dashboard (for example CLERK_JWT_AUDIENCE). Keep secrets encrypted with `wrangler secret put` and out of Git. Build-time VITE_* settings are not Worker runtime bindings. See [account incident recovery](account-incident-2026-11-28.md).
+The Clerk issuer, authorized parties and fixed production share policy/monitoring settings are plain `vars` in `wrangler.jsonc`, so every deploy carries them. Change them there, not in the Dashboard: a deploy overwrites a Dashboard value with the same name. `keep_vars: true` keeps any other variable added in the Dashboard (for example CLERK_JWT_AUDIENCE). Keep secrets encrypted with `wrangler secret put` and out of Git. Build-time VITE_* settings are not Worker runtime bindings. See [account incident recovery](account-incident-2026-11-28.md).
 
 ## Release order
 
@@ -149,24 +149,36 @@ order after 0013 (authorized operator only), then
 deploy the Worker. The migration scans D1 metadata once to initialize the
 physical reservation ledger; it never reads, rewrites or deletes R2 content.
 Existing URLs, removal keys, expiry and private project data are unchanged.
-No production vars are set by this change. All numbers below are **decimal
-bytes or counts**, not commercial promises or Cloudflare billing amounts.
+Production Git-owned settings and Dashboard-managed caps are listed below.
+All numbers are **decimal bytes or counts**, not commercial promises or
+Cloudflare billing amounts.
 
-| Worker runtime variable | Default if unset | Purpose |
-| --- | --- | --- |
-| SHARE_PUBLISH_PAUSED | false | Refuse new upload attempts; existing matching published replays, reads and revokes continue |
-| SHARE_DAILY_SHARE_LIMIT | unset | Site-wide UTC daily admitted upload attempts (upper bound on new shares) |
-| SHARE_DAILY_UPLOAD_BYTES | unset | Site-wide daily reserved upload bytes |
-| SHARE_ANONYMOUS_DAILY_LIMIT | unset | Anonymous subset of daily admitted attempts |
-| SHARE_ANONYMOUS_DAILY_BYTES | unset | Anonymous subset of daily reserved bytes |
-| SHARE_TOTAL_STORAGE_BYTES | unset | Conservative physical reservation ceiling |
-| SHARE_NETWORK_HOURLY_LIMIT | 5 | Actual upload attempts per IPv4 or IPv6 /64, including signed-in requests |
-| SHARE_NETWORK_DAILY_LIMIT | 20 | Same network, UTC day |
-| SHARE_BUDGET_ALERT_PERCENT | 80 | Alert at or above configured capacity percentage |
-| SHARE_CLEANUP_ALERT_HOURS | 24 | Alert on older cleanup/attempt records |
-| SHARE_BUDGET_ALERT_EMAIL | false | Send capacity alerts via existing fixed gallery email binding |
-| SHARE_WEEKLY_SUMMARY_EMAIL | enabled when mail binding exists | Send weekly aggregate summary to the same recipient; set false to disable |
-| SHARE_INVENTORY_ENABLED | false | Optional read-only bounded R2 inventory sweep |
+| Worker runtime variable | Default if unset | Production config / ownership | Purpose |
+| --- | --- | --- | --- |
+| SHARE_PUBLISH_PAUSED | false | Dashboard (dynamic) | Refuse new upload attempts; existing matching published replays, reads and revokes continue |
+| SHARE_DAILY_SHARE_LIMIT | unset | Dashboard (dynamic) | Site-wide UTC daily admitted upload attempts (upper bound on new shares) |
+| SHARE_DAILY_UPLOAD_BYTES | unset | Dashboard (dynamic) | Site-wide daily reserved upload bytes |
+| SHARE_ANONYMOUS_DAILY_LIMIT | unset | Dashboard (dynamic) | Anonymous subset of daily admitted attempts |
+| SHARE_ANONYMOUS_DAILY_BYTES | unset | Dashboard (dynamic) | Anonymous subset of daily reserved bytes |
+| SHARE_TOTAL_STORAGE_BYTES | unset | Dashboard (dynamic) | Conservative physical reservation ceiling |
+| SHARE_NETWORK_HOURLY_LIMIT | 5 | `5` (Git) | Actual upload attempts per IPv4 or IPv6 /64, including signed-in requests |
+| SHARE_NETWORK_DAILY_LIMIT | 20 | `20` (Git) | Same network, UTC day |
+| SHARE_BUDGET_ALERT_PERCENT | 80 | `80` (Git) | Alert at or above configured capacity percentage |
+| SHARE_CLEANUP_ALERT_HOURS | 24 | `24` (Git) | Alert on older cleanup/attempt records |
+| SHARE_BUDGET_ALERT_EMAIL | false | `true` (Git) | Send capacity alerts via existing fixed gallery email binding |
+| SHARE_WEEKLY_SUMMARY_EMAIL | enabled when mail binding exists | `true` (Git) | Send weekly aggregate summary to the same recipient; set false to disable |
+| SHARE_INVENTORY_ENABLED | false | `true` (Git) | Optional read-only bounded R2 inventory sweep |
+
+The production config also sets SHARE_QUOTAS_ENABLED=true. Weekly reports,
+budget alerts and weekly bounded R2 inventory are explicitly enabled on the
+next authorized deployment; actual email delivery, R2 access and cron health
+still require production acceptance. The alert thresholds and network limits
+are unchanged from their code defaults. Staging/tests may override them.
+To disable a Git-owned feature persistently, edit the config and redeploy;
+a Dashboard override of the same name may be overwritten on a later deploy.
+The five global/anonymous caps remain unset in Git (not necessarily unset
+in the Dashboard), and emergency pause stays operator-controlled. Do not
+interpret this monitoring configuration as an actual global spending cap.
 
 Only exact true/false flags and non-negative safe decimal integer limits
 are accepted (network and health thresholds must be positive). A cap of
@@ -187,7 +199,12 @@ reconstructed, configured daily budgets fail closed on the migration UTC
 day (429 SHARE_BUDGET_WARMING_UP); they are fully usable from the next UTC
 day. Allow old Worker traffic to finish before relying on enforcement:
 old code writes are accounted for by triggers but cannot enforce new
-limits. Independent SHARE_QUOTAS_ENABLED remains the C1/C2 rollout switch.
+limits. Independent SHARE_QUOTAS_ENABLED is the C1/C2 policy switch.
+Production Wrangler config declares it true; deploy after the R3-D gates
+and verify /api/shares/entitlements returns enforced=true. Keep dynamic
+site caps and emergency pause outside the config (keep_vars=true). To
+roll back account policy, set the version-controlled switch to false and
+deploy a schema-compatible Worker, not the pre-#110 release.
 
 The admission statement checks the account and site caps before R2 PUT.
 D1 triggers atomically charge reservations on insertion, without a table
@@ -267,7 +284,8 @@ A non-empty message ID is required before marking it sent. Provider
 acceptance is not final delivery; a provider-success/D1-failure race can
 duplicate mail. share.weekly_summary_sent / failed are safe diagnostic
 events. The report does not depend on the optional budget alert email flag.
-Set SHARE_WEEKLY_SUMMARY_EMAIL=false to stop weekly delivery and sampling.
+Set SHARE_WEEKLY_SUMMARY_EMAIL=false in the production config and redeploy
+(to stop weekly delivery and sampling persistently).
 If the previous week predates accounting entirely, no report is sent.
 Aggregate reporting rows are pruned after 90 days.
 

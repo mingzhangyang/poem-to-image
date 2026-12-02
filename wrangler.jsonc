@@ -10,7 +10,15 @@
     "GALLERY_EMAIL_FROM": "gallery@inkpoem.com",
     "GALLERY_EMAIL_TO": "contact@orangely.xyz",
     "CLERK_JWT_ISSUER": "https://clerk.inkpoem.com",
-    "CLERK_ALLOWED_AUTHORIZED_PARTIES": "https://inkpoem.com,https://www.inkpoem.com"
+    "CLERK_ALLOWED_AUTHORIZED_PARTIES": "https://inkpoem.com,https://www.inkpoem.com",
+    "SHARE_QUOTAS_ENABLED": "true",
+    "SHARE_WEEKLY_SUMMARY_EMAIL": "true",
+    "SHARE_BUDGET_ALERT_EMAIL": "true",
+    "SHARE_INVENTORY_ENABLED": "true",
+    "SHARE_NETWORK_HOURLY_LIMIT": "5",
+    "SHARE_NETWORK_DAILY_LIMIT": "20",
+    "SHARE_BUDGET_ALERT_PERCENT": "80",
+    "SHARE_CLEANUP_ALERT_HOURS": "24"
   },
   "send_email": [
     {

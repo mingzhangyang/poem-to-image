@@ -236,8 +236,10 @@ Migration 0013 adds nullable measured storage bytes, a legacy/new policy
 marker, and durable measured attempt reservations to the existing tables.
 No existing URL, removal key, expiry, gallery entry or private project changes.
 The quota-aware Worker and migration are prerequisites for R3-C2. The
-server-side variable `SHARE_QUOTAS_ENABLED=true` is deliberately **not** set
-by this PR. Until enabled, old clients can still publish anonymously and
+server-side variable `SHARE_QUOTAS_ENABLED=true` was originally left unset
+for the staged C1 rollout. After C2 and R3-D, production Wrangler config
+sets it to true; enforcement takes effect when that config is deployed
+following the release gates. Until enabled, old clients can still publish anonymously and
 claim as before; authenticated requests already bind verified ownership at
 reservation, and new uploads record actual bytes. An invalid Authorization
 header always fails closed. Rollback to the old Worker is schema-compatible,
@@ -298,8 +300,9 @@ that send authentication, respect entitlement defaults and understand the
 new errors. Only then enable the switch on the new Worker after validating
 that no old Worker instances serve writes. Old cached clients without
 authorization will be treated as anonymous; unsupported long publishes
-fail with 403, not silent downgrades. Turn the switch off for compatibility
-rollback, leaving all additive schema and existing links intact. Do not
+fail with 403, not silent downgrades. For compatibility rollback, set the version-controlled variable to false
+and deploy a compatible Worker, leaving all additive schema and existing links intact.
+Do not restore a pre-#110 Worker after migration 0014. Do not
 drop the columns, rewrite existing links, or delete R2 data. C3 adds site
 budgets, abuse controls and operational cost/health reporting; this PR does
 not promise provider bill data or a global storage cap.
@@ -307,7 +310,7 @@ not promise provider bill data or a global storage cap.
 
 ## R3-C2: quota-aware client
 
-The publish dialog waits for loaded authentication and verified signed-in entitlements; anonymous publishing defaults to and only offers 7d. Free and Creator defaults come from the API. Each publication and recovery retry captures the original account and expiry, obtains its current token immediately before POST, and never downgrades a signed-in failure to anonymous. The browser retains its existing durable ID/removal key, and idempotent claims remain available for existing/rolling-deploy clients. Quota rejections retain the capability and expose localized recovery actions; claim quotaRejected results are not reported as missing links. Account and Library display authoritative active counts and decimal bytes separately from private usage; unknown values are explicitly lower bounds. Old and over-limit content remains fully manageable. Usage is refreshed after account mutations and checkout. Public pricing shows storage and sharing benefits with rollout disclosure. Deploy 0013 and C1 Worker first, then this client; only an authorized operator may enable SHARE_QUOTAS_ENABLED after compatibility checks. C3 site budgets remain separate.
+The publish dialog waits for loaded authentication and verified signed-in entitlements; anonymous publishing defaults to and only offers 7d. Free and Creator defaults come from the API. Each publication and recovery retry captures the original account and expiry, obtains its current token immediately before POST, and never downgrades a signed-in failure to anonymous. The browser retains its existing durable ID/removal key, and idempotent claims remain available for existing/rolling-deploy clients. Quota rejections retain the capability and expose localized recovery actions; claim quotaRejected results are not reported as missing links. Account and Library display authoritative active counts and decimal bytes separately from private usage; unknown values are explicitly lower bounds. Old and over-limit content remains fully manageable. Usage is refreshed after account mutations and checkout. Public pricing shows storage and sharing benefits with rollout disclosure. Deploy 0013 and the C1 Worker first, then this client. The production config declares SHARE_QUOTAS_ENABLED=true; deploy only after the compatibility and migration gates in [R3-D release acceptance](r3-release-acceptance.md) are satisfied. C3 site budgets remain separate.
 
 
 ## R3-C3: site-wide protection

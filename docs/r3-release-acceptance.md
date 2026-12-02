@@ -52,9 +52,9 @@ returns aggregate counts/timestamps, not user metadata.
 ## 2. Read-only HTTP release probe
 
 ```sh
-npm run release:check -- https://inkpoem.com off
-# AFTER explicit authorized activation:
 npm run release:check -- https://inkpoem.com on
+# For pre-activation or compatibility deployments only:
+npm run release:check -- https://inkpoem.com off
 # Staging: substitute its actual HTTPS origin.
 ```
 
@@ -87,8 +87,12 @@ Without a token authenticated checks are explicitly skipped, not passed.
   Worker requests. ARTWORKS uses the intended separate bucket.
 - [ ] Confirm Clerk issuer/authorized parties and runtime secrets (presence,
   not values), Stripe environment and email binding. No secrets in evidence.
-- [ ] Confirm C2 clients and the new Worker are deployed before switching
-  SHARE_QUOTAS_ENABLED to true. Verify the expected state via the probe.
+- [ ] Confirm C2 clients, the new Worker and required migrations 0011–0016
+  are ready before deploying the production config with
+  SHARE_QUOTAS_ENABLED=true. Verify the expected state via the probe.
+  The version-controlled setting takes effect on deployment, not merge.
+  To revert this policy, deploy a compatible Worker with the config set to
+  false; do not rely on an out-of-band Dashboard override surviving a deploy.
 - [ ] Confirm site caps in the Dashboard, including total/day/anonymous
   count and byte limits. Repository defaults are unset, not actual caps.
   Choose limits from observed traffic and costs with owner approval; allow
@@ -127,12 +131,16 @@ test. CI covers isolated cases but does not replace this exercise.
 
 - [ ] Hourly maintenance and cheap threshold checks are running; full
   `share.budget_health` appears daily after 09:00 UTC, without hourly full scans.
-- [ ] Enable budget alert email if approved and verify a staging alert
+- [ ] Production config declares SHARE_BUDGET_ALERT_EMAIL=true; verify a staging alert
   without intentionally exhausting production budget. Confirm actual receipt,
   not only `sent_at` or accepted message ID.
 - [ ] Weekly summary uses the existing gallery sender and configured recipient
-  contact@orangely.xyz, enabled unless SHARE_WEEKLY_SUMMARY_EMAIL=false.
+  contact@orangely.xyz. Production config explicitly enables
+  SHARE_WEEKLY_SUMMARY_EMAIL; a config change and redeploy persistently disables it.
   Confirm the next eligible weekly report and Email Service Activity.
+- [ ] Verify SHARE_INVENTORY_ENABLED=true and a completed bounded R2 sweep;
+  its observed bytes are not a point-in-time snapshot or a provider bill.
+  Verify the 5/hour and 20/day network limits and the 80% / 24-hour alert thresholds.
 - [ ] Send a harmless manually approved test to contact@inkpoem.com, confirm
   forwarding/receipt and reply path. This is distinct from outgoing ops mail.
 
