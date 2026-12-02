@@ -3,7 +3,7 @@ import { AlignCenter, AlignLeft, AlignRight } from 'lucide-react';
 import type { ContentSectionProps, FontWeight, PoemLayerStyle, PoemSectionPlacement, TextAlign, TranslateFn, TypographySectionProps, WritingMode } from '../types';
 import { getPoemSectionFontSize, getPoemSectionGapValue } from '../poemContent';
 import { normalizeVerticalBlockCount, normalizeVerticalBlockGap } from '../poemStyle';
-import { resolvePoemColumns, resolvePoemLineGap } from '../typographySpacing';
+import { resolvePoemColumns, resolvePoemLineGap, resolvePoemSectionSpacing } from '../typographySpacing';
 import { SpacingSlider, TextSpacingControls } from './TextSpacingControls';
 
 interface LayerControlCardProps {
@@ -274,13 +274,12 @@ export function PoemLayerControls({ t, content, scope, typography }: {
           onScaleChange={(value) => content.onPoemStyleChange({ titleScale: value })}
           onFontWeightChange={(value) => content.onPoemStyleChange({ titleFontWeight: value })}
           onOpacityChange={(value) => content.onPoemStyleChange({ titleOpacity: value })}
-          lineHeight={content.poemStyle.titleLineHeight}
-          letterSpacing={content.poemStyle.titleLetterSpacing}
+          {...resolvePoemSectionSpacing(style, 'title', writingMode)}
           bodyGap={sectionGap('title')}
           align={content.poemStyle.titleAlign}
           placement={content.poemStyle.titlePlacement}
-          onLineHeightChange={(value) => content.onPoemStyleChange({ titleLineHeight: value })}
-          onLetterSpacingChange={(value) => content.onPoemStyleChange({ titleLetterSpacing: value })}
+          onLineHeightChange={(value) => content.onPoemStyleChange({ titleHorizontalLineHeight: value })}
+          onLetterSpacingChange={(value) => content.onPoemStyleChange({ titleHorizontalLetterSpacing: value })}
           onBodyGapChange={(value) => content.onPoemStyleChange({ titleSectionGap: value })}
           onAlignChange={(value) => content.onPoemStyleChange({ titleAlign: value })}
           onPlacementChange={(value) => content.onPoemStyleChange({ titlePlacement: value as 'before-body' | 'after-body' })}
@@ -296,11 +295,10 @@ export function PoemLayerControls({ t, content, scope, typography }: {
           fontWeight={content.poemStyle.bodyFontWeight ?? 'inherit'}
           onScaleChange={(value) => content.onPoemStyleChange({ bodyScale: value })}
           onFontWeightChange={(value) => content.onPoemStyleChange({ bodyFontWeight: value })}
-          lineHeight={content.poemStyle.bodyLineHeight}
-          letterSpacing={content.poemStyle.bodyLetterSpacing}
+          {...resolvePoemSectionSpacing(style, 'body', writingMode)}
           align={content.poemStyle.bodyAlign}
-          onLineHeightChange={(value) => content.onPoemStyleChange({ bodyLineHeight: value })}
-          onLetterSpacingChange={(value) => content.onPoemStyleChange({ bodyLetterSpacing: value })}
+          onLineHeightChange={(value) => content.onPoemStyleChange({ bodyHorizontalLineHeight: value })}
+          onLetterSpacingChange={(value) => content.onPoemStyleChange({ bodyHorizontalLetterSpacing: value })}
           onAlignChange={(value) => content.onPoemStyleChange({ bodyAlign: value })}
           t={t}
         />
@@ -337,13 +335,12 @@ export function PoemLayerControls({ t, content, scope, typography }: {
           onScaleChange={(value) => content.onPoemStyleChange({ authorScale: value })}
           onFontWeightChange={(value) => content.onPoemStyleChange({ authorFontWeight: value })}
           onOpacityChange={(value) => content.onPoemStyleChange({ authorOpacity: value })}
-          lineHeight={content.poemStyle.authorLineHeight}
-          letterSpacing={content.poemStyle.authorLetterSpacing}
+          {...resolvePoemSectionSpacing(style, 'author', writingMode)}
           bodyGap={sectionGap('author')}
           align={content.poemStyle.authorAlign}
           placement={content.poemStyle.authorPlacement}
-          onLineHeightChange={(value) => content.onPoemStyleChange({ authorLineHeight: value })}
-          onLetterSpacingChange={(value) => content.onPoemStyleChange({ authorLetterSpacing: value })}
+          onLineHeightChange={(value) => content.onPoemStyleChange({ authorHorizontalLineHeight: value })}
+          onLetterSpacingChange={(value) => content.onPoemStyleChange({ authorHorizontalLetterSpacing: value })}
           onBodyGapChange={(value) => content.onPoemStyleChange({ authorSectionGap: value })}
           onAlignChange={(value) => content.onPoemStyleChange({ authorAlign: value })}
           onPlacementChange={(value) => content.onPoemStyleChange({ authorPlacement: value as PoemLayerStyle['authorPlacement'] })}
@@ -358,16 +355,15 @@ export function PoemLayerControls({ t, content, scope, typography }: {
           scale={content.poemStyle.sourceScale}
           fontWeight={content.poemStyle.sourceFontWeight ?? 'inherit'}
           opacity={content.poemStyle.sourceOpacity}
-          lineHeight={content.poemStyle.sourceLineHeight}
-          letterSpacing={content.poemStyle.sourceLetterSpacing}
+          {...resolvePoemSectionSpacing(style, 'source', writingMode)}
           bodyGap={sectionGap('source')}
           align={content.poemStyle.sourceAlign}
           placement={content.poemStyle.sourcePlacement}
           onScaleChange={(value) => content.onPoemStyleChange({ sourceScale: value })}
           onFontWeightChange={(value) => content.onPoemStyleChange({ sourceFontWeight: value })}
           onOpacityChange={(value) => content.onPoemStyleChange({ sourceOpacity: value })}
-          onLineHeightChange={(value) => content.onPoemStyleChange({ sourceLineHeight: value })}
-          onLetterSpacingChange={(value) => content.onPoemStyleChange({ sourceLetterSpacing: value })}
+          onLineHeightChange={(value) => content.onPoemStyleChange({ sourceHorizontalLineHeight: value })}
+          onLetterSpacingChange={(value) => content.onPoemStyleChange({ sourceHorizontalLetterSpacing: value })}
           onBodyGapChange={(value) => content.onPoemStyleChange({ sourceSectionGap: value })}
           onAlignChange={(value) => content.onPoemStyleChange({ sourceAlign: value })}
           onPlacementChange={(value) => content.onPoemStyleChange({ sourcePlacement: value as PoemSectionPlacement })}

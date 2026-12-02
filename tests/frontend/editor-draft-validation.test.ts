@@ -214,13 +214,15 @@ test('optional vertical block settings survive draft reads and reject malformed 
 
 test('new typography spacing fields round trip and invalid values are rejected', async () => {
   const scene = validScene();
+  scene.poemStyle.bodyHorizontalLineHeight = 2;
+  scene.poemStyle.bodyHorizontalLetterSpacing = 8;
   scene.poemStyle.bodyVerticalCharacterGap = 55;
   scene.poemStyle.bodyVerticalLineGap = 24;
   scene.poemStyle.titleSectionGap = 18;
   scene.poemStyle.bodyHorizontalColumns = 2;
   scene.decorations.customTexts = [{
     id: 'custom', text: '第18首', color: '#000', fontSize: 24, writingMode: 'vertical-rl',
-    rotation: 0, positionX: 50, positionY: 50, verticalCharacterGap: 20, verticalLineGap: 12,
+    rotation: 0, positionX: 50, positionY: 50, lineHeight: 2, letterSpacing: 8, verticalCharacterGap: 20, verticalLineGap: 12,
   }];
   const result = await loadStoredRecord({ version: 2, revision: 1, scene });
   assert.deepEqual(result.state?.poemStyle, scene.poemStyle);

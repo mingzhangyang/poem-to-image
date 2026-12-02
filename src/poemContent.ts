@@ -1,6 +1,6 @@
 import { createCanvasTextMeasurer, createTextLayout, type TextLayoutMeasurer, type TextLayoutResult, type VerticalTextLayoutItem } from './textLayout';
 import { getBodyFontScale, resolveAuthorPlacement, resolvePoemFontWeight } from './poemStyle';
-import { boundedSpacing, resolvePoemColumns, resolvePoemLineGap, SECTION_GAP_RANGE, VERTICAL_CHARACTER_GAP_RANGE } from './typographySpacing';
+import { boundedSpacing, resolvePoemColumns, resolvePoemLineGap, resolvePoemSectionSpacing, SECTION_GAP_RANGE, VERTICAL_CHARACTER_GAP_RANGE } from './typographySpacing';
 import type { FontWeight, PoemContentData, PoemLayerStyle, TextAlign, WritingMode } from './types';
 
 export interface StructuredPoemSectionLayout {
@@ -94,8 +94,7 @@ function createSectionSpecs(
     text: title,
     fontSize: getPoemSectionFontSize('title', fontSize, poemStyle, writingMode),
     fontWeight: resolvePoemFontWeight(poemStyle.titleFontWeight, fontWeight),
-    lineHeight: poemStyle.titleLineHeight,
-    letterSpacing: poemStyle.titleLetterSpacing,
+    ...resolvePoemSectionSpacing(poemStyle, 'title', writingMode),
     opacity: Math.max(0, Math.min(1, poemStyle.titleOpacity)),
     textAlign: poemStyle.titleAlign,
   } : null;
@@ -107,8 +106,7 @@ function createSectionSpecs(
     // and export. Old drafts without bodyScale keep their original font size.
     fontSize: getPoemSectionFontSize('body', fontSize, poemStyle, writingMode),
     fontWeight: resolvePoemFontWeight(poemStyle.bodyFontWeight, fontWeight),
-    lineHeight: poemStyle.bodyLineHeight,
-    letterSpacing: poemStyle.bodyLetterSpacing,
+    ...resolvePoemSectionSpacing(poemStyle, 'body', writingMode),
     opacity: body ? 1 : 0.72,
     textAlign: poemStyle.bodyAlign,
   };
@@ -118,8 +116,7 @@ function createSectionSpecs(
     text: author,
     fontSize: getPoemSectionFontSize('author', fontSize, poemStyle, writingMode),
     fontWeight: resolvePoemFontWeight(poemStyle.authorFontWeight, fontWeight),
-    lineHeight: poemStyle.authorLineHeight,
-    letterSpacing: poemStyle.authorLetterSpacing,
+    ...resolvePoemSectionSpacing(poemStyle, 'author', writingMode),
     opacity: Math.max(0, Math.min(1, 0.82 * poemStyle.authorOpacity)),
     textAlign: poemStyle.authorAlign,
   } : null;
@@ -129,8 +126,7 @@ function createSectionSpecs(
     text: sourceNote,
     fontSize: getPoemSectionFontSize('source', fontSize, poemStyle, writingMode),
     fontWeight: resolvePoemFontWeight(poemStyle.sourceFontWeight, fontWeight),
-    lineHeight: poemStyle.sourceLineHeight,
-    letterSpacing: poemStyle.sourceLetterSpacing,
+    ...resolvePoemSectionSpacing(poemStyle, 'source', writingMode),
     opacity: Math.max(0, Math.min(1, 0.68 * poemStyle.sourceOpacity)),
     textAlign: poemStyle.sourceAlign,
   } : null;

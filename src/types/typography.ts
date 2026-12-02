@@ -22,6 +22,14 @@ export type PoemSectionPlacement = 'before-body' | 'after-body' | 'after-author'
 
 export interface PoemLayerStyle {
   /** Explicit spacing overrides; absent values use the original document geometry. */
+  titleHorizontalLineHeight?: number;
+  titleHorizontalLetterSpacing?: number;
+  authorHorizontalLineHeight?: number;
+  authorHorizontalLetterSpacing?: number;
+  bodyHorizontalLineHeight?: number;
+  bodyHorizontalLetterSpacing?: number;
+  sourceHorizontalLineHeight?: number;
+  sourceHorizontalLetterSpacing?: number;
   titleVerticalCharacterGap?: number;
   authorVerticalCharacterGap?: number;
   bodyVerticalCharacterGap?: number;

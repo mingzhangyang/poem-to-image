@@ -95,7 +95,7 @@ export function createVerticalTextLayout(input: TextLayoutInput, measurer: TextL
       + Math.max(0, groupMeasurements.length - 1) * columnGap;
   let height = Math.max(input.fontSize, ...groupMeasurements.map((measurement) => measurement.height));
 
-  // Legacy one-block geometry is unchanged. Multiple blocks share a right
+  // Legacy one-block geometry is unchanged unless an explicit gap is set. Multiple blocks share a right
   // edge; read each block right-to-left, then continue in the block below.
   let currentGroupRight = width;
   let currentBlockTop = 0;
@@ -171,6 +171,19 @@ export function createVerticalTextLayout(input: TextLayoutInput, measurer: TextL
       currentGroupRight -= columnGap;
     }
   });
+
+  // Side-by-side groups share one top origin. Normalize their ink together,
+  // not independently, so explicit tight pitches preserve column alignment.
+  if (!stacked && explicitGap !== undefined) {
+    let inkTop = 0;
+    let inkBottom = height;
+    for (const item of items) {
+      inkTop = Math.min(inkTop, item.y + item.inkTopY);
+      inkBottom = Math.max(inkBottom, item.y + item.inkBottomY);
+    }
+    for (const item of items) item.y -= inkTop;
+    height = inkBottom - inkTop;
+  }
 
   return {
     writingMode: 'vertical-rl',

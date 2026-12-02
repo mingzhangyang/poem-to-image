@@ -1,5 +1,5 @@
 import type { FontWeight, PoemLayerStyle, UserCustomTemplate, WritingMode } from './types';
-import { boundedSpacing, COLUMN_COUNT_RANGE, HORIZONTAL_COLUMN_GAP_RANGE, POEM_SPACING_FIELDS, SECTION_GAP_RANGE, VERTICAL_CHARACTER_GAP_RANGE, VERTICAL_LINE_GAP_RANGE } from './typographySpacing';
+import { boundedSpacing, COLUMN_COUNT_RANGE, HORIZONTAL_COLUMN_GAP_RANGE, HORIZONTAL_LETTER_SPACING_RANGE, HORIZONTAL_LINE_HEIGHT_RANGE, POEM_SPACING_FIELDS, SECTION_GAP_RANGE, VERTICAL_CHARACTER_GAP_RANGE, VERTICAL_LINE_GAP_RANGE } from './typographySpacing';
 
 export const DEFAULT_POEM_STYLE: PoemLayerStyle = {
   titleScale: 1,
@@ -86,6 +86,8 @@ export function normalizePoemLayerStyle(input?: Partial<PoemLayerStyle> | null):
   for (const field of POEM_SPACING_FIELDS) {
     const range = field.endsWith('VerticalCharacterGap') ? VERTICAL_CHARACTER_GAP_RANGE
       : field.endsWith('VerticalLineGap') ? VERTICAL_LINE_GAP_RANGE
+      : field.endsWith('HorizontalLineHeight') ? HORIZONTAL_LINE_HEIGHT_RANGE
+      : field.endsWith('HorizontalLetterSpacing') ? HORIZONTAL_LETTER_SPACING_RANGE
       : field.endsWith('SectionGap') ? SECTION_GAP_RANGE
       : field.endsWith('Columns') ? COLUMN_COUNT_RANGE
       : HORIZONTAL_COLUMN_GAP_RANGE;
