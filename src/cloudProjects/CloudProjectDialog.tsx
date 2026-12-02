@@ -1,102 +1,68 @@
 import { useEffect, useRef, useState } from 'react';
-import { Cloud, X } from 'lucide-react';
+import { Check, CloudUpload, Loader2, Plus, X } from 'lucide-react';
 import type { EditorDocument } from '../editorDocument';
 import type { Language } from '../translations';
 import type { CanvasExportScene } from '../export/renderCanvasExport';
-import { renderCanvasExport } from '../export/renderCanvasExport';
-import { prepareStoredScene, pinDraftAssetSnapshot, releaseDraftObjectUrls } from '../editorDraft/assetRegistry';
-import { abortable, decodeProjectSnapshot, encodeVerifiedProjectSnapshot } from './codec';
-import { listCloudProjects, putCloudProject, readCloudProject, requireCloudOwner, type CloudProject, type CloudOpenProject, type CloudRequestOwner, type PendingProjectSave } from './api';
+import { pinDraftAssetSnapshot, releaseDraftObjectUrls } from '../editorDraft/assetRegistry';
+import { draftTargetForAccount, type DraftProjectTarget, type DraftWorkBinding } from '../editorDraft/workBinding';
+import type { CloudOpenProject, CloudRequestOwner, PendingProjectSave } from './api';
 import { cloudErrorText, cloudProjectCopy } from './copy';
+import { workCopy } from './workCopy';
 import { historyCopy } from './historyCopy';
+import { isDeepEqual } from '../hooks/useStructuralMemo';
+import { AuthSignInButton } from '../components/auth/ClerkUi';
+import { useToast } from '../components/ToastProvider';
 
 export interface CloudEditorProps {
   language: Language;
   editorDocument: EditorDocument;
   exportScene: Omit<CanvasExportScene, 'exportScale'>;
-  onRestore: (document: EditorDocument) => void;
+  workBinding: DraftWorkBinding | null;
+  isPristine: boolean;
+  onBind: (target: DraftProjectTarget, saved: EditorDocument | null) => Promise<boolean>;
+  onRestore: (document: EditorDocument, target: DraftProjectTarget | null) => Promise<boolean>;
+  onNew: () => Promise<boolean>;
 }
 
 interface Props extends CloudEditorProps {
-  isOpen: boolean;
+  accountId: string | null;
+  authLoaded: boolean;
   initialProject?: CloudOpenProject | null;
   onClose: () => void;
   getToken: () => Promise<string | null>;
   isAccountCurrent: () => boolean;
 }
-
 interface SaveAttempt extends PendingProjectSave {
   document: EditorDocument;
 }
 
-/** Optional preview for the *captured* scene. Never call the publish path.
- * Bound its wait; the canonical artwork and original image bytes take priority.
- */
-async function thumbnail(scene: Omit<CanvasExportScene, 'exportScale'>): Promise<Blob | null> {
-  let canvas: HTMLCanvasElement | undefined;
-  let preview: HTMLCanvasElement | undefined;
-  try {
-    canvas = await renderCanvasExport({ ...scene, exportScale: 1 });
-    const scale = Math.min(1, 384 / Math.max(canvas.width, canvas.height));
-    preview = document.createElement('canvas');
-    preview.width = Math.max(1, Math.round(canvas.width * scale));
-    preview.height = Math.max(1, Math.round(canvas.height * scale));
-    const ctx = preview.getContext('2d');
-    if (!ctx) return null;
-    ctx.drawImage(canvas, 0, 0, preview.width, preview.height);
-    return await new Promise<Blob | null>(resolve => preview!.toBlob(resolve, 'image/webp', 0.82));
-  } catch {
-    return null;
-  } finally {
-    if (canvas) canvas.width = canvas.height = 0;
-    if (preview) preview.width = preview.height = 0;
-  }
-}
+const definitiveRejections = new Set([
+  'PROJECT_QUOTA_EXCEEDED', 'PROJECT_SITE_WRITE_PAUSED', 'PROJECT_SITE_DAILY_BUDGET',
+  'PROJECT_SITE_STORAGE_BUDGET', 'PROJECT_SITE_BUDGET_UNAVAILABLE', 'PROJECT_TOO_LARGE',
+  'INVALID_PROJECT_BUNDLE', 'PROJECT_RATE_LIMITED', 'PROJECT_SIGN_IN_REQUIRED',
+]);
 
-async function prepareSnapshot(doc: EditorDocument, scene: Props['exportScene'], title: string, signal: AbortSignal) {
-  // Keep the captured images alive through serialization and optional preview
-  // work. A timed-out preview is abandoned and can never affect the save.
-  const unpin = pinDraftAssetSnapshot(doc);
-  try {
-    const { scene: stored, assets } = await abortable(prepareStoredScene(doc), signal);
-    const unpinPreview = pinDraftAssetSnapshot(doc);
-    const render = thumbnail(scene);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let preview: Blob | null = null;
-    try {
-      preview = await abortable(Promise.race([
-        render, new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), 7000); }),
-      ]), signal);
-    } finally {
-      if (timer !== undefined) clearTimeout(timer);
-      // A timed-out optional render is abandoned, not allowed to retain a
-      // document's image URLs indefinitely. Its late failure is harmless.
-      unpinPreview();
-    }
-    return await abortable(encodeVerifiedProjectSnapshot(stored, title, assets, signal, preview), signal);
-  } finally {
-    unpin();
-  }
-}
-
-/** Account-keyed component survives closing the dialog, not leaving the editor.
- * The active cloud binding and uncertain request bytes are deliberately
- * session-only; a later editor mount must explicitly reopen a project.
- */
-export function CloudProjectDialog({ language, editorDocument, exportScene, onRestore, isOpen, initialProject, onClose, getToken, isAccountCurrent }: Props) {
+/** New and Save are always visible. Dialogs are only for destructive
+ * transitions, existing Library handoffs, and exceptional version conflicts. */
+export function CloudProjectDialog({
+  language, editorDocument, exportScene, workBinding, isPristine, onBind, onRestore, onNew,
+  accountId, authLoaded, initialProject, onClose, getToken, isAccountCurrent,
+}: Props) {
   const copy = cloudProjectCopy[language];
-  const history = historyCopy[language];
+  const labels = workCopy[language];
+  const { showToast } = useToast();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const documentRef = useRef(editorDocument);
   documentRef.current = editorDocument;
   const operation = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
-  const [active, setActive] = useState<CloudProject | null>(null);
   const [pending, setPending] = useState<SaveAttempt | null>(null);
-  const [projects, setProjects] = useState<CloudProject[] | null>(null);
-  const [name, setName] = useState('');
   const [error, setError] = useState<unknown>(null);
-  const [savedDocument, setSavedDocument] = useState<EditorDocument | null>(null);
+  const [confirmation, setConfirmation] = useState<'new' | 'conflict' | null>(null);
+  const active = draftTargetForAccount(workBinding, accountId);
+  const clean = Boolean(active?.clean && !pending);
+  const mode = initialProject ? 'open' : confirmation;
+  const errorText = (caught: unknown) => caught === 'LOCAL_DRAFT_FAILED' ? labels.localFailed : cloudErrorText(copy, caught);
 
   useEffect(() => () => {
     operation.current?.abort();
@@ -104,11 +70,17 @@ export function CloudProjectDialog({ language, editorDocument, exportScene, onRe
   }, []);
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (isOpen && dialog && !dialog.open) dialog.showModal();
+    if (mode && dialog && !dialog.open) dialog.showModal();
     return () => { if (dialog?.open) dialog.close(); };
-  }, [isOpen]);
+  }, [mode]);
 
-  const run = async (task: (owner: CloudRequestOwner) => Promise<void>) => {
+  const close = () => {
+    if (operation.current) return;
+    setConfirmation(null);
+    if (initialProject) onClose();
+  };
+
+  const run = async (task: (owner: CloudRequestOwner) => Promise<void>, saving = false) => {
     if (operation.current || !isAccountCurrent()) return;
     const controller = new AbortController();
     operation.current = controller;
@@ -122,7 +94,14 @@ export function CloudProjectDialog({ language, editorDocument, exportScene, onRe
     try {
       await task(owner);
     } catch (caught) {
-      if (owner.isCurrent()) setError(() => caught);
+      if (owner.isCurrent()) {
+        setError(() => caught);
+        if (saving && caught instanceof Error && caught.message === 'PROJECT_CONFLICT') {
+          setConfirmation('conflict');
+        } else if (!mode) {
+          showToast(errorText(caught), 'error');
+        }
+      }
     } finally {
       clearTimeout(timer);
       if (operation.current === controller) {
@@ -132,149 +111,177 @@ export function CloudProjectDialog({ language, editorDocument, exportScene, onRe
     }
   };
 
-  const send = async (owner: CloudRequestOwner, attempt: SaveAttempt, isRetry = false) => {
-    requireCloudOwner(owner);
-    // Keep exact bytes, even when a timeout or malformed acknowledgement
-    // makes the server result unknowable. Never auto-rebase to a new head.
-    setPending(attempt);
-    try {
-      const project = await putCloudProject(owner, attempt);
-      requireCloudOwner(owner);
-      setActive(project);
-      setName(project.title);
-      setSavedDocument(attempt.document);
-      setPending(null);
-      setProjects(null);
-    } catch (caught) {
-      if (owner.isCurrent() && !owner.signal.aborted && caught instanceof Error
-        && ['PROJECT_QUOTA_EXCEEDED', 'PROJECT_SITE_WRITE_PAUSED', 'PROJECT_SITE_DAILY_BUDGET', 'PROJECT_SITE_STORAGE_BUDGET', 'PROJECT_SITE_BUDGET_UNAVAILABLE', 'PROJECT_TOO_LARGE', 'INVALID_PROJECT_BUNDLE', 'PROJECT_RATE_LIMITED', 'PROJECT_SIGN_IN_REQUIRED'].includes(caught.message)) {
-        // These HTTP rejections are definitive for this request; when this
-        // was already an uncertain retry, keep its exact bytes for inspection.
-        if (!isRetry) setPending(null);
-      }
-      throw caught;
-    }
+  const startNew = async () => {
+    // This is an explicit document boundary, not a cloud deletion.
+    setPending(null);
+    setConfirmation(null);
+    if (!await onNew() && isAccountCurrent()) showToast(labels.localFailed, 'error');
   };
 
-  const projectName = name.trim() || active?.title || editorDocument.poem.title.trim().slice(0, 120).trim() || copy.untitled;
-  const save = (asCopy: boolean) => {
-    if (operation.current || (!asCopy && pending)) return;
-    if (asCopy && pending && !window.confirm(copy.confirmCopy)) return;
-    const doc = editorDocument;
+  const save = (asCopy = false, thenNew = false) => {
+    if (!accountId || operation.current) return;
+    const captured = editorDocument;
     const scene = exportScene;
+    const retry = asCopy ? null : pending;
     const target = asCopy ? null : active;
-    // Keep the previous uncertain attempt until the new copy's bytes are
-    // ready, so a preparation failure does not destroy the only retry.
+    // Pin the scene before any dynamic import or asynchronous preview work.
+    const release = pinDraftAssetSnapshot(captured);
     void run(async owner => {
-      const bytes = await prepareSnapshot(doc, scene, projectName, owner.signal);
-      requireCloudOwner(owner);
-      await send(owner, {
-        id: target?.id ?? crypto.randomUUID(), baseRevision: target?.revision ?? 0, title: projectName, bytes, document: doc,
-      });
-    });
+      const api = await import('./api');
+      api.requireCloudOwner(owner);
+      let attempt = retry;
+      if (!attempt) {
+        const { prepareSnapshot } = await import('./snapshot');
+        api.requireCloudOwner(owner);
+        const title = target?.title || captured.poem.title.trim().slice(0, 120).trim() || copy.untitled;
+        const bytes = await prepareSnapshot(captured, scene, title, owner.signal);
+        api.requireCloudOwner(owner);
+        attempt = {
+          id: target?.id ?? crypto.randomUUID(), baseRevision: target?.revision ?? 0,
+          title, bytes, document: captured,
+        };
+      }
+      // A first PUT is preceded by a durable provisional ID. A reload
+      // cannot allocate a duplicate when an acknowledgement was lost.
+      setPending(attempt);
+      if (attempt.baseRevision === 0) {
+        if (!await onBind({ accountId, id: attempt.id, revision: 0, title: attempt.title }, null)) {
+          throw 'LOCAL_DRAFT_FAILED';
+        }
+        api.requireCloudOwner(owner);
+      }
+      let project;
+      try {
+        project = await api.putCloudProject(owner, attempt);
+        api.requireCloudOwner(owner);
+      } catch (caught) {
+        if (!retry && owner.isCurrent() && !owner.signal.aborted && caught instanceof Error
+          && definitiveRejections.has(caught.message)) setPending(null);
+        throw caught;
+      }
+      setPending(null);
+      const persisted = await onBind({ accountId, id: project.id, revision: project.revision, title: project.title }, attempt.document);
+      api.requireCloudOwner(owner);
+      if (!persisted) {
+        // The cloud save was acknowledged; never send it a second time.
+        setError('LOCAL_DRAFT_FAILED');
+        showToast(labels.localFailed, 'error');
+        return;
+      }
+      if (thenNew) {
+        if (!isDeepEqual(documentRef.current, attempt.document)) {
+          // Retrying an earlier snapshot cannot discard newer local edits.
+          setError(new Error('PROJECT_EDITOR_CHANGED'));
+          return;
+        }
+        await startNew();
+      } else {
+        setConfirmation(null);
+      }
+    }, true).finally(release);
   };
-  const refresh = () => { void run(async owner => {
-    const next = await listCloudProjects(owner);
-    requireCloudOwner(owner);
-    setProjects(next);
-  }); };
-  const open = (project: CloudOpenProject, confirmed = false) => {
-    if (operation.current || (!confirmed && !window.confirm(copy.confirmOpen))) return;
+
+  const requestNew = () => {
+    if (operation.current) return;
+    setError(null);
+    if (!pending && (clean || isPristine)) void run(async () => { await startNew(); });
+    else setConfirmation('new');
+  };
+
+  const open = (project: CloudOpenProject) => {
+    if (!accountId || operation.current) return;
     const before = documentRef.current;
     void run(async owner => {
-      const bytes = await readCloudProject(owner, project);
+      const api = await import('./api');
+      const { decodeProjectSnapshot } = await import('./codec');
+      const bytes = await api.readCloudProject(owner, project);
       const loaded = await decodeProjectSnapshot(bytes, project.title, owner.signal);
       let adopted = false;
       try {
-        requireCloudOwner(owner);
-        // An async upload, generation or another editor change may finish
-        // while downloading. Never overwrite that newer local work.
+        api.requireCloudOwner(owner);
         if (documentRef.current !== before) throw new Error('PROJECT_EDITOR_CHANGED');
-        onRestore(loaded.document);
+        const result = onRestore(loaded.document, project.historical ? null : {
+          accountId, id: project.id, revision: project.revision, title: project.title,
+        });
         adopted = true;
-        // A retained revision opens as a local copy, never a stale cloud update target.
-        setActive(project.historical ? null : project);
-        setName(project.title);
+        const persisted = await result;
+        api.requireCloudOwner(owner);
         setPending(null);
-        setSavedDocument(null);
-        setProjects(null);
         onClose();
+        if (!persisted) showToast(labels.localFailed, 'error');
       } finally {
         if (!adopted) releaseDraftObjectUrls(loaded.objectUrls);
       }
     });
   };
 
-  if (!isOpen) return null;
+  const label = busy ? labels.saving : clean ? labels.saved : error || pending || active?.revision === 0
+    ? labels.retry : active ? copy.update : labels.save;
+  const buttonClass = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold sm:text-sm';
+  const saveButton = (onClick?: () => void) => (
+    <button type="button" onClick={onClick} disabled={busy || clean || !authLoaded || Boolean(initialProject)}
+      className={buttonClass + (clean ? ' text-(--app-brand)' : ' app-button-primary disabled:opacity-60')}
+      aria-live="polite">
+      {busy ? <Loader2 size={15} className="shrink-0 animate-spin" aria-hidden="true" /> : clean
+        ? <Check size={15} className="shrink-0" aria-hidden="true" /> : <CloudUpload size={15} className="shrink-0" aria-hidden="true" />}
+      {label}
+    </button>
+  );
+  const primary = 'app-button-primary min-h-11 w-full px-3 text-sm';
+  const secondary = 'app-button-secondary min-h-11 w-full px-3 text-sm';
+
   return (
-    <dialog ref={dialogRef} aria-labelledby="cloud-project-title" aria-describedby="cloud-project-description"
-      className="app-dialog onboarding-dialog fixed m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto p-5 text-left text-(--app-ink) sm:p-6"
-      onCancel={event => { event.preventDefault(); if (!operation.current) onClose(); }}
-      onKeyDown={event => {
-        // Native input undo remains available; don't route dialog shortcuts
-        // to the underlying editor's global history handler.
-        if (event.ctrlKey || event.metaKey) event.stopPropagation();
-      }}>
-      <div className="flex items-center justify-between gap-3">
-        <h2 id="cloud-project-title" className="flex min-w-0 items-center gap-2 text-lg font-semibold">
-          <Cloud aria-hidden="true" className="h-5 w-5 shrink-0 text-(--app-brand)" />{copy.heading}
-        </h2>
-        <button type="button" className="app-icon-button inline-flex h-11 w-11 shrink-0 items-center justify-center" aria-label={copy.close}
-          onClick={() => { if (!operation.current) onClose(); }} disabled={busy}><X aria-hidden="true" size={20}/></button>
-      </div>
-      <p id="cloud-project-description" className="mt-2 text-xs leading-relaxed text-(--app-muted)">{initialProject ? (initialProject.historical ? history.confirmOpen : copy.confirmOpen) : copy.description}</p>
-      {initialProject ? (
-        <div className="mt-4 space-y-3" aria-busy={busy}>
-          <p className="break-words font-semibold">{initialProject.title}</p>
-          <button type="button" className="app-button-primary min-h-11 w-full px-3 text-sm" disabled={busy}
-            onClick={() => open(initialProject, true)}>{copy.open}</button>
-          {busy && <p role="status" className="text-sm text-(--app-muted)">{copy.working}</p>}
-          {!busy && error !== null && <p role="alert" className="text-sm text-red-700">{cloudErrorText(copy, error)}</p>}
-        </div>
-      ) : <div className="mt-4 space-y-3" aria-busy={busy}>
-        {active && <p className="break-words text-sm text-(--app-muted)">{copy.active}: <strong className="text-(--app-ink)">{active.title}</strong></p>}
-        <label className="block text-sm font-medium">
-          {copy.name}
-          <input className="app-input mt-1 w-full" maxLength={120} value={name}
-            placeholder={projectName} disabled={busy} onChange={event => setName(event.target.value)} />
-        </label>
-        <div className="flex flex-wrap gap-2">
-          {pending ? (
-            <button type="button" className="app-button-primary min-h-11 flex-1 px-3 text-sm" disabled={busy}
-              onClick={() => { void run(owner => send(owner, pending, true)); }}>{copy.retry}</button>
-          ) : (
-            <button type="button" className="app-button-primary min-h-11 flex-1 px-3 text-sm" disabled={busy}
-              onClick={() => save(false)}>{active ? copy.update : copy.save}</button>
-          )}
-          {(active || pending) && <button type="button" className="app-button-secondary min-h-11 flex-1 px-3 text-sm" disabled={busy}
-            onClick={() => save(true)}>{copy.copy}</button>}
-        </div>
-        {active && <p className="text-xs leading-relaxed text-(--app-muted)">{history.policy}</p>}
-        {busy && <p role="status" className="text-sm text-(--app-muted)">{copy.working}</p>}
-        {!busy && error !== null && <p role="alert" className="text-sm text-red-700">{cloudErrorText(copy, error)}</p>}
-        {!busy && pending && <p className="text-xs leading-relaxed text-(--app-muted)">{copy.pending}</p>}
-        {!busy && !pending && error === null && savedDocument && <p role="status" className="text-sm text-(--app-brand)">
-          {savedDocument === editorDocument ? copy.saved : copy.earlier}
-        </p>}
-        <div className="border-t border-(--app-line) pt-3">
-          <button type="button" className="app-button-secondary min-h-11 w-full px-3 text-sm" disabled={busy} onClick={refresh}>{copy.list}</button>
-          {projects?.length === 0 && <p className="mt-3 text-sm text-(--app-muted)">{copy.empty}</p>}
-          {projects && projects.length > 0 && (
-            <ul className="mt-2 divide-y divide-(--app-line)">
-              {projects.map(project => (
-                <li key={project.id} className="flex items-center justify-between gap-3 py-2">
-                  <span className="min-w-0 break-words text-sm">
-                    {project.title}
-                    <span className="block text-xs text-(--app-muted)">{new Date(project.updatedAt).toLocaleDateString(language)}</span>
-                  </span>
-                  <button type="button" className="app-button-secondary min-h-11 shrink-0 px-3 text-sm" disabled={busy}
-                    onClick={() => open(project)} aria-label={copy.open + ': ' + project.title}>{copy.open}</button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </div>}
-    </dialog>
+    <>
+      <button type="button" disabled={busy || !authLoaded || Boolean(initialProject)} onClick={requestNew}
+        className={buttonClass + ' app-icon-button disabled:opacity-40'}>
+        <Plus size={15} aria-hidden="true" className="shrink-0" />{labels.newWork}
+      </button>
+      {accountId ? saveButton(() => save()) : (
+        <AuthSignInButton mode="modal" fallback={saveButton(() => showToast(copy.signIn, 'error'))}>
+          {saveButton()}
+        </AuthSignInButton>
+      )}
+      {mode && (
+        <dialog ref={dialogRef} aria-labelledby="cloud-project-title" aria-describedby="cloud-project-description"
+          className="app-dialog onboarding-dialog fixed m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto p-5 text-left text-(--app-ink) sm:p-6"
+          onCancel={event => { event.preventDefault(); close(); }}
+          onKeyDown={event => { if (event.ctrlKey || event.metaKey) event.stopPropagation(); }}>
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="cloud-project-title" className="text-lg font-semibold">{mode === 'new' ? labels.confirmNew : copy.heading}</h2>
+            <button type="button" className="app-icon-button inline-flex h-11 w-11 shrink-0 items-center justify-center"
+              aria-label={copy.close} onClick={close} disabled={busy}><X size={20} aria-hidden="true" /></button>
+          </div>
+          <p id="cloud-project-description" className="mt-2 text-sm leading-relaxed text-(--app-muted)">
+            {mode === 'new' ? labels.unsaved : mode === 'conflict' ? copy.conflict
+              : initialProject?.historical ? historyCopy[language].confirmOpen : copy.confirmOpen}
+          </p>
+          {mode === 'new' && pending && <p className="mt-2 text-xs text-(--app-muted)">{copy.pending}</p>}
+          <div className="mt-4 space-y-3" aria-busy={busy}>
+            {mode === 'open' && initialProject && <>
+              <p className="break-words font-semibold">{initialProject.title}</p>
+              <button type="button" className={primary} disabled={busy} onClick={() => open(initialProject)}>{copy.open}</button>
+            </>}
+            {mode === 'new' && <>
+              {accountId ? <button type="button" className={primary} disabled={busy} onClick={() => save(false, true)}>{labels.saveAndNew}</button>
+                : <AuthSignInButton mode="modal" fallback={<button type="button" className={primary} onClick={() => showToast(copy.signIn, 'error')}>{labels.signInSave}</button>}>
+                    <button type="button" className={primary} disabled={busy} onClick={() => {
+                      dialogRef.current?.close();
+                      setConfirmation(null);
+                    }}>{labels.signInSave}</button>
+                  </AuthSignInButton>}
+              <button type="button" className={secondary} disabled={busy} onClick={() => { void run(async () => { await startNew(); }); }}>{labels.discard}</button>
+              <button type="button" className="app-icon-button min-h-11 w-full text-sm" disabled={busy} onClick={close}>{labels.cancel}</button>
+            </>}
+            {mode === 'conflict' && <>
+              <button type="button" className={primary} disabled={busy} onClick={() => save(true)}>{copy.copy}</button>
+              <button type="button" className={secondary} disabled={busy} onClick={close}>{labels.cancel}</button>
+            </>}
+            {busy && <p role="status" className="text-sm text-(--app-muted)">{copy.working}</p>}
+            {!busy && error !== null && !(mode === 'conflict' && error instanceof Error && error.message === 'PROJECT_CONFLICT')
+              && <p role="alert" className="text-sm text-red-700">{errorText(error)}</p>}
+          </div>
+        </dialog>
+      )}
+    </>
   );
 }

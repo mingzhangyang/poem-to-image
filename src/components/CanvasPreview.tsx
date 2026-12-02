@@ -23,7 +23,7 @@ export function CanvasPreview(props: CanvasPreviewProps & { cloudAction?: ReactN
   return (
     <section
       ref={containerRef}
-      className="order-1 flex items-center justify-center app-stage overflow-hidden relative h-dvh min-h-105 p-4 pt-6 pb-24 sm:p-6 lg:order-2 lg:flex-1 lg:h-screen lg:min-h-screen lg:max-h-screen lg:px-8 lg:pb-8 lg:pt-24"
+      className="order-1 flex items-center justify-center app-stage overflow-hidden relative h-dvh min-h-105 px-4 pt-32 pb-24 sm:px-6 lg:order-2 lg:flex-1 lg:h-screen lg:min-h-screen lg:max-h-screen lg:px-8 lg:pb-8 lg:pt-32 2xl:pt-24"
     >
       <TransparentGrid visible={backgroundType === 'transparent'} />
       <PreviewToolbar
