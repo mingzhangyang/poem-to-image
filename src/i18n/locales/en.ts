@@ -619,6 +619,7 @@ const en = {
     poweredByStripeDesc: "Payment processing",
     poweredByReactDesc: "Frontend framework",
     contact: "Contact",
+    navContact: "Contact",
     helpFeedback: "Help & feedback",
     feedbackHint: "Report a problem, suggest a feature, or ask for help by email.",
     allRightsReserved: "All rights reserved.",

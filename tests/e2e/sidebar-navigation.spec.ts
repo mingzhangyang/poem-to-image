@@ -176,7 +176,7 @@ test.describe('desktop navigation rail', () => {
     await expect(works).toHaveAttribute('href', '/library');
     await expect(gallery).toBeVisible();
     await expect(rail(page).getByRole('link')).toHaveCount(0);
-    const feedback = page.getByRole('link', { name: 'Help & feedback', exact: true });
+    const feedback = page.getByRole('link', { name: 'Contact', exact: true });
     await expect(feedback).toBeVisible();
     await expect(feedback).toHaveAttribute('href', 'mailto:contact@inkpoem.com');
     await feedback.focus();

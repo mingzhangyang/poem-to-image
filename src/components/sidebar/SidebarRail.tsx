@@ -207,8 +207,8 @@ export function RailApplicationLinks({ t, canLeaveEditor, activeView, onViewChan
       </button>
       <a href={SUPPORT_MAILTO} className="app-nav-item group relative flex min-h-12 w-full flex-col items-center justify-center gap-0.5 px-0.5 py-1">
         <MessageSquare aria-hidden="true" className="h-5 w-5 shrink-0 text-(--app-accent-600)" />
-        <span className="max-w-full [overflow-wrap:anywhere] text-center text-[11px] font-medium leading-tight">{t('helpFeedback')}</span>
-        <RailTooltip>{t('helpFeedback')}</RailTooltip>
+        <span className="max-w-full [overflow-wrap:anywhere] text-center text-[11px] font-medium leading-tight">{t('navContact')}</span>
+        <RailTooltip>{t('navContact')}</RailTooltip>
       </a>
     </div>
   );

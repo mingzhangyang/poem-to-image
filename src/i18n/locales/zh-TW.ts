@@ -610,6 +610,7 @@ const zhTW: TranslationMessages = {
     poweredByStripeDesc: "支付處理",
     poweredByReactDesc: "前端框架",
     contact: "聯絡我們",
+    navContact: "聯絡",
     helpFeedback: "幫助與意見回饋",
     feedbackHint: "透過電子郵件回報問題、提出功能建議或尋求協助。",
     allRightsReserved: "版權所有。",
