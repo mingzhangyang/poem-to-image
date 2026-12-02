@@ -1,4 +1,4 @@
--- R3-D read-only aggregate audit, after migrations 0011-0016.
+-- R3-D read-only aggregate audit, after migrations 0011-0018.
 -- No user IDs, titles, object keys, payment details, credentials or writes.
 -- Run only against the explicitly selected D1 environment.
 SELECT
@@ -22,3 +22,13 @@ FROM share_storage_budget WHERE id = 1;
 SELECT week_start, sent_at, lease_until FROM share_weekly_reports ORDER BY week_start DESC LIMIT 2;
 SELECT day, snapshot_at, audit_stale_cleanup, audit_ledger_mismatch
 FROM share_budget_days WHERE snapshot_at IS NOT NULL ORDER BY day DESC LIMIT 7;
+
+-- Private E1 ledger: both differences must be zero; NULL inventory is unknown.
+SELECT tracked_bytes - (SELECT COALESCE(SUM(byte_size), 0) FROM private_project_objects) AS private_tracked_delta,
+  uncertain_bytes - (SELECT COALESCE(SUM(byte_size), 0) FROM private_storage_uncertain) AS private_uncertain_delta,
+  baseline_verified_at, inventory_completed_at, inventory_completed_unmatched
+FROM private_storage_budget WHERE id = 1;
+SELECT day, snapshot_at, stale_pending, stale_garbage, stale_uncertain, ledger_mismatch
+FROM private_ops_daily ORDER BY day DESC LIMIT 7;
+SELECT day, reason_mask, sent_at, lease_until FROM private_budget_alerts ORDER BY day DESC LIMIT 7;
+SELECT COUNT(*) AS approved_debt_releases, COALESCE(SUM(byte_size), 0) AS released_debt_bytes FROM private_storage_debt_releases;

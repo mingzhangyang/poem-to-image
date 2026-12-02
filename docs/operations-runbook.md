@@ -413,9 +413,106 @@ CURRENT_TIMESTAMP in the singleton row. This is a manual gate, not
 automatically set by cron. An unmatched or stale sweep blocks further
 configured-cap writes until investigated and a clean sweep completes.
 Uncertain debt is deliberately retained even after normal garbage cleanup;
-do not manually remove it based solely on a LIST observation. A bounded,
-auditable debt reconciliation and operational email expansion are follow-up
-E1 work. The hourly `private.budget_health` and `private.budget_alert` events
+do not manually remove it based solely on a LIST observation. Use the guarded E1-B procedure below for any approved debt release. The hourly `private.budget_health` and `private.budget_alert` events
 contain only aggregate counts, bytes, readiness and percent (80% threshold),
 not keys, users or contents. Missing inventory is null, never zero.
 No production migration, deployment, write, or mail delivery is authorized.
+
+## R3-E1-B: operating metrics, private alerts and debt review
+
+Apply additive migration 0018 after 0017 and before deploying E1-B. It adds
+daily snapshots, a leased aggregate alert outbox, and an immutable debt
+release audit; it does not change 0017 reservation/commit triggers or
+existing writer SQL. The already-verified 0017-aware Worker can continue
+normal writes across 0018 and is the minimum compatible rollback target.
+Do not revert migrations; after rolling back E1-B, private report/alert
+delivery pauses until roll-forward. Never release debt while writers are
+unquiesced. No production operations are authorized here.
+
+- The existing hourly cron keeps bounded R2 inventory and indexed day/ledger
+  checks. After 09:00 UTC, one daily D1 aggregate records current/history,
+  pending/garbage/uncertain counts and bytes, stale pending (1h) and debt (24h),
+  and independent sums against both counters. Drift invalidates the physical
+  baseline in the same transaction. Re-attestation requires investigation,
+  not merely a later good scan. Failed daily audits retry next hour.
+- Private capacity, unknown/stale inventory, uncertain debt, stale cleanup,
+  audit/config failures and ledger drift produce aggregate alerts using the
+  existing fixed Email Service binding and sender/recipient. Threshold 80%.
+  `PRIVATE_PROJECT_BUDGET_ALERT_EMAIL=false` disables private alert email
+  independently (default enabled when the binding exists). One accepted
+  message per UTC day; later reasons remain in logs. Unsent alerts survive
+  midnight and retry oldest eligible day first, one send per hour. Lease and
+  reason-mask CAS protect overlapping invocations; provider acceptance plus
+  lost D1 acknowledgment can duplicate delivery. Check Email Service Activity
+  for actual receipt, not just sent_at. No raw R2 keys, email addresses,
+  user IDs, content, Stripe identifiers or error strings appear in the body.
+- Existing weekly summary/recipient/lease and last-completed UTC week are
+  retained. It adds new D1 account rows (not Clerk registrations/MRU),
+  current derived Creator accounts and latest eligible expiry in the week
+  (excludes subsequently renewed accounts), distinct over-quota accounts
+  across private project count/retained bytes, active published share
+  count/known bytes and templates (unknown share sizes separately; no
+  pending reservations or grandfathered version-count penalty). Completed
+  orders must still be completed and have a same-account matching succeeded
+  topup; report gross USD only, non-USD count separately, not net income.
+  AI counts are terminal stored requests by completion time, credits are
+  matching successful debits, not all provider attempts or invoices.
+  Current paid-pending/review/refunded record and ledger mismatch counts
+  are application records, not Stripe refund/dispute totals (E1-C pending).
+  Private week traffic includes failed admitted writes, migration coverage
+  is explicit, trends need at least two daily snapshots, and physical usage
+  is unknown unless ready. Current caps compared with historical peaks are
+  not historical cap utilization. Missing aggregates are labeled unavailable
+  without preventing the existing public report. No new mail service.
+- Daily private aggregate and sent alert rows have 90-day rolling retention;
+  unsent alerts and immutable debt release records are not auto-pruned.
+
+### Guarded private capacity debt release (authorized operator only)
+
+There is no automatic timeout, HEAD-only, or sweep-only forgiveness.
+A late provider PUT may arrive after deletion; absent a defensible proof
+that all relevant writers have drained, retain the debt indefinitely.
+Perform in staging with test objects first. For a small batch of individual
+keys, use these steps; do not copy keys or private data into reports:
+
+1. Explicit owner approval, block private PUT/restore at ingress, pause new
+   writes, drain all old/new Worker versions and ambiguous in-flight PUTs.
+   Verify no pending snapshot rows. The Dashboard pause alone is insufficient.
+2. In the authorized D1 console for the **same** environment, list at most
+   20 debt candidates (restricted operational output):
+
+       SELECT d.id, d.byte_size, d.created_at FROM private_storage_uncertain d
+       WHERE NOT EXISTS (SELECT 1 FROM private_project_objects o WHERE o.id = d.id)
+         AND NOT EXISTS (SELECT 1 FROM private_projects p WHERE p.snapshot_id = d.id)
+       ORDER BY d.created_at, d.id LIMIT 20;
+
+   If there is any current/history/pending/garbage or head reference, stop.
+   Recheck each candidate immediately before acting. Confirm the exact
+   server-generated snapshots/<id> key in PRIVATE_PROJECTS (never ARTWORKS).
+3. Only for an explicitly approved, unreferenced candidate after writers
+   are demonstrably drained, obtain confirmed R2 deletion and subsequent
+   absence. An absent HEAD alone does not establish deletion or drain.
+   Record operator identity, environment, exact key/size, drain and
+   deletion evidence in a restricted change record, referenced by an opaque
+   ticket slug. If any evidence is unavailable or ambiguous, do not release.
+4. Use a single guarded insert (substitute only the exact selected ID,
+   integer byte size and created_at, and an opaque approved ticket slug;
+   no raw account or payment data):
+
+       INSERT INTO private_storage_debt_releases
+         (debt_id, byte_size, debt_created_at, evidence_ref)
+       VALUES ('<exact id>', <exact bytes>, '<exact created_at>', '<ticket slug>');
+
+   The trigger rechecks the exact debt and absence of references and any
+   pending writer, atomically removes only the debt row, and invalidates the
+   baseline and in-progress inventory revision. The audit is immutable;
+   a replay fails safely rather than releasing twice. This never modifies
+   R2, daily traffic, user projects, payments or entitlements. SQL cannot
+   prove ingress pause, provider drain or R2 deletion: operator evidence
+   is mandatory. Never bypass the audit by deleting debt directly.
+5. While still quiesced, complete a fresh clean R2 sweep, independently
+   reconcile both ledger sums, then record authorized baseline attestation
+   per E1-A before reopening writes or relying on the physical cap. If a
+   late object appears, investigate before any re-attestation. Keep the
+   release record; do not reverse/delete the audit. No real deletion or
+   release is performed by the deployment or maintenance job.

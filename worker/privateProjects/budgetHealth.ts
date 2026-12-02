@@ -2,7 +2,8 @@ import { PROJECT_ID } from '../../src/cloudProjectBundle';
 import type { WorkerEnv } from '../env';
 import { logError, logInfo } from '../observability';
 import { SNAPSHOT_PREFIX } from './store';
-import { readPrivateBudgets, readPrivateBudgetUsage } from './budgets';
+import { readPrivateBudgets, readPrivateBudgetUsage, type PrivateBudgets } from './budgets';
+import { capturePrivateDaily, maintainPrivateAlerts, PRIVATE_ALERT, type PrivateDailySnapshot } from './operations';
 
 interface InventoryState {
   inventory_revision: number;
@@ -70,29 +71,57 @@ export async function advancePrivateInventory(db: D1Database, bucket: R2Bucket, 
   }
 }
 
-// Hourly indexed singleton/day read and at most one bounded inventory page.
-// Full reconciliation and email aggregation belong to the next R3-E1 slice.
-export async function maintainPrivateBudget(env: WorkerEnv): Promise<void> {
+// Hourly indexed singleton/day read and one bounded R2 inventory page.
+// Daily audit and email retries are independent of inventory/config errors.
+export async function maintainPrivateBudget(env: WorkerEnv, now = new Date()): Promise<void> {
   if (!env.PRIVATE_PROJECTS) return;
-  await advancePrivateInventory(env.DB, env.PRIVATE_PROJECTS)
-    .catch(error => logError('private.inventory_failed', error));
-  const budget = readPrivateBudgets(env);
-  const usage = await readPrivateBudgetUsage(env.DB);
-  const percent = (used: number, limit: number | null) => limit === null ? null : limit === 0 ? 100 : Math.round(100 * used / limit);
+  let mask = 0;
+  try {
+    await advancePrivateInventory(env.DB, env.PRIVATE_PROJECTS, now);
+  } catch (error) {
+    mask |= PRIVATE_ALERT.inventoryFailed;
+    logError('private.inventory_failed', error);
+  }
+  let budget: PrivateBudgets | null = null;
+  try {
+    budget = readPrivateBudgets(env);
+  } catch (error) {
+    mask |= PRIVATE_ALERT.configInvalid;
+    logError('private.budget_config_invalid', error);
+  }
+  let usage = await readPrivateBudgetUsage(env.DB);
+  let daily: PrivateDailySnapshot | null = null;
+  try {
+    daily = await capturePrivateDaily(env.DB, usage.day, now);
+    if (daily?.ledger_mismatch) {
+      mask |= PRIVATE_ALERT.ledgerMismatch;
+      // The audit trigger may just have invalidated baseline readiness.
+      usage = await readPrivateBudgetUsage(env.DB);
+    }
+    if (daily && (daily.stale_pending || daily.stale_garbage || daily.stale_uncertain)) mask |= PRIVATE_ALERT.staleCleanup;
+  } catch (error) {
+    mask |= PRIVATE_ALERT.auditFailed;
+    logError('private.daily_audit_failed', error);
+  }
+  const percent = (used: number, limit: number | null | undefined) =>
+    limit == null ? null : limit === 0 ? 100 : Math.round(100 * used / limit);
   const fields = {
     day: usage.day, trackedBytes: usage.tracked_bytes, uncertainBytes: usage.uncertain_bytes,
     admittedWrites: usage.write_attempts, admittedBytes: usage.write_bytes,
-    dailyCountPercent: percent(usage.write_attempts, budget.dailyCount),
-    dailyBytesPercent: percent(usage.write_bytes, budget.dailyBytes),
-    storagePercent: usage.physical_ready === 1 ? percent(usage.tracked_bytes + usage.uncertain_bytes, budget.storageBytes) : null,
-    physicalReady: usage.physical_ready === 1, inventoryBytes: usage.inventory_completed_bytes,
+    dailyCountPercent: percent(usage.write_attempts, budget?.dailyCount),
+    dailyBytesPercent: percent(usage.write_bytes, budget?.dailyBytes),
+    storagePercent: usage.physical_ready === 1 ? percent(usage.tracked_bytes + usage.uncertain_bytes, budget?.storageBytes) : null,
+    physicalReady: usage.physical_ready === 1, inventoryBytes: usage.inventory_completed_at ? usage.inventory_completed_bytes : null,
     inventoryAt: usage.inventory_completed_at, unmatched: usage.inventory_completed_unmatched,
-    inProgressUnmatched: usage.inventory_unmatched, paused: budget.paused,
+    inProgressUnmatched: usage.inventory_unmatched, paused: budget?.paused ?? null,
   };
   logInfo('private.budget_health', fields);
-  if ([fields.dailyCountPercent, fields.dailyBytesPercent, fields.storagePercent].some(n => n !== null && n >= 80)
-    || (budget.storageBytes !== null && !fields.physicalReady)
-    || (fields.unmatched !== null && fields.unmatched > 0) || fields.inProgressUnmatched > 0 || usage.uncertain_bytes > 0) {
-    logError('private.budget_alert', new Error('Private storage requires attention'), fields);
-  }
+  if (fields.dailyCountPercent !== null && fields.dailyCountPercent >= 80) mask |= PRIVATE_ALERT.dailyCount;
+  if (fields.dailyBytesPercent !== null && fields.dailyBytesPercent >= 80) mask |= PRIVATE_ALERT.dailyBytes;
+  if (fields.storagePercent !== null && fields.storagePercent >= 80) mask |= PRIVATE_ALERT.storage;
+  if (budget?.storageBytes != null && !fields.physicalReady) mask |= PRIVATE_ALERT.physicalNotReady;
+  if ((fields.unmatched ?? 0) > 0 || fields.inProgressUnmatched > 0) mask |= PRIVATE_ALERT.unmatched;
+  if (usage.uncertain_bytes > 0) mask |= PRIVATE_ALERT.uncertainDebt;
+  if (mask) logError('private.budget_alert', new Error('Private storage requires attention'), { ...fields, reasonMask: mask });
+  await maintainPrivateAlerts(env, usage.day, mask).catch(error => logError('private.budget_email_failed', error));
 }

@@ -172,4 +172,19 @@ operations are authorized by this document.
   restore, failed PUT traffic, retained debt, exact replay, read/delete and
   local drafts when paused or at a cap. Confirm eight-language errors.
 - [ ] Confirm hourly aggregate logs and a completed bounded private R2 sweep.
-  E1-B email and debt reconciliation and E1-C payment review remain pending.
+  Verify E1-B gates below; E1-C payment review remains pending.
+
+## R3-E1-B additional release gates
+
+- [ ] Verify 0018 on staging and production only through authorized deployment;
+  rollback to the verified 0017-aware Worker without reversing schema.
+- [ ] Confirm daily private audit after 09 UTC, indexed hourly checks, stale
+  debt alert, ledger mismatch invalidation, and no repeat full scan on retry.
+- [ ] Confirm existing weekly message includes business/AI/Creator/payment
+  and private budget metrics with correct cohort and unknown-data labels;
+  review test fixtures against D1, no personal data or provider bill claims.
+- [ ] Confirm independent private alert flag, retry across midnight,
+  overlapping lease safety, and actual Email Service delivery.
+- [ ] Rehearse guarded debt release in staging: stale or referenced metadata
+  rejected, exact release audited once, no daily refund, fresh inventory and
+  operator re-attestation required. Do not delete production data as a test.
