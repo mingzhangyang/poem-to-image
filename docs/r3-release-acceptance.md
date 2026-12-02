@@ -207,3 +207,18 @@ operations are authorized by this document.
 - [ ] Rehearse restricted read-only review and immutable disposition with
   test data. Refund/dispute/credit policy and retention require owner
   approval, not automatic enforcement. Document rollback/replay gaps.
+
+## R3-E2-A additional release gates
+
+- [ ] Owner/legal review of all eight languages, explicit legal identity,
+  contact, refund/dispute, credit expiry, retention and other mandatory
+  disclosures; confirm E2-B/C implementation and actual provider settings.
+- [ ] Keep previous approved live notice until approved replacement; choose
+  formal effective dates distinct from the revision date. Verify that
+  merging main cannot publish an unapproved revision, or obtain approval
+  before merge if deployment is automatic. See [legal release review](legal-release-review.md).
+- [ ] Public /privacy and /terms raw HTML and client metadata, no Clerk
+  initialization or protected requests, language selection, draft status,
+  support/pricing cross-links and mobile/desktop visual acceptance.
+- [ ] Verify editor Settings and mobile More links honor unsaved-draft
+  protection. No clickwrap, forced agreement, pricing or entitlement changes.

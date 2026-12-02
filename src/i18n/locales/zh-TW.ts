@@ -576,6 +576,7 @@ const zhTW: TranslationMessages = {
     language: "語言",
     account: "帳戶",
     privacyPolicy: "隱私政策",
+    termsOfService: "服務條款",
     publicGallery: "公開圖庫",
     myWorks: "我的作品",
     myWorksShort: "作品",

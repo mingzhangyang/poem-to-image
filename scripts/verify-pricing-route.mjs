@@ -41,7 +41,23 @@ try {
     assert.equal(new URL(response.headers.get('location'), url).pathname, '/pricing');
     await response.arrayBuffer();
   }
-  console.log('Pricing raw HTML, homepage entry and canonical redirects verified.');
+  for (const [kind, title, robots] of [['privacy', 'Privacy Policy', 'index, follow'], ['terms', 'Terms of Service', 'noindex, follow']]) {
+    const response = await get('/' + kind);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type') ?? '', /text\/html/);
+    const shell = await response.text();
+    assert.ok(shell.includes('<title>' + title + ' – InkPoem</title>'));
+    assert.ok(shell.includes('href="https://inkpoem.com/' + kind + '"'));
+    assert.ok(shell.includes('name="robots" content="' + robots + '"'));
+    assert.ok(shell.includes('src="' + entry[1] + '"'));
+    for (const alias of ['/' + kind + '.html', '/' + kind + '/']) {
+      const redirect = await get(alias);
+      assert.ok([301, 302, 307, 308].includes(redirect.status), alias + ' must redirect to canonical legal route');
+      assert.equal(new URL(redirect.headers.get('location'), url).pathname, '/' + kind);
+      await redirect.arrayBuffer();
+    }
+  }
+  console.log('Pricing and legal raw HTML, homepage entry and canonical redirects verified.');
 } finally {
   await server.close();
 }

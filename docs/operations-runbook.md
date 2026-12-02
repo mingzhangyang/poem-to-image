@@ -625,3 +625,16 @@ owner for separate policy and authorized implementation. Existing payment
 fulfillment behavior is unchanged, including events arriving before
 fulfillment; E1-C is an observation layer, not an automatic purchase hold.
 No production Stripe operation, email or database change is authorized.
+
+## R3-E2-A: privacy notice and proposed service terms
+
+The public /privacy and /terms pages contain complete eight-language
+revisions with independent updated and formal-effective dates. Both
+revisions are pending owner review; the terms page is public but noindex.
+Do not deploy an unapproved replacement of the live privacy notice or
+represent the proposed terms as binding. Check whether merging main
+triggers production deployment. See [legal release review](legal-release-review.md)
+for explicit policy and owner sign-off gates, including refund, credit,
+legal identity, retention, provider settings, and E2-B/C deletion/backup.
+Support remains contact@inkpoem.com; no new consent mechanism, mail service,
+account mutation or billing policy is introduced.

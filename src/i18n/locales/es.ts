@@ -576,6 +576,7 @@ const es: TranslationMessages = {
     language: "Idioma",
     account: "Cuenta",
     privacyPolicy: "Política de privacidad",
+    termsOfService: "Términos del servicio",
     publicGallery: "Galería pública",
     myWorks: "Mis obras",
     myWorksShort: "Obras",

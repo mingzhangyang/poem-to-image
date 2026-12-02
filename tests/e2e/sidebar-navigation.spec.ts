@@ -432,7 +432,9 @@ test.describe('mobile dock and More menu', () => {
     const menu = page.getByRole('dialog', { name: 'More', exact: true });
     await expect(menu).toBeVisible();
     await expect(more).toHaveAttribute('aria-expanded', 'true');
-    await expect(menu.getByRole('listitem')).toHaveText(['Canvas', 'Elements', 'My Works', 'Public gallery', 'Settings', 'Help & feedback']);
+    await expect(menu.getByRole('listitem')).toHaveText(['Canvas', 'Elements', 'My Works', 'Public gallery', 'Settings', 'Privacy Policy', 'Terms of Service', 'Help & feedback']);
+    await expect(menu.getByRole('link', { name: 'Privacy Policy', exact: true })).toHaveAttribute('href', '/privacy');
+    await expect(menu.getByRole('link', { name: 'Terms of Service', exact: true })).toHaveAttribute('href', '/terms');
     await expect(menu.getByRole('link', { name: 'Help & feedback', exact: true })).toHaveAttribute('href', 'mailto:contact@inkpoem.com');
     await menu.getByRole('button', { name: 'Close controls' }).click();
     await expect(drawer).toBeHidden();

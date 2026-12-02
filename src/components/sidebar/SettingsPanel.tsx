@@ -1,4 +1,4 @@
-import { ChevronRight, CreditCard, Globe, Info, Loader2, LogIn, Shield } from 'lucide-react';
+import { ChevronRight, CreditCard, FileText, Globe, Info, Loader2, LogIn, Shield } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { EditorRouteLink } from './EditorRouteLink';
 import { AuthSignInButton, AuthUserButton } from '../auth/ClerkUi';
@@ -108,13 +108,16 @@ export function SettingsPanel({ t, language, onLanguageChange, billing, canLeave
           <CreditCard aria-hidden="true" className="w-4 h-4 text-(--app-accent-500) shrink-0" />
           <span>{t('pricing')}</span>
         </EditorRouteLink>
-        <Link
-          to="/privacy"
-          className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[rgba(237,244,243,0.6)] transition-colors text-sm text-(--app-accent-800)"
-        >
-          <Shield className="w-4 h-4 text-[var(--app-accent-500)] shrink-0" />
+        <EditorRouteLink to="/privacy" canLeaveEditor={canLeaveEditor}
+          className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[rgba(237,244,243,0.6)] transition-colors text-sm text-(--app-accent-800)">
+          <Shield aria-hidden="true" className="w-4 h-4 text-[var(--app-accent-500)] shrink-0" />
           <span>{t('privacyPolicy')}</span>
-        </Link>
+        </EditorRouteLink>
+        <EditorRouteLink to="/terms" canLeaveEditor={canLeaveEditor}
+          className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[rgba(237,244,243,0.6)] transition-colors text-sm text-(--app-accent-800)">
+          <FileText aria-hidden="true" className="w-4 h-4 text-[var(--app-accent-500)] shrink-0" />
+          <span>{t('termsOfService')}</span>
+        </EditorRouteLink>
         <Link
           to="/about"
           className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[rgba(237,244,243,0.6)] transition-colors text-sm text-(--app-accent-800)"

@@ -576,6 +576,7 @@ const ja: TranslationMessages = {
     language: "言語",
     account: "アカウント",
     privacyPolicy: "プライバシーポリシー",
+    termsOfService: "利用規約",
     publicGallery: "公開ギャラリー",
     myWorks: "マイ作品",
     myWorksShort: "作品",

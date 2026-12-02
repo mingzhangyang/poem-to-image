@@ -290,6 +290,10 @@ function AccountPageContent({ accountId }: { accountId: string | null }) {
             <MessageSquare aria-hidden="true" className="h-4 w-4 shrink-0" />
             <span className="break-all">{SUPPORT_EMAIL}</span>
           </a>
+          <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+            <Link to="/privacy" className="app-accent-link hover:underline">{t('privacyPolicy')}</Link>
+            <Link to="/terms" className="app-accent-link hover:underline">{t('termsOfService')}</Link>
+          </div>
         </section>
       </main>
     </div>

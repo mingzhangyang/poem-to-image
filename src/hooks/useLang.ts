@@ -59,7 +59,7 @@ export function readPreferredLanguage(): Language {
 }
 
 // Standalone routes and the editor share the document's interface language.
-// A localized subtree can still override it (for example, English policy copy).
+// Legal pages also support the full interface language set.
 export function useDocumentLanguage(language: Language) {
   useEffect(() => {
     document.documentElement.lang = language;

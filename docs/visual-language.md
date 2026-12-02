@@ -99,7 +99,7 @@ distinct.
 
 ## Standalone page language (V4)
 
-Gallery, Library (collection and detail), Account, About, Privacy and the
+Gallery, Library (collection and detail), Account, About, Privacy, Terms and the
 public artwork viewer share `PageHeader` and `src/styles/pages.css`. Use the
 existing Logo and one paper header, with the same type scale, text colors,
 content spacing, links and 44px header actions. Narrow reading/account
@@ -148,12 +148,13 @@ CI captures. Manual Safari/Firefox/iOS visual checks are still required.
 ### Localized standalone page acceptance
 
 The About and Account document titles follow the selected interface language.
-Privacy uses a route-local policy copy for English, Simplified Chinese and
-Traditional Chinese, retaining the existing policy substance and effective
-date. Other languages use the complete English policy (marked with its
-language) until a complete translation is available; page navigation and
-footer use existing interface translations. Keep translated sections and
-contact information aligned when updating policy text.
+Privacy and Terms use separate lazy public routes with complete route-local
+copy in all eight interface languages and an accessible language selector.
+Reuse the narrow page shell, localized metadata, support link and navigation.
+The proposed update date and owner-approved effective date are distinct;
+until approval the revision is visibly marked as a draft. Keep translated
+sections, contact information and raw HTML metadata aligned. Review desktop
+and mobile screenshot artifacts, not unapproved golden images.
 
 Account and Library share `PageSignInAction`: the same primary paint, 44px
 minimum height and 14px text. On narrow screens the sign-in banner can wrap.

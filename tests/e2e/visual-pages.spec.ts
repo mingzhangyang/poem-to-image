@@ -59,6 +59,7 @@ for (const entry of [
   { name: 'about', path: '/about', heading: 'InkPoem', maxWidth: 672 },
   { name: 'pricing', path: '/pricing', heading: 'Pricing', maxWidth: 672 },
   { name: 'privacy', path: '/privacy', heading: 'Privacy Policy', maxWidth: 672 },
+  { name: 'terms', path: '/terms', heading: 'Terms of Service', maxWidth: 672 },
   { name: 'account', path: '/account', heading: 'Account', maxWidth: 672 },
   { name: 'gallery', path: '/gallery', heading: 'Public gallery', maxWidth: 1152 },
   { name: 'library', path: '/library', heading: 'My artworks', maxWidth: 1152 },
@@ -318,13 +319,15 @@ test.describe('Simplified Chinese standalone page acceptance', () => {
     await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', '隐私政策 – InkPoem');
     await expect(page.getByRole('banner').getByRole('link', { name: '返回编辑器' })).toBeVisible();
     await expect(main.getByRole('heading', { name: '隐私政策', level: 1 })).toBeVisible();
-    await expect(main.getByText('生效日期：2026 年 10 月 28 日')).toBeVisible();
+    await expect(main.getByTestId('legal-update')).toContainText('2026-12-02');
+    await expect(main.getByTestId('legal-effective')).toContainText('待所有者审核确认');
+    await expect(main.getByTestId('legal-draft')).toBeVisible();
     await expect(main.getByRole('heading', { level: 2 })).toHaveCount(8);
     for (const name of ['概述', '我们收集的信息', '我们如何使用你的信息', '第三方服务', '数据保留', 'Cookie 与本地存储', '你的权利', '联系我们']) {
       await expect(main.getByRole('heading', { name, exact: true })).toBeVisible();
     }
-    await expect(main.getByText('账户信息', { exact: true })).toBeVisible();
-    await expect(main.getByText('防止发布滥用', { exact: true })).toBeVisible();
+    await expect(main.getByText(/Clerk 提供用户标识/)).toBeVisible();
+    await expect(main.getByText(/防止发布滥用的临时计数器/)).toBeVisible();
     await expect(main.getByRole('link', { name: 'contact@inkpoem.com' })).toHaveAttribute('href', 'mailto:contact@inkpoem.com');
     await expect(page.getByRole('contentinfo')).toContainText('版权所有。');
     await expect(main).not.toContainText('Information We Collect');
