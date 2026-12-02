@@ -1,19 +1,43 @@
 import { env } from 'cloudflare:workers';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from '../../worker/index';
 import type { WorkerEnv } from '../../worker/env';
 import { SCHEMA_SERVICES, assertServiceSchema } from '../../worker/schemaContract';
 
-// Stub only the already verified identity, not the account state or routes.
-// No live Clerk request; database and storage checks exercise the actual Worker.
-vi.mock('../../worker/auth', () => ({
-  getAuthenticatedUser: async (request: Request) => request.headers.get('Authorization') === 'Bearer verified-fixture'
-    ? { userId: 'user_readiness_fixture', email: 'fixture@example.test' } : null,
-}));
-
 const origin = 'https://inkpoem.test';
 const bindings = env as unknown as WorkerEnv;
-const authed = (path: string) => new Request(origin + path, { headers: { Authorization: 'Bearer verified-fixture' } });
+
+// Exercise the real JWT verifier (as in account-closure-races.test.ts).
+// Only the external Clerk JWKS response is stubbed; claims and signatures
+// are verified by the Worker itself.
+const base64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes))
+  .replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+const encode = (value: unknown) => base64url(new TextEncoder().encode(JSON.stringify(value)));
+let fixtureToken = '';
+let fixtureJwks: unknown;
+
+beforeAll(async () => {
+  const keys = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048,
+    publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const kid = crypto.randomUUID();
+  const jwk = { ...await crypto.subtle.exportKey('jwk', keys.publicKey), kid };
+  fixtureJwks = { keys: [jwk] };
+  const body = encode({ kid, alg: 'RS256' }) + '.' + encode({
+    sub: 'user_readiness_fixture', sid: 'sess_fixture', email: 'fixture@example.test',
+    iss: 'https://clerk.test', azp: origin, exp: Math.floor(Date.now() / 1000) + 600,
+  });
+  const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', keys.privateKey, new TextEncoder().encode(body));
+  fixtureToken = body + '.' + base64url(new Uint8Array(signature));
+});
+beforeEach(() => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async input => {
+    if (String(input) !== 'https://api.clerk.com/v1/jwks') throw new Error('Unexpected external request');
+    return Response.json(fixtureJwks);
+  });
+});
+afterEach(() => { vi.restoreAllMocks(); });
+
+const authed = (path: string) => new Request(origin + path, { headers: { Authorization: 'Bearer ' + fixtureToken } });
 
 function withoutClosureSchema(): WorkerEnv {
   // A database at 0019 has no account_closure_requests table. Delegate all

@@ -1,8 +1,8 @@
 // SHA-256 fingerprints of the explicit triggers and UNIQUE indexes in schema.sql.
 // The contract unit test requires the manifest to match schema.sql, and the
 // Worker runtime tests verify it against the actual ordered D1 migrations.
-// Formatting whitespace outside quoted tokens/comments, IF NOT EXISTS and
-// the final semicolon are ignored. Other rewrites deliberately require review.
+// Formatting whitespace, SQL comments, IF NOT EXISTS and the final
+// semicolon are ignored. Other rewrites deliberately require review.
 export const SCHEMA_DEFINITION_SHA256: Readonly<Record<string, string>> = {
   idx_credit_transactions_one_topup_per_order: 'cb07f580f3c383b972a832a6eb5272409265de253ed4ffe27a345ad57265488e',
   idx_credit_transactions_one_debit_per_request: 'dbe0678a6657917b3f70284f94fc4d57a647ee7fc41ddc5879bb30a12effeae1',
@@ -30,7 +30,7 @@ export const SCHEMA_DEFINITION_SHA256: Readonly<Record<string, string>> = {
   private_alert_dispatch_claim: 'ea4fb8b37803d9903dff20ff20c750b16bcfbfbef1ff2da34f2e8a0d91e2a0df',
   private_ops_invalidate_bad_ledger: '5b473df8abdaf590b0a18e2c5fb66c3b3cb96bbd3825067803a237566a6dd4ce',
   private_debt_release_guard: '067badab524d988e24a174dd6df75d27c1c6cf44b1e7d51eb13990cbd84b0616',
-  private_debt_release_apply: 'f2da3ef830e663fc21a075fcde0eef3543019aba80ab6905c66bb6debe234213',
+  private_debt_release_apply: '6f9af7e7956690b09cdeb87b35f928326cd81d5a0cb48a031b75ff5aec9b476f',
   private_debt_release_no_update: '6e06d1611e9723b1ebc259a558d307f87e9c88c8a93583df0b80d74613898f35',
   private_debt_release_no_delete: '64efb635d903e5932db1f48e85e81a06e751a916c8da8ee443f582e9a32e93d9',
   billing_risk_queue: '6e22d968008bb4d73e7acec79c06dee0ea8b010244c26fc1b382f4dc5f275f5b',
@@ -66,8 +66,10 @@ export const SCHEMA_DEFINITION_SHA256: Readonly<Record<string, string>> = {
 export function canonicalSchemaSql(sql: string): string {
   // Preserve quoted literals and identifiers, and multi-character operators.
   // Never lowercase or strip whitespace inside a quoted value.
-  return (sql.trim().replace(/;$/, '').match(/'(?:''|[^'])*'|"(?:""|[^"])*"|--[^\r\n]*|\/\*[\s\S]*?\*\/|[A-Za-z_][A-Za-z0-9_]*|\d+|[<>!=]=|<>|\S/g) ?? [])
-    .map(token => token.startsWith('--') ? token + '\n' : token)
+  return (sql.trim().replace(/;$/, '').match(/'(?:''|[^'])*'|"(?:""|[^"])*"|--[^\n]*|\/\*[\s\S]*?\*\/|[A-Za-z_][A-Za-z0-9_]*|\d+|[<>!=]=|<>|\S/g) ?? [])
+    // Ignore whole comment tokens, never text inside a quoted literal. A
+    // line comment that swallows SQL still changes the remaining tokens.
+    .filter(token => !token.startsWith('--') && !token.startsWith('/*'))
     .join(' ').replace(/^CREATE (TRIGGER|UNIQUE INDEX) IF NOT EXISTS /, 'CREATE $1 ');
 }
 

@@ -38,6 +38,13 @@ test('schema contract explicitly covers every named table, column, index and tri
   const expected = Object.fromEntries([...source.matchAll(/CREATE TABLE IF NOT EXISTS (\w+) \(\n([\s\S]*?)\n\);/g)]
     .map(match => [match[1], [...match[2].matchAll(/^ {2}(\w+)\s+(?:TEXT|INTEGER|REAL|BLOB|NUMERIC)\b/gm)].map(m => m[1]).join(', ')]));
   assert.deepEqual(tables, expected);
+  for (const service of SCHEMA_SERVICES) {
+    // D1 rejects large UNION ALL compound statements. Every table gets a
+    // standalone bounded shape probe, including all its named columns.
+    assert.deepEqual(schemaProbes(service).filter(probe => probe.expectedRows === 0).map(probe => probe.sql),
+      Object.entries(SCHEMA_CONTRACT[service].tables).map(([table, columns]) =>
+        'SELECT ' + columns + ' FROM ' + table + ' LIMIT 0'));
+  }
   for (const [key, pattern] of [['indexes', /CREATE (?:UNIQUE )?INDEX IF NOT EXISTS (\w+)/g], ['triggers', /CREATE TRIGGER IF NOT EXISTS (\w+)/g]]) {
     assert.deepEqual(SCHEMA_SERVICES.flatMap(group => SCHEMA_CONTRACT[group][key]).sort(), [...source.matchAll(pattern)].map(m => m[1]).sort());
   }
@@ -52,8 +59,12 @@ test('fingerprints cover every trigger and explicit unique index in schema.sql',
     SCHEMA_DEFINITION_SHA256.account_closure_guard_1);
   assert.notEqual(await schemaDefinitionFingerprint(guard.replace("'ACCOUNT_CLOSING'", "'ACCOUNT CLOSING'")),
     SCHEMA_DEFINITION_SHA256.account_closure_guard_1);
+  assert.equal(await schemaDefinitionFingerprint('SELECT 1; -- comment\nSELECT 2;'),
+    await schemaDefinitionFingerprint('SELECT 1; SELECT 2;'));
   assert.notEqual(await schemaDefinitionFingerprint('SELECT 1; -- comment\nSELECT 2;'),
     await schemaDefinitionFingerprint('SELECT 1; -- comment SELECT 2;'));
+  assert.notEqual(await schemaDefinitionFingerprint('SELECT 1; -- comment\nSELECT 2;'),
+    await schemaDefinitionFingerprint('SELECT 1; -- comment\rSELECT 2;'));
 });
 
 test('migration ledger must exactly match ordered checkout, including 0020; no guessing from CLI text', () => {
@@ -76,7 +87,9 @@ test('missing migration, invalid schema or failed remote query blocks any deploy
   }
   await assert.rejects(() => preflight({ migrations, runWrangler: () => ({ status: null }) }), /Cannot read/);
   const missingObjects = JSON.parse(schema());
-  missingObjects[1].results.pop();
+  const accountObjects = probes.findIndex(probe => probe.service === 'account' && probe.definitions);
+  assert.ok(accountObjects >= 0);
+  missingObjects[accountObjects].results.pop();
   await assert.rejects(() => preflight({ migrations, runWrangler: runner([], migrations, JSON.stringify(missingObjects)) }), /Schema contract incomplete: account/);
 });
 

@@ -176,17 +176,18 @@ const REQUIRED_SINGLETON: Partial<Record<SchemaService, string>> = {
 
 export function schemaProbes(service: SchemaService): SchemaProbe[] {
   const group = SCHEMA_CONTRACT[service];
-  // LIMIT 0 validates named columns even on an empty database, without
-  // reading content. UNION ALL keeps this to one bounded D1 statement.
+  // LIMIT 0 validates named columns without reading application rows.
+  // D1 restricts compound SELECT terms more tightly than desktop SQLite.
+  // Use one simple statement per table, executed together in the D1 batch.
   const shape = Object.entries(group.tables).map(([table, columns]) =>
-    'SELECT 1 FROM (SELECT ' + columns + ' FROM ' + table + ' LIMIT 0)').join(' UNION ALL ');
+    ({ service, sql: 'SELECT ' + columns + ' FROM ' + table + ' LIMIT 0', expectedRows: 0 }));
   const objects = (type: string, names: readonly string[]) =>
     names.length ? "(type = '" + type + "' AND name IN (" + names.map(name => "'" + name + "'").join(', ') + '))' : '0';
   const definitions = Object.fromEntries([...group.indexes, ...group.triggers]
     .filter(name => Object.hasOwn(SCHEMA_DEFINITION_SHA256, name))
     .map(name => [name, SCHEMA_DEFINITION_SHA256[name]]));
   const probes: SchemaProbe[] = [
-    { service, sql: shape, expectedRows: 0 },
+    ...shape,
     { service, sql: 'SELECT name, sql FROM sqlite_master WHERE ' + objects('index', group.indexes)
         + ' OR ' + objects('trigger', group.triggers), expectedRows: group.indexes.length + group.triggers.length, definitions },
   ];
