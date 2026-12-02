@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import type { ElementSelection } from '../elementSelection';
 import type { EditorDocument } from '../editorDocument';
+import type { DraftProjectTarget } from '../editorDraft/workBinding';
+import { createDefaultEditorDocument } from '../editor/defaultDocument';
 import { useToast } from '../components/ToastProvider';
 import { getPlainPoemText } from '../poemContent';
 import { DEFAULT_POEM_STYLE } from '../poemStyle';
@@ -28,6 +30,7 @@ export function useEditorController(initial: EditorSessionInitialState) {
     background, typography, decorations, editorCommands,
     customTemplates, handleApplyTemplate, handleApplyCustomTemplate, customTemplateSaveForm,
     stampSupported, editorDocument, exportScene, restoreCloudDocument, canUndo, canRedo, handleUndo, handleRedo,
+    workBinding, bindCloudWork, reconcileCloudWork, isPristine,
     saveError, retrySave, balance, isLoadingBalance,
   } = useEditorSession(initial, showPanel);
   const draftMessages = getDraftSafetyMessages(language);
@@ -92,13 +95,16 @@ export function useEditorController(initial: EditorSessionInitialState) {
   const { onInteractionStart, onInteractionEnd, waitForSceneSettled } = useSceneSettlement();
 
   const logoUploadEpoch = useRef(0);
-  const openCloudDocument = useCallback((document: EditorDocument) => {
+  const openCloudDocument = useCallback((document: EditorDocument, target: DraftProjectTarget | null, fresh = false) => {
     logoUploadEpoch.current += 1;
     selectElement(null);
-    restoreCloudDocument(document);
-    // Successful restoration enters the editor; cancellation still shows onboarding.
+    setPreviewZoom(1);
     setIsOnboardingOpen(false);
+    return restoreCloudDocument(document, target, fresh);
   }, [restoreCloudDocument, selectElement]);
+  const newArtwork = useCallback(() => {
+    return openCloudDocument(createDefaultEditorDocument(language, true), null, true);
+  }, [language, openCloudDocument]);
 
   const handleLogoUpload = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
@@ -354,7 +360,7 @@ export function useEditorController(initial: EditorSessionInitialState) {
 
   return {
     language, t, draftMessages, elementSelection, sidebarProps, canvasPreviewProps,
-    editorDocument, exportScene, openCloudDocument,
+    editorDocument, exportScene, openCloudDocument, newArtwork, workBinding, bindCloudWork, reconcileCloudWork, isPristine,
     canLeaveEditor, saveError, retrySave, canUndo, canRedo, handleUndo, handleRedo,
     publishDialogVisited, publishDialogOpen, shareLibraryOpen, setPublishDialogOpen, publishArtwork,
     isOnboardingOpen, handleCloseOnboarding, handleStartFromOnboarding,

@@ -242,6 +242,18 @@ test('mobile preview toolbars sit on matching safe-area margins', () => {
   const preview = readRepoFile('src/components/preview/PreviewToolbar.tsx');
   // The floating mobile settings button was removed, so undo/redo no longer reserves room for it.
   assert.equal(preview.includes('4.25rem'), false, 'undo/redo must not keep the old settings-button offset');
-  assert.match(preview, /left-\[calc\(1rem\+env\(safe-area-inset-left\)\)\] top-\[calc\(1rem\+env\(safe-area-inset-top\)\)\][^"]*lg:left-6 lg:top-6/);
-  assert.match(preview, /right-\[calc\(1rem\+env\(safe-area-inset-right\)\)\] top-\[calc\(1rem\+env\(safe-area-inset-top\)\)\][^"]*lg:right-6 lg:top-6/);
+  // Undo/redo, zoom and the work actions now share one wrapping toolbar.
+  // Check its classes independently, so class order cannot affect the result.
+  const toolbar = preview.match(/className="([^"]*\bflex-wrap\b[^"]*)"/)?.[1];
+  assert.ok(toolbar, 'the preview tools must share a wrapping toolbar');
+  const classes = new Set(toolbar.split(/\s+/));
+  for (const token of [
+    'absolute', 'flex', 'flex-wrap', 'justify-between',
+    'left-[calc(1rem+env(safe-area-inset-left))]',
+    'right-[calc(1rem+env(safe-area-inset-right))]',
+    'top-[calc(1rem+env(safe-area-inset-top))]',
+    'lg:left-6', 'lg:right-6', 'lg:top-6',
+  ]) {
+    assert.ok(classes.has(token), `preview toolbar must include ${token}`);
+  }
 });

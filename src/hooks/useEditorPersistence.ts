@@ -9,13 +9,13 @@ import {
   saveEditorDraft,
   trackNavigationDraftFlush,
 } from '../editorDraftStore';
-import type { EditorDocument } from '../editorDocument';
+import type { LocalEditorDraftState } from '../editorDraft/format';
 
 const SAVE_DEBOUNCE_MS = 600;
 
 interface UseEditorPersistenceParams {
   /** Same referentially stable document used by editor history and export. */
-  document: EditorDocument;
+  document: LocalEditorDraftState;
   initialRevision: number;
   promoteInitial: boolean;
 }
@@ -141,26 +141,40 @@ export function useEditorPersistence({
     };
   }, [persistLatest]);
 
-  useEffect(() => {
-    const changed = lastObservedRef.current !== editorDocument;
+  const observeLatest = useCallback(() => {
+    const current = snapshotRef.current;
+    const changed = lastObservedRef.current !== current;
     // StrictMode replay and a hydrated non-default scene are not user edits.
     // A legacy or emergency checkpoint is explicitly promoted to IndexedDB.
-    if (!changed && !needsPromotionRef.current) return;
-    lastObservedRef.current = editorDocument;
+    if (!changed && !needsPromotionRef.current) return false;
+    lastObservedRef.current = current;
     needsPromotionRef.current = false;
     pendingRevisionRef.current += 1;
     setHasUnsavedChanges(true);
+    return true;
+  }, []);
+
+  useEffect(() => {
+    if (!observeLatest()) return;
     // A previous failure remains visible until an actual successful commit.
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => { void persistLatest(); }, SAVE_DEBOUNCE_MS);
     // Debounce is managed by the effect body and true-unmount cleanup, not
     // per-effect cleanup (which StrictMode runs immediately during replay).
-  }, [editorDocument, persistLatest]);
+  }, [editorDocument, observeLatest, persistLatest]);
+
+  /** The first cloud write must have a durable local target before dispatch. */
+  const flushCurrent = useCallback(async (): Promise<boolean> => {
+    observeLatest();
+    if (timerRef.current) clearTimeout(timerRef.current);
+    await persistLatest();
+    return completedRevisionRef.current >= pendingRevisionRef.current;
+  }, [observeLatest, persistLatest]);
 
   const retrySave = useCallback(() => {
     if (timerRef.current) clearTimeout(timerRef.current);
     void persistLatest();
   }, [persistLatest]);
 
-  return { saveError, hasUnsavedChanges, retrySave };
+  return { saveError, hasUnsavedChanges, retrySave, flushCurrent };
 }

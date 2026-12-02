@@ -610,6 +610,7 @@ const zhCN: TranslationMessages = {
     poweredByStripeDesc: "支付处理",
     poweredByReactDesc: "前端框架",
     contact: "联系我们",
+    navContact: "联系",
     helpFeedback: "帮助与反馈",
     feedbackHint: "通过邮件报告问题、提出功能建议或寻求帮助。",
     allRightsReserved: "版权所有。",

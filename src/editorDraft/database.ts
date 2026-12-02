@@ -1,7 +1,8 @@
-import { ASSET_STORE, DB_NAME, DB_VERSION, DOCUMENT_KEY, DOCUMENT_STORE, DraftConflictError, type EditorDraftState, type StoredDraft } from './format';
+import { ASSET_STORE, DB_NAME, DB_VERSION, DOCUMENT_KEY, DOCUMENT_STORE, DraftConflictError, type LocalEditorDraftState, type StoredDraft } from './format';
 import { pinSaveAssets, prepareStoredScene, referencedAssetIds } from './assetRegistry';
 import { isStoredDraft } from './validation';
 import { mirrorLegacyWithoutAssets } from './recovery';
+import type { DraftDeletionMarker } from './workBinding';
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -109,8 +110,67 @@ function readDraftFromDatabase(db: IDBDatabase): Promise<{ record: StoredDraft |
   });
 }
 
+// Separate keys in the existing document store survive detached route writes
+// and emergency recovery without modifying the artwork, assets or revision.
+const deletionKey = (accountId: string, projectId: string) => ['cloud-project-deletion', accountId, projectId];
+const deletionChannelName = 'inkpoem-cloud-project-deletions';
+
+/** Notifications are only a hint; the IndexedDB marker is authoritative. */
+function notifyCloudProjectDeletion(): void {
+  try {
+    const channel = new BroadcastChannel(deletionChannelName);
+    try { channel.postMessage(null); } finally { channel.close(); }
+  } catch {
+    // Older/restricted browsers still have the focus and New preflight checks.
+  }
+}
+
+export function subscribeCloudProjectDeletionChanges(refresh: () => void): () => void {
+  try {
+    const channel = new BroadcastChannel(deletionChannelName);
+    channel.addEventListener('message', refresh);
+    return () => channel.close();
+  } catch {
+    return () => {};
+  }
+}
+
+export async function noteCloudProjectDeletion(accountId: string, projectId: string, revision: number, confirmed: boolean): Promise<void> {
+  const db = await openDatabase();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(DOCUMENT_STORE, 'readwrite');
+      const store = tx.objectStore(DOCUMENT_STORE);
+      const key = deletionKey(accountId, projectId);
+      const read = store.get(key);
+      read.onsuccess = () => {
+        const previous = read.result as DraftDeletionMarker | undefined;
+        // A concurrent or retried request cannot downgrade a confirmed marker.
+        store.put({ revision: Math.max(revision, previous?.revision ?? 0),
+          confirmed: confirmed || previous?.confirmed === true } satisfies DraftDeletionMarker, key);
+      };
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error ?? new Error('DRAFT_WRITE_FAILED'));
+    });
+  } finally { db.close(); }
+  // Never announce a marker that has not committed.
+  notifyCloudProjectDeletion();
+}
+
+export async function readCloudProjectDeletion(accountId: string, projectId: string): Promise<DraftDeletionMarker | null> {
+  const db = await openDatabase();
+  try {
+    return await new Promise<DraftDeletionMarker | null>((resolve, reject) => {
+      const tx = db.transaction(DOCUMENT_STORE, 'readonly');
+      const read = tx.objectStore(DOCUMENT_STORE).get(deletionKey(accountId, projectId));
+      tx.oncomplete = () => resolve((read.result as DraftDeletionMarker | undefined) ?? null);
+      tx.onabort = () => reject(tx.error ?? new Error('DRAFT_READ_FAILED'));
+    });
+  } finally { db.close(); }
+}
+
 /** Atomic document + asset replacement, with an optimistic tab-safe revision. */
-export async function saveEditorDraft(scene: EditorDraftState, expectedRevision: number): Promise<number> {
+export async function saveEditorDraft(scene: LocalEditorDraftState, expectedRevision: number): Promise<number> {
   // Acquire binary ownership synchronously, before the first await. Unmounts
   // may release their history while this detached transaction is in progress.
   const unpin = pinSaveAssets(scene);
@@ -144,7 +204,7 @@ export async function saveEditorDraft(scene: EditorDraftState, expectedRevision:
           if (!newIds.has(oldId)) assets.delete(oldId);
         }
       }
-      docs.put({ version: 2, revision: nextRevision, scene: prepared.scene } satisfies StoredDraft, DOCUMENT_KEY);
+      docs.put({ version: 2, revision: nextRevision, scene: { ...prepared.scene, ...(scene.work ? { work: scene.work } : {}) } } satisfies StoredDraft, DOCUMENT_KEY);
     };
     tx.oncomplete = () => { db.close(); resolve(); };
     tx.onerror = () => { failure ??= tx.error ?? new Error('DRAFT_WRITE_FAILED'); };

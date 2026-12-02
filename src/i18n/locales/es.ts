@@ -610,6 +610,7 @@ const es: TranslationMessages = {
     poweredByStripeDesc: "Procesamiento de pagos",
     poweredByReactDesc: "Framework de interfaz",
     contact: "Contact",
+    navContact: "Contacto",
     helpFeedback: "Ayuda y comentarios",
     feedbackHint: "Informa de un problema, sugiere una función o solicita ayuda por correo electrónico.",
     allRightsReserved: "Todos los derechos reservados.",

@@ -1,4 +1,4 @@
-import { EMERGENCY_KEY, LEGACY_KEY, LEGACY_LIMIT_BYTES, type EditorDraftState } from './format';
+import { EMERGENCY_KEY, LEGACY_KEY, LEGACY_LIMIT_BYTES, type EditorDraftState, type LocalEditorDraftState } from './format';
 import { isDraftState } from './validation';
 
 export function legacyDraft(): EditorDraftState | null {
@@ -11,8 +11,10 @@ export function legacyDraft(): EditorDraftState | null {
     throw new Error('LEGACY_DRAFT_INVALID');
   }
   if (!isDraftState(decoded)) throw new Error('LEGACY_DRAFT_INVALID');
+  const { work: _work, ...artwork } = decoded as LocalEditorDraftState;
+  void _work;
   return {
-    ...decoded,
+    ...artwork,
     decorations: { ...decoded.decorations, signatures: decoded.decorations.signatures ?? [] },
   };
 }
@@ -20,11 +22,11 @@ export function legacyDraft(): EditorDraftState | null {
 interface EmergencyDraft {
   version: 1;
   baseRevision: number;
-  scene: EditorDraftState;
+  scene: LocalEditorDraftState;
 }
 
 /** Synchronous, small metadata-only checkpoint for navigation during debounce. */
-export function checkpointEditorDraft(scene: EditorDraftState, baseRevision: number): void {
+export function checkpointEditorDraft(scene: LocalEditorDraftState, baseRevision: number): void {
   const urls = [scene.background.backgroundImage, ...scene.decorations.logos.map((item) => item.imageUrl)];
   if (urls.some((url) => url?.startsWith('blob:') || url?.startsWith('data:'))) return;
   try {
@@ -38,7 +40,7 @@ export function checkpointEditorDraft(scene: EditorDraftState, baseRevision: num
   }
 }
 
-export function pendingEmergencyDraft(revision: number): EditorDraftState | null {
+export function pendingEmergencyDraft(revision: number): LocalEditorDraftState | null {
   let raw: string | null;
   try {
     raw = window.localStorage.getItem(EMERGENCY_KEY);
@@ -66,13 +68,15 @@ export function pendingEmergencyDraft(revision: number): EditorDraftState | null
   };
 }
 
-export function mirrorLegacyWithoutAssets(scene: EditorDraftState): void {
+export function mirrorLegacyWithoutAssets(scene: LocalEditorDraftState): void {
   // Preserve old versions' fast metadata recovery without writing broken blob
   // URLs or exceeding localStorage limits. IndexedDB is the authoritative copy.
   const urls = [scene.background.backgroundImage, ...scene.decorations.logos.map((logo) => logo.imageUrl)];
   if (urls.some((url) => url?.startsWith('blob:') || url?.startsWith('data:'))) return;
   try {
-    const serialized = JSON.stringify(scene);
+    const { work: _work, ...artwork } = scene;
+    void _work;
+    const serialized = JSON.stringify(artwork);
     if (new TextEncoder().encode(serialized).byteLength <= LEGACY_LIMIT_BYTES) {
       window.localStorage.setItem(LEGACY_KEY, serialized);
     }

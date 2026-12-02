@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { DEFAULT_STAMP_FONT } from '../fontOptions';
-import { getNaturalSealSeed } from '../naturalSealTexture';
+import { createDefaultEditorStamp } from '../editor/defaultDocument';
 import { getDefaultStampTextForLanguage } from '../stampDefaults';
 import { reconcileStampGlyphEdits } from '../sealGlyphEditing';
 import { DEFAULT_SIGNATURE_FONT } from '../signatureRendering';
@@ -35,36 +34,12 @@ export function useDecorationsConfig({
     positionY: 50,
   });
 
-  const createDefaultStamp = (): StampConfig => ({
-    text: getDefaultStampTextForLanguage(language),
-    // Only new stamps opt in; persisted stamps and built-in templates stay unchanged.
-    textureStyle: 'natural',
-    textureSeed: getNaturalSealSeed({ text: getDefaultStampTextForLanguage(language) }),
-    style: 'square',
-    // New Chinese text seals use real verified Xiaozhuan; existing drafts keep legacy mode.
-    mode: 'zhuwen',
-    compositionMode: 'whole',
-    compositionTightness: 70,
-    compositionVariant: 0,
-    colorScheme: 'outline',
-    inkColor: '#c82829',
-    weathering: 50,
-    positionX: 80,
-    positionY: 80,
-    size: Math.round(fontSize * 2.5),
-    textScale: 1,
-    textStrokeWidthPct: 2,
-    rotation: -8,
-    opacity: 0.82,
-    fontFamily: DEFAULT_STAMP_FONT,
-  });
-
   const [showBorder, setShowBorder] = useState(() => initialDraft?.showBorder ?? false);
   const [borderStyle, setBorderStyle] = useState<BorderStyle>(() => initialDraft?.borderStyle ?? 'double');
   const [borderColor, setBorderColor] = useState(() => initialDraft ? (initialDraft.borderColor ?? textColor) : DEFAULT_BORDER_COLOR);
   const [borderWidth, setBorderWidth] = useState(() => initialDraft?.borderWidth ?? 4);
   const [showStamp, setShowStamp] = useState(() => initialDraft?.showStamp ?? false);
-  const [stamp, setStamp] = useState<StampConfig>(() => initialDraft?.stamp ?? createDefaultStamp());
+  const [stamp, setStamp] = useState<StampConfig>(() => initialDraft?.stamp ?? createDefaultEditorStamp(language, fontSize));
   const [poemPosition, setPoemPosition] = useState<PositionedElement>(() => initialDraft?.poemPosition ?? createDefaultPoemPosition());
   const [initialLayers] = useState(() => normalizeDecorationLayers(
     initialDraft?.customTexts ?? [], initialDraft?.logos ?? [],

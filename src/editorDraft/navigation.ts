@@ -1,4 +1,4 @@
-import type { EditorDraftState, LoadedEditorDraft } from './format';
+import type { LocalEditorDraftState, LoadedEditorDraft } from './format';
 import { adoptEditorAssetReferences, pinSaveAssets, pruneUnusedAssets, sceneAssetUrls } from './assetRegistry';
 
 /**
@@ -8,7 +8,7 @@ import { adoptEditorAssetReferences, pinSaveAssets, pruneUnusedAssets, sceneAsse
  */
 interface DetachedNavigationDraft {
   id: number;
-  scene: EditorDraftState;
+  scene: LocalEditorDraftState;
   baseRevision: number;
   release: () => void;
   flush: Promise<void> | null;
@@ -33,7 +33,7 @@ function forgetDetachedNavigationDraft(id: number): void {
   old.release();
 }
 
-export function retainDraftForNavigation(scene: EditorDraftState, baseRevision: number): number {
+export function retainDraftForNavigation(scene: LocalEditorDraftState, baseRevision: number): number {
   // Acquire the new binary lease *before* releasing an older one.
   const release = pinSaveAssets(scene);
   const previous = detachedNavigationDraft;

@@ -12,7 +12,7 @@ interface CloudCopy {
 // Route-local copy is loaded only by the signed-in cloud editor, not guests.
 export const cloudProjectCopy: Record<Language, CloudCopy> = {
   en: {
-    heading: 'Cloud projects', description: 'Explicitly save your editable artwork and images to your private account. Signing in does not upload drafts. Local copies remain in this browser. After leaving the editor, reopen a cloud project before updating it.',
+    heading: 'Cloud projects', description: "Save your editable artwork privately. Signing in does not upload drafts. The editor remembers the saved work.",
     name: 'Project name', untitled: 'Untitled project', save: 'Save to cloud', update: 'Save changes', copy: 'Save as copy',
     retry: 'Retry exact save', list: 'Load cloud projects', empty: 'No cloud projects yet.', open: 'Open', close: 'Close',
     active: 'Editing cloud project', working: 'Working…', saved: 'Saved to cloud.', earlier: 'Earlier snapshot saved. Current edits have not been saved to cloud.',
@@ -31,7 +31,7 @@ export const cloudProjectCopy: Record<Language, CloudCopy> = {
     changed: 'The editor changed while opening the project. Your current work was kept. Try opening again.',
   },
   'zh-CN': {
-    heading: '云端作品', description: '主动将可编辑作品和图片保存到私人账户。登录不会自动上传草稿。本地副本仍保留在当前浏览器。离开编辑器后，请重新打开云端作品再更新。',
+    heading: '云端作品', description: "将可编辑作品保存到私人账户。登录不会自动上传草稿。编辑器会记住已保存的作品。",
     name: '作品名称', untitled: '未命名作品', save: '保存到云端', update: '保存修改', copy: '另存为副本',
     retry: '重试同一次保存', list: '加载云端作品', empty: '还没有云端作品。', open: '打开', close: '关闭',
     active: '正在编辑云端作品', working: '处理中…', saved: '已保存到云端。', earlier: '较早的快照已保存，当前修改尚未保存到云端。',
@@ -47,7 +47,7 @@ export const cloudProjectCopy: Record<Language, CloudCopy> = {
     changed: '打开期间编辑内容发生变化，已保留当前作品，请重新打开。',
   },
   'zh-TW': {
-    heading: '雲端作品', description: '主動將可編輯作品和圖片儲存到私人帳戶。登入不會自動上傳草稿。本機副本仍保留在目前瀏覽器。離開編輯器後，請重新開啟雲端作品再更新。',
+    heading: '雲端作品', description: "將可編輯作品儲存到私人帳戶。登入不會自動上傳草稿。編輯器會記住已儲存的作品。",
     name: '作品名稱', untitled: '未命名作品', save: '儲存到雲端', update: '儲存修改', copy: '另存副本',
     retry: '重試同一次儲存', list: '載入雲端作品', empty: '尚無雲端作品。', open: '開啟', close: '關閉',
     active: '正在編輯雲端作品', working: '處理中…', saved: '已儲存到雲端。', earlier: '較早的快照已儲存，目前修改尚未儲存到雲端。',
@@ -63,7 +63,7 @@ export const cloudProjectCopy: Record<Language, CloudCopy> = {
     changed: '開啟期間編輯內容發生變化，已保留目前作品，請重新開啟。',
   },
   ja: {
-    heading: 'クラウド作品', description: '編集可能な作品と画像を明示的に個人アカウントへ保存します。ログイン時の自動アップロードはありません。ローカルのコピーはこのブラウザーに残ります。編集画面を離れた後は、作品を開き直して更新してください。',
+    heading: 'クラウド作品', description: "編集可能な作品を個人アカウントに保存します。ログインだけでは下書きをアップロードしません。保存した作品を記憶します。",
     name: '作品名', untitled: '無題の作品', save: 'クラウドに保存', update: '変更を保存', copy: 'コピーとして保存',
     retry: '同じ保存を再試行', list: 'クラウド作品を読み込む', empty: 'クラウド作品はまだありません。', open: '開く', close: '閉じる',
     active: 'クラウド作品を編集中', working: '処理中…', saved: 'クラウドに保存しました。', earlier: '以前のスナップショットを保存しました。現在の変更は未保存です。',
@@ -79,7 +79,7 @@ export const cloudProjectCopy: Record<Language, CloudCopy> = {
     changed: '読み込み中に編集内容が変わりました。現在の作品を保持しました。もう一度開いてください。',
   },
   ko: {
-    heading: '클라우드 작품', description: '편집 가능한 작품과 이미지를 개인 계정에 직접 저장합니다. 로그인만으로 초안이 업로드되지는 않습니다. 로컬 사본은 이 브라우저에 남습니다. 편집기를 나간 뒤에는 클라우드 작품을 다시 열어 수정하세요.',
+    heading: '클라우드 작품', description: "편집 가능한 작품을 개인 계정에 저장합니다. 로그인만으로 초안을 업로드하지 않습니다. 저장된 작품을 기억합니다.",
     name: '작품 이름', untitled: '제목 없는 작품', save: '클라우드에 저장', update: '변경 사항 저장', copy: '사본으로 저장',
     retry: '동일한 저장 다시 시도', list: '클라우드 작품 불러오기', empty: '클라우드 작품이 없습니다.', open: '열기', close: '닫기',
     active: '클라우드 작품 편집 중', working: '처리 중…', saved: '클라우드에 저장했습니다.', earlier: '이전 스냅샷을 저장했습니다. 현재 변경 사항은 저장되지 않았습니다.',
@@ -95,7 +95,7 @@ export const cloudProjectCopy: Record<Language, CloudCopy> = {
     changed: '여는 동안 편집 내용이 바뀌었습니다. 현재 작품을 유지했습니다. 다시 열어 주세요.',
   },
   es: {
-    heading: 'Proyectos en la nube', description: 'Guarda explícitamente tu obra editable y sus imágenes en tu cuenta privada. Iniciar sesión no sube borradores. Las copias locales permanecen en este navegador. Al volver al editor, abre un proyecto de la nube antes de actualizarlo.',
+    heading: 'Proyectos en la nube', description: "Guarda la obra editable en tu cuenta privada. Iniciar sesión no sube borradores. El editor recuerda la obra guardada.",
     name: 'Nombre del proyecto', untitled: 'Sin título', save: 'Guardar en la nube', update: 'Guardar cambios', copy: 'Guardar una copia',
     retry: 'Reintentar el mismo guardado', list: 'Cargar proyectos', empty: 'Todavía no hay proyectos en la nube.', open: 'Abrir', close: 'Cerrar',
     active: 'Editando proyecto en la nube', working: 'Procesando…', saved: 'Guardado en la nube.', earlier: 'Se guardó una versión anterior. Los cambios actuales no se han guardado.',
@@ -111,7 +111,7 @@ export const cloudProjectCopy: Record<Language, CloudCopy> = {
     changed: 'La obra cambió durante la apertura. Se conservó la obra actual. Inténtalo de nuevo.',
   },
   fr: {
-    heading: 'Projets dans le cloud', description: 'Enregistrez explicitement votre œuvre modifiable et ses images dans votre compte privé. La connexion ne téléverse pas les brouillons. Les copies locales restent dans ce navigateur. Rouvrez un projet du cloud avant de le modifier après avoir quitté l’éditeur.',
+    heading: 'Projets dans le cloud', description: "Enregistrez l’œuvre modifiable dans votre compte privé. La connexion ne téléverse pas les brouillons. L’éditeur mémorise l’œuvre enregistrée.",
     name: 'Nom du projet', untitled: 'Sans titre', save: 'Enregistrer dans le cloud', update: 'Enregistrer les modifications', copy: 'Enregistrer une copie',
     retry: 'Réessayer le même enregistrement', list: 'Charger les projets', empty: 'Aucun projet dans le cloud.', open: 'Ouvrir', close: 'Fermer',
     active: 'Modification du projet cloud', working: 'Traitement…', saved: 'Enregistré dans le cloud.', earlier: 'Une version précédente a été enregistrée. Les modifications actuelles ne le sont pas.',
@@ -127,7 +127,7 @@ export const cloudProjectCopy: Record<Language, CloudCopy> = {
     changed: 'L’œuvre a changé pendant l’ouverture. Votre travail est conservé. Réessayez.',
   },
   de: {
-    heading: 'Cloud-Projekte', description: 'Speichern Sie Ihr bearbeitbares Werk und seine Bilder ausdrücklich in Ihrem privaten Konto. Die Anmeldung lädt keine Entwürfe hoch. Lokale Kopien bleiben in diesem Browser. Öffnen Sie nach dem Verlassen des Editors ein Cloud-Projekt erneut, bevor Sie es aktualisieren.',
+    heading: 'Cloud-Projekte', description: "Speichere das bearbeitbare Werk im privaten Konto. Die Anmeldung lädt keine Entwürfe hoch. Der Editor merkt sich das gespeicherte Werk.",
     name: 'Projektname', untitled: 'Unbenanntes Projekt', save: 'In Cloud speichern', update: 'Änderungen speichern', copy: 'Als Kopie speichern',
     retry: 'Gleichen Speichervorgang wiederholen', list: 'Cloud-Projekte laden', empty: 'Noch keine Cloud-Projekte.', open: 'Öffnen', close: 'Schließen',
     active: 'Cloud-Projekt wird bearbeitet', working: 'Wird verarbeitet…', saved: 'In der Cloud gespeichert.', earlier: 'Ein früherer Stand wurde gespeichert. Aktuelle Änderungen sind nicht in der Cloud gespeichert.',

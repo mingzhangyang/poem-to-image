@@ -22,12 +22,13 @@ export function PreviewToolbar({
     <>
       {hasSelectedElement && (
         <button type="button" onClick={onEditSelected}
-          className="absolute z-20 right-4 top-[calc(4.5rem+env(safe-area-inset-top))] app-button-secondary min-h-11 px-4 text-sm lg:hidden">
+          className="absolute z-20 right-4 top-[calc(8rem+env(safe-area-inset-top))] app-button-secondary min-h-11 px-4 text-sm lg:hidden">
           {t('editSelectedElement')}
         </button>
       )}
 
-      <div className="flex absolute left-[calc(1rem+env(safe-area-inset-left))] top-[calc(1rem+env(safe-area-inset-top))] z-20 items-center gap-1 app-floating-surface px-1.5 py-1 text-xs text-(--app-accent-700) lg:left-6 lg:top-6">
+      <div className="absolute left-[calc(1rem+env(safe-area-inset-left))] right-[calc(1rem+env(safe-area-inset-right))] top-[calc(1rem+env(safe-area-inset-top))] z-20 flex flex-wrap items-start justify-between gap-2 lg:left-6 lg:right-6 lg:top-6">
+      <div className="flex items-center gap-1 app-floating-surface px-1.5 py-1 text-xs text-(--app-accent-700)">
         <button
           type="button"
           onClick={onUndo}
@@ -48,10 +49,13 @@ export function PreviewToolbar({
         >
           <Redo2 size={16} />
         </button>
-        {cloudAction}
       </div>
 
-      <div className="flex absolute right-[calc(1rem+env(safe-area-inset-right))] top-[calc(1rem+env(safe-area-inset-top))] z-20 items-center gap-0.5 app-floating-surface px-1.5 py-1 text-xs text-(--app-accent-700) lg:right-6 lg:top-6">
+      <div className="order-3 flex w-full justify-center 2xl:order-2 2xl:w-auto">
+        <div className="flex max-w-full items-center gap-1 app-floating-surface px-1.5 py-1">{cloudAction}</div>
+      </div>
+
+      <div className="order-2 flex items-center gap-0.5 app-floating-surface px-1.5 py-1 text-xs text-(--app-accent-700) 2xl:order-3">
         <button
           type="button"
           onClick={() => onPreviewZoomChange(clamp(previewZoom - ZOOM_STEP, ZOOM_MIN, ZOOM_MAX))}
@@ -95,6 +99,7 @@ export function PreviewToolbar({
         >
           <Maximize2 size={14} />
         </button>
+      </div>
       </div>
     </>
   );

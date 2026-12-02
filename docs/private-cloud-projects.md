@@ -136,24 +136,36 @@ schema consistency and route/binding checks also cover the new tables and
 private endpoints. Run npm run verify and verify the actual bucket setting
 before release. No production provisioning is performed by this code change.
 
-## R2-B editor contract
+## Editor contract — direct New and Save
 
-- Signed-in preview toolbar cloud icon opens a lazy-loaded native dialog. No
-  project request occurs on sign-in, typing, local autosave or opening the
-  dialog itself. Save and load-list requests require explicit user action.
+- The preview toolbar exposes New and Save work to all users. Save opens
+  sign-in for guests; sign-in alone never uploads. Signed-in Save creates a
+  private work named from the poem title (or localized Untitled), then Save
+  changes updates that work. Saved means the current scene matches the last
+  acknowledged cloud snapshot, not merely a successful local autosave.
+  Normal saves do not open a dialog. Open and management stay in Library.
+- New clears the content, layers, styles and canvas to the defaults, removes
+  the local cloud target, invalidates pending artwork mutations and resets
+  history. Unmodified example/blank and confirmed clean works need no prompt.
+  Dirty or uncertain work offers Save and start new, discard, or cancel.
+  Save and start new only resets after acknowledgment of the current scene.
+  Export and public sharing are separate actions, not editable-work saves.
 - Serialize the canonical EditorDocument with prepareStoredScene and pin its
   image assets through the existing registry. Preserve original raw raster
   bytes, including dormant backgrounds and uploaded logos; optional 384 px
   preview uses the existing export renderer, is bounded/best-effort, and never
   displaces original document assets. Unsupported uploaded formats or excess
   sizes produce an explicit error; they are not silently stripped/resized.
-- The current cloud ID/revision and exact bytes of an unconfirmed save live
-  only for this mounted editor/account lifetime. Close/reopen the dialog to
-  retry the same request; never auto-rebase. An explicit copy creates a new
-  UUID, and opening a listed version requires confirmation. On navigating or
-  reloading, association is intentionally lost: reopen a cloud project before
-  updating it; inspect the list before creating another after an uncertain
-  save. No server-side or local background sync/outbox in this stage.
+- The account-scoped cloud ID, base revision, title and clean flag live in
+  the local IndexedDB draft transaction; metadata is excluded from cloud
+  bundles and the legacy artwork mirror. Before every PUT, the target and
+  uncertainty are durably recorded, even when undo returns to the previous
+  acknowledged scene. Reloading or navigating retains the target; another account
+  cannot use it. Exact bytes of an uncertain request are retried within the
+  mounted account session. After reload the same ID/base revision is used;
+  if exact replay is impossible, a conflict requires explicit Library
+  inspection or Save as copy. Never auto-rebase or silently create duplicates.
+  No automatic cloud sync or background uploads.
 - Opening downloads one exact revision with bounded bytes, validates the
   document and decodes all required raster assets before applying the existing
   restore command. Failed, cancelled or late responses leave the current
@@ -163,10 +175,16 @@ before release. No production provisioning is performed by this code change.
   confirmation, resets undo/redo at the new-project boundary, and invalidates
   pending background and logo changes. No automatic account-scoping or erasure
   of the existing browser-local draft on sign-out.
-- No cloud-history browser or deletion management in this dialog. R2-C manages
-  deletion in Library; historical revisions remain R3 scope.
-  Privacy disclosure includes the explicitly stored project content in the
-  policy's three supported languages; the dialog has eight-language copy.
+- History and deletion remain in Library. Historical opens stay detached
+  local copies until explicitly saved. An account/project-scoped local deletion
+  marker guards the matching draft before DELETE and detaches its binding on
+  acknowledgement, without deleting the scene or assets. It remains protected
+  by New and a subsequent Save creates a fresh project ID. A mounted editor
+  reconciles the durable marker on cross-tab notifications and focus/visibility
+  changes. Before any clean-work New (including Save and start new), it reads
+  the marker again and requires confirmation if validation fails or the work
+  changes, even if a notification was missed. The controls and exceptional
+  confirmation/error dialogs support all eight app languages.
 
 ## R2-C Library and account contract
 

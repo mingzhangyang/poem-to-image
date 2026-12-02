@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useAppAuth } from '../context/auth';
 import { getPlainPoemText, isSamePoemContent } from '../poemContent';
 import { normalizePoemLayerStyle } from '../poemStyle';
 import type { Language } from '../translations';
 import { DEFAULT_CANVAS_PRESET_ID, getCanvasSizePresetById } from '../canvasPresets';
 import { createEditorDocument, createEditorExportScene, type EditorDocument } from '../editorDocument';
-import type { EditorDraftState } from '../editorDraftStore';
+import type { LocalEditorDraftState } from '../editorDraftStore';
+import { checkCurrentDraftWorkDeletion, readDraftWorkBinding, type DraftProjectTarget } from '../editorDraft/workBinding';
+import { readCloudProjectDeletion, subscribeCloudProjectDeletionChanges } from '../editorDraft/database';
+import { createDefaultEditorDocument } from '../editor/defaultDocument';
 import { DEFAULT_POEMS } from '../defaultPoems';
 import { isStampSupportedForEditor } from '../stampDefaults';
 import { isSealMotifId } from '../sealMotifs';
@@ -21,7 +25,7 @@ import { useEditorHistory } from './useEditorHistory';
 import { useEditorPersistence } from './useEditorPersistence';
 import { usePoemAutofill } from './usePoemAutofill';
 import type { ShowPanel } from './useSidebarNavigation';
-import { useStructuralMemo } from './useStructuralMemo';
+import { isDeepEqual, useStructuralMemo } from './useStructuralMemo';
 import { useTemplateManager } from './useTemplateManager';
 import { useTypographyConfig } from './useTypographyConfig';
 
@@ -38,7 +42,7 @@ function normalizeCanvasSize(value: number | undefined, fallback: number) {
 }
 
 export interface EditorSessionInitialState {
-  initialState: EditorDraftState | null;
+  initialState: LocalEditorDraftState | null;
   initialRevision: number;
   promoteInitial: boolean;
 }
@@ -178,12 +182,57 @@ export function useEditorSession(
     stampSupported,
   }));
 
+  const documentRef = useRef(editorDocument);
+  documentRef.current = editorDocument;
+  const pristineRef = useRef<EditorDocument | null>(initialState ? null : editorDocument);
+  const [workState, setWorkState] = useState<{ target: DraftProjectTarget | null; saved: EditorDocument | null }>(() => {
+    const binding = readDraftWorkBinding(initialState?.work);
+    return { target: binding, saved: binding?.clean ? editorDocument : null };
+  });
+  const workBinding = useStructuralMemo(workState.target ? {
+    ...workState.target,
+    clean: !workState.target.uncertain && !workState.target.deleted
+      && workState.target.revision > 0 && workState.saved !== null && isDeepEqual(workState.saved, editorDocument),
+  } : null);
+  // A separate Library tab may delete this target without changing the
+  // current scene revision. Reconcile even while this editor stays mounted.
+  const workBindingRef = useRef(workBinding);
+  workBindingRef.current = workBinding;
+  const workMountedRef = useRef(true);
+  useEffect(() => {
+    workMountedRef.current = true;
+    return () => { workMountedRef.current = false; };
+  }, []);
+  const reconcileCloudWork = useCallback((target: DraftProjectTarget) => checkCurrentDraftWorkDeletion(
+    target,
+    () => workMountedRef.current ? workBindingRef.current : null,
+    readCloudProjectDeletion,
+    binding => flushSync(() => setWorkState({ target: binding, saved: null })),
+  ), []);
+  useEffect(() => {
+    if (!workBinding || workBinding.deleted) return;
+    const refresh = () => { void reconcileCloudWork(workBinding); };
+    const unsubscribe = subscribeCloudProjectDeletionChanges(refresh);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    // Covers the gap between load, save acknowledgement and subscription.
+    refresh();
+    return () => {
+      unsubscribe();
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [workBinding, reconcileCloudWork]);
+  // Scene and identity are persisted in the same optimistic IndexedDB write.
+  const localDocument = useStructuralMemo<LocalEditorDraftState>({
+    ...editorDocument, ...(workBinding ? { work: workBinding } : {}),
+  });
+  const isPristine = !workBinding && (
+    isDeepEqual(editorDocument, pristineRef.current)
+    || isDeepEqual(editorDocument, createDefaultEditorDocument(language))
+    || isDeepEqual(editorDocument, createDefaultEditorDocument(language, true))
+  );
   const [cloudResetRevision, setCloudResetRevision] = useState(0);
-  const restoreCloudDocument = useCallback((document: EditorDocument) => {
-    clearTemplateSelection();
-    editorCommands.restoreDocument(document);
-    setCloudResetRevision(revision => revision + 1);
-  }, [clearTemplateSelection, editorCommands.restoreDocument]);
   const { canUndo, canRedo, handleUndo, handleRedo } = useEditorHistory({
     document: editorDocument,
     discreteRevision: backgroundSelectionRevision,
@@ -191,11 +240,29 @@ export function useEditorSession(
     restoreDocument: editorCommands.restoreDocument,
   });
 
-  const { saveError, retrySave } = useEditorPersistence({
-    document: editorDocument,
+  const { saveError, retrySave, flushCurrent } = useEditorPersistence({
+    document: localDocument,
     initialRevision,
     promoteInitial,
   });
+
+  const bindCloudWork = useCallback((target: DraftProjectTarget, saved: EditorDocument | null) => {
+    flushSync(() => setWorkState({ target, saved }));
+    return flushCurrent();
+  }, [flushCurrent]);
+
+  const restoreCloudDocument = useCallback((document: EditorDocument, target: DraftProjectTarget | null, fresh = false) => {
+    flushSync(() => {
+      clearTemplateSelection();
+      editorCommands.restoreDocument(document);
+      setCloudResetRevision(revision => revision + 1);
+      setWorkState({ target, saved: null });
+    });
+    // Older compatible snapshots may normalize defaults during restore.
+    if (target) flushSync(() => setWorkState({ target, saved: documentRef.current }));
+    pristineRef.current = fresh ? documentRef.current : null;
+    return flushCurrent();
+  }, [clearTemplateSelection, editorCommands.restoreDocument, flushCurrent]);
 
   return {
     language, t, handleLanguageChange, poem, setPoem, poemStyle, setPoemStyle,
@@ -203,6 +270,7 @@ export function useEditorSession(
     background, typography, decorations, editorCommands,
     customTemplates, handleApplyTemplate, handleApplyCustomTemplate, customTemplateSaveForm,
     stampSupported, editorDocument, exportScene, restoreCloudDocument, canUndo, canRedo, handleUndo, handleRedo,
+    workBinding, bindCloudWork, reconcileCloudWork, isPristine,
     saveError, retrySave, balance, isLoadingBalance,
   };
 }
