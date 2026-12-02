@@ -159,7 +159,10 @@ operations are authorized by this document.
 
 ## R3-E1-A additional release gates
 
-- [ ] Confirm migration 0017 and deployed budget-aware Worker, drain older writers.
+- [ ] Block private PUT/restore at ingress and drain older writers before 0017.
+  Confirm the migration and budget-aware Worker with `RETURNING id` reservation
+  handling before reopening writes; preserve GET and DELETE. Rehearse rollback
+  with the write gate maintained.
 - [ ] Verify the three private site caps and independent pause in the Dashboard;
   Git contains no production caps. Verify migration-day daily warm-up.
 - [ ] Complete a quiesced R2 baseline verification and independent D1 ledger

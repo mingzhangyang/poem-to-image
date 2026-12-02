@@ -175,8 +175,11 @@ export async function reserveSnapshot(db: D1Database, c: ProjectCandidate, budge
     WHERE ${SAVE_ALLOWED} AND ${sourceAllowed('?9')}
       AND NOT EXISTS (SELECT 1 FROM private_project_objects WHERE user_id = ?1 AND state IN ('pending', 'garbage'))
       ${admission.sql}
-  `).bind(c.userId, c.projectId, c.baseRevision, c.byteSize, c.objectId, c.title, c.digest, JSON.stringify(c.assetIndex), c.sourceRevision ?? null, ...admission.bindings).run();
-  return result.meta.changes === 1;
+    RETURNING id
+  `).bind(c.userId, c.projectId, c.baseRevision, c.byteSize, c.objectId, c.title, c.digest, JSON.stringify(c.assetIndex), c.sourceRevision ?? null, ...admission.bindings).first<{ id: string }>();
+  // D1 meta.changes includes ledger trigger writes. Only the row returned
+  // by the atomic reservation proves this specific snapshot was admitted.
+  return result?.id === c.objectId;
 }
 
 export async function commitSnapshot(db: D1Database, c: ProjectCandidate): Promise<boolean> {

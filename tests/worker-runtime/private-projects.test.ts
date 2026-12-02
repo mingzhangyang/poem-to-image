@@ -186,9 +186,9 @@ describe('private projects against D1 and R2', () => {
         if (!sql.includes('INSERT INTO private_project_objects')) return statement;
         return { bind(...values: unknown[]) {
           const bound = statement.bind(...values);
-          return { async run() {
-            const result = await bound.run();
-            expect(result.meta.changes).toBe(0);
+          return { async first<T>() {
+            const result = await bound.first<T>();
+            expect(result).toBeNull();
             expect(await commitSnapshot(env.DB, winner)).toBe(true);
             expect(await cleanupProjectGarbage(env.DB, env.PRIVATE_PROJECTS, A)).toBe(1);
             return result;
@@ -446,6 +446,25 @@ describe('private projects against D1 and R2', () => {
 });
 
 describe('private site budgets', () => {
+  it('reports admission from the inserted row despite ledger trigger writes', async () => {
+    const admitted = candidate(crypto.randomUUID(), 60);
+    expect(await reserveSnapshot(env.DB, admitted)).toBe(true);
+    const pending = await env.DB.prepare('SELECT state FROM private_project_objects WHERE id = ?')
+      .bind(admitted.objectId).first<{ state: string }>();
+    expect(pending).toMatchObject({ state: 'pending' });
+    expect(await readPrivateBudgetUsage(env.DB)).toMatchObject({
+      tracked_bytes: 60, write_attempts: 1, write_bytes: 60,
+    });
+
+    const blocked = candidate(crypto.randomUUID(), 40);
+    expect(await reserveSnapshot(env.DB, blocked)).toBe(false);
+    expect(await env.DB.prepare('SELECT id FROM private_project_objects WHERE id = ?')
+      .bind(blocked.objectId).first()).toBeNull();
+    expect(await readPrivateBudgetUsage(env.DB)).toMatchObject({
+      tracked_bytes: 60, write_attempts: 1, write_bytes: 60,
+    });
+    expect(await commitSnapshot(env.DB, admitted)).toBe(true);
+  });
   it('charges only admitted attempts atomically across owners, including failed uploads', async () => {
     const budget = readPrivateBudgets({ PRIVATE_PROJECT_DAILY_WRITE_LIMIT: '1', PRIVATE_PROJECT_DAILY_WRITE_BYTES: '100' });
     const a = candidate(crypto.randomUUID(), 60);

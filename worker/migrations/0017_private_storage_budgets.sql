@@ -1,4 +1,4 @@
--- R3-E1-A: additive accounting, compatible with the R3-A/D writer.
+-- R3-E1-A: additive accounting; old writers must be quiesced before installation.
 -- The initial D1 scan is not evidence of actual R2 occupancy.
 CREATE TABLE IF NOT EXISTS private_storage_budget (
   id INTEGER PRIMARY KEY CHECK (id = 1),

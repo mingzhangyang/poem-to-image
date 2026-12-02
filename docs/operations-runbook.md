@@ -366,15 +366,19 @@ configuration; Dashboard settings must be checked by the owner. No
 production limits are proposed or configured by this PR.
 
 **Deployment order:** Review staging and CI; back up D1; verify the existing
-R3-D/0014 compatibility gates, then apply additive 0017 and deploy the new
-Worker. Old history-aware workers continue to write with the same SQL and
-are accounted for by triggers, but cannot enforce the new admission caps.
-Do not rely on a cap or pause until the old writers/in-flight PUTs have
-drained. Keep caps unset during the migration rollout. If rollback is needed,
-leave 0017 and the R2 bucket intact; a pre-E1 writer bypasses these caps, so
-quiesce private PUT and history restore routes at ingress before reverting
-to it, while preserving GET and DELETE, or roll forward. Never roll back to
-pre-history writers or reverse migrations to fix capacity.
+R3-D/0014 compatibility gates. Before applying additive 0017, block new private
+PUT and history restore requests at ingress and drain old writers/in-flight
+PUTs. Although their INSERT columns are unchanged, the new triggers increase
+D1's change count: pre-E1 workers using `meta.changes === 1` can incorrectly
+report a conflict after admitting a reservation. They also bypass site caps.
+Keep the ingress write gate in place while applying 0017 and deploying the
+budget-aware Worker, with caps unset. Verify that only the new Worker receives
+writes and that reservations use `RETURNING id` before reopening writes.
+Preserve reads and deletion. If rollback is needed, leave 0017 and the R2
+bucket intact; keep or reestablish the ingress write gate and drain in-flight
+writes before reverting to a pre-E1 Worker, or roll forward. Do not reopen
+private writes on that Worker while 0017 triggers are active. Never roll back
+to pre-history writers or reverse migrations to fix capacity.
 
 **Physical readiness:** tracked bytes are not a proof of actual R2 capacity.
 The hourly job advances at most one 1,000-object LIST page of the entire
