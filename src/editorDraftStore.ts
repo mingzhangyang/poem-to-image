@@ -22,7 +22,7 @@ export { checkpointEditorDraft } from './editorDraft/recovery';
 async function reconcileDeletedWork(scene: LocalEditorDraftState): Promise<LocalEditorDraftState> {
   const binding = readDraftWorkBinding(scene.work);
   if (!binding || binding.deleted) return scene;
-  let work = binding;
+  let work: ReturnType<typeof reconcileDraftWorkDeletion>;
   try {
     const marker = await readCloudProjectDeletion(binding.accountId, binding.id);
     work = reconcileDraftWorkDeletion(binding, marker);
