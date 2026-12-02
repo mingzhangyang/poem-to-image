@@ -11,6 +11,17 @@ that case only nonempty groups are rendered.
 
 ## Controls
 
+Controls are now in Typography → Body, not Global. Character spacing
+(up/down) and line spacing (left/right) are independent. Custom text has its
+own spacing in Elements. Old stored values remain fallbacks; editing an
+explicit spacing does not change the other writing mode or section gaps.
+Horizontal section overrides leave legacy line-height and letter-spacing
+metrics intact for vertical cells and sideways runs. Custom text lineHeight
+and letterSpacing are horizontal-only; vertical text retains the card's
+legacy defaults unless an explicit vertical gap is set. Single-block layouts
+with an explicit vertical character gap include actual painted ink extents
+in their reported height, including negative gaps.
+
 - Vertical blocks: 1–4, default 1.
 - Block gap: 0–200 canvas pixels, default 32; independent of the vertical line
   gap. The gap is measured between logical/painted block bounds so a compact

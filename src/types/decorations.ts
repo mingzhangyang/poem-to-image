@@ -22,6 +22,12 @@ export type StampStyle = 'square' | 'round' | 'brush' | 'rect-vertical' | 'rect-
 export type SignatureFlourish = 'none' | 'swoosh' | 'double' | 'loop' | 'strike' | 'wave' | 'underline';
 
 export interface CustomText {
+  /** Horizontal-only spacing overrides; missing values retain legacy card defaults. */
+  lineHeight?: number;
+  letterSpacing?: number;
+  /** Vertical-only spacing; sideways runs retain the legacy card letter spacing. */
+  verticalCharacterGap?: number;
+  verticalLineGap?: number;
   /** Optional per-box override; missing retains the card-wide font. */
   fontFamily?: string;
   id: string;

@@ -1,4 +1,5 @@
 import { isSealMotifId } from '../sealMotifs';
+import { POEM_SPACING_FIELDS } from '../typographySpacing';
 import { isValidStampGlyphEditList } from '../sealGlyphEditing';
 import { ASSET_PREFIX, type EditorDraftState, type StoredDraft } from './format';
 
@@ -54,6 +55,7 @@ export function isDraftState(value: unknown): value is EditorDraftState {
     || !optionalField(poemStyle, 'bodyScale', 'number')
     || !optionalField(poemStyle, 'bodyVerticalBlocks', 'number')
     || !optionalField(poemStyle, 'bodyVerticalBlockGap', 'number')
+    || !POEM_SPACING_FIELDS.every(field => optionalField(poemStyle, field, 'number'))
     || !['titleFontWeight', 'bodyFontWeight', 'authorFontWeight', 'sourceFontWeight']
       .every((field) => isOptionalLayerWeight(poemStyle[field]))) return false;
   if (!hasFields(value, [], ['canvasWidth', 'canvasHeight'])
@@ -113,7 +115,7 @@ export function isDraftState(value: unknown): value is EditorDraftState {
     || !optionalField(position, 'boxWidth', 'number')) return false;
   if (!decorations.customTexts.every((item: unknown) => hasFields(item, ['id', 'text', 'color', 'writingMode'],
     ['fontSize', 'rotation', 'positionX', 'positionY'])
-    && ['zIndex', 'exportLeft', 'exportTop', 'boxWidth'].every((key) => optionalField(item, key, 'number')))) return false;
+    && ['zIndex', 'exportLeft', 'exportTop', 'boxWidth', 'lineHeight', 'letterSpacing', 'verticalCharacterGap', 'verticalLineGap'].every((key) => optionalField(item, key, 'number')))) return false;
   if (!decorations.logos.every((item: unknown) => hasFields(item, ['id', 'imageUrl'],
     ['positionX', 'positionY', 'size', 'rotation', 'opacity'])
     && hasValidAssetReference(item.imageUrl)

@@ -36,22 +36,18 @@ test('Xunyang background preserves canvas size and independently edited vertical
   if (isMobile) await page.locator('#mobile-controls-drawer').getByRole('button', { name: 'Close controls' }).click();
   await openPanel(page, 'Typography');
   await page.getByRole('button', { name: 'Vertical', exact: true }).click();
-  const pitch = page.getByRole('slider', { name: /Body vertical character pitch/ });
-  if (!await pitch.isVisible()) {
-    const layout = isMobile
-      ? page.locator('#mobile-controls-drawer').getByRole('button', { name: /^Layout/ })
-      : page.getByRole('button', { name: /^Layout/ });
-    await layout.click();
-  }
+  const pitch = page.getByRole('slider', { name: 'Character spacing (up/down)', exact: true });
+  await expect(pitch).toHaveCount(0);
+  await page.getByRole('group', { name: 'Typography', exact: true }).getByRole('button', { name: 'Body', exact: true }).click();
   await expect(pitch).toBeVisible();
-  await pitch.fill('1');
+  await pitch.fill('0');
   const glyph = page.locator('svg[data-vertical-text-layout="true"] text[data-original-char="阳"]');
   await expect(glyph).toHaveCount(1);
   const before = await glyph.getAttribute('transform');
-  await pitch.fill('1.5');
+  await pitch.fill('50');
   await expect(glyph).not.toHaveAttribute('transform', before!);
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('inkpoem.editor-state.v1') || 'null')?.poemStyle?.bodyLineHeight)).toBe(1.5);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('inkpoem.editor-state.v1') || 'null')?.poemStyle?.bodyVerticalCharacterGap)).toBe(50);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('[data-export-layer="background"]').first()).toHaveCSS('background-image', /xunyang-autumn-moon\.webp/);
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('inkpoem.editor-state.v1') || 'null')?.poemStyle?.bodyLineHeight)).toBe(1.5);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('inkpoem.editor-state.v1') || 'null')?.poemStyle?.bodyVerticalCharacterGap)).toBe(50);
 });

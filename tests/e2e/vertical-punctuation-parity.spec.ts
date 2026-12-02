@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { openPanel } from './helpers/sidebarNavigation';
 
-type Point = { text: string; x: number; y: number };
+type Point = { text: string; x: number; y: number; upright: boolean };
 
 test('real-browser SVG preview and Canvas PNG export share punctuation positions', async ({ page }, testInfo) => {
   test.setTimeout(90_000);
@@ -21,10 +21,10 @@ test('real-browser SVG preview and Canvas PNG export share punctuation positions
     CanvasRenderingContext2D.prototype.fillText = function (
       text: string, x: number, y: number, maxWidth?: number,
     ) {
-      if (['床', '前', '光', '，'].includes(text)) {
+      if (['床', '前', '光', '，', '18'].includes(text)) {
         const matrix = this.getTransform();
         const point = new DOMPoint(x, y).matrixTransform(matrix);
-        recorded.push({ text, x: point.x, y: point.y });
+        recorded.push({ text, x: point.x, y: point.y, upright: Math.abs(matrix.b) < 0.001 && Math.abs(matrix.c) < 0.001 });
       }
       return maxWidth === undefined
         ? original.call(this, text, x, y)
@@ -35,7 +35,7 @@ test('real-browser SVG preview and Canvas PNG export share punctuation positions
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Open Editor' }).click();
   const editor = page.getByRole('dialog', { name: 'Poem Editor' });
-  await editor.getByPlaceholder('Title').fill('静夜思');
+  await editor.getByPlaceholder('Title').fill('十四行诗·第18首');
   await editor.getByPlaceholder('Enter your poem here...').fill(
     '床前明月光，\n疑是地上霜。\n举头望明月，\n低头思故乡。',
   );
@@ -54,7 +54,7 @@ test('real-browser SVG preview and Canvas PNG export share punctuation positions
       const x = Number(element.getAttribute('x'));
       const y = Number(element.getAttribute('y'));
       const point = new DOMPoint(x, y).matrixTransform(matrix);
-      return { text: element.dataset.originalChar ?? '', x: point.x, y: point.y };
+      return { text: element.dataset.originalChar ?? '', x: point.x, y: point.y, upright: Math.abs(matrix.b) < 0.001 && Math.abs(matrix.c) < 0.001 };
     });
   });
   for (const char of ['床', '前', '光', '，']) {
@@ -81,6 +81,8 @@ test('real-browser SVG preview and Canvas PNG export share punctuation positions
     expect(hit, 'missing glyph ' + text).toBeDefined();
     return hit!;
   };
+  expect(find(preview, '18').upright).toBe(true);
+  expect(find(painted, '18').upright).toBe(true);
   const firstPreview = find(preview, '床');
   const nextPreview = find(preview, '前');
   const firstPainted = find(painted, '床');

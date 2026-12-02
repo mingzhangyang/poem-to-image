@@ -1,5 +1,6 @@
 import { createStructuredPoemLayout, getStructuredPoemSectionSpecs } from '../poemContent';
 import { getFontWeight } from '../poemStyle';
+import { resolveCustomTextSpacing } from '../typographySpacing';
 import { ensureFontReady } from '../fontLoader';
 import { assertVerifiedSealGlyphs } from '../sealFontCoverage';
 import { getVerifiedSealFont } from '../sealFontSources';
@@ -175,9 +176,10 @@ function drawTextLayout(
     ctx.save();
     ctx.translate(offsetX + item.x, offsetY + item.y);
     if (item.rotation) ctx.rotate((item.rotation * Math.PI) / 180);
+    if (item.scaleX !== undefined && item.scaleX !== 1) ctx.scale(item.scaleX, 1);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
-    drawHorizontalLine(ctx, item.renderText, item.startX, item.baselineY, letterSpacing);
+    drawHorizontalLine(ctx, item.renderText, item.startX, item.baselineY, item.letterSpacing ?? letterSpacing);
     ctx.restore();
   });
 }
@@ -228,17 +230,15 @@ function drawCustomText(
   scene: CanvasExportScene,
   frameRect: Rect,
 ) {
-  const letterSpacing = scene.typography.letterSpacing;
+  const spacing = resolveCustomTextSpacing(customText, scene.typography);
   const { x: translateX, y: translateY } = positionToCanvasPoint(frameRect, customText);
   const layout = createTextLayout(
     {
       text: customText.text || ' ',
       writingMode: customText.writingMode,
       fontSize: customText.fontSize,
-      lineHeight: scene.typography.lineHeight,
-      letterSpacing,
+      ...spacing,
       columns: 1,
-      columnGap: 0,
       textAlign: 'left',
       wrapWidth:
         customText.boxWidth !== undefined
@@ -256,7 +256,7 @@ function drawCustomText(
   applyTextShadow(ctx, scene.typography);
   ctx.textAlign = layout.writingMode === 'vertical-rl' ? 'center' : 'left';
   ctx.textBaseline = layout.writingMode === 'vertical-rl' ? 'middle' : 'top';
-  drawTextLayout(ctx, layout, letterSpacing, -layout.width / 2, -layout.height / 2);
+  drawTextLayout(ctx, layout, spacing.letterSpacing, -layout.width / 2, -layout.height / 2);
   ctx.restore();
 }
 

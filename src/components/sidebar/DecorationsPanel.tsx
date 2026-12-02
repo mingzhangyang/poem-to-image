@@ -14,9 +14,10 @@ interface DecorationsPanelProps {
   t: TranslateFn;
   decorations: DecorationsSectionProps;
   cardFontFamily: string;
+  legacySpacing: { lineHeight: number; letterSpacing: number };
 }
 
-export function DecorationsPanel({ t, decorations, cardFontFamily }: DecorationsPanelProps) {
+export function DecorationsPanel({ t, decorations, cardFontFamily, legacySpacing }: DecorationsPanelProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const { selection, revision, editRequest } = useContext(ElementSelectionContext);
   useEffect(() => {
@@ -65,7 +66,7 @@ export function DecorationsPanel({ t, decorations, cardFontFamily }: Decorations
             <SealControls t={t} decorations={decorations} />
           </div>
           <PlacedOrnamentControls t={t} decorations={decorations} />
-          <CustomTextList t={t} decorations={decorations} cardFontFamily={cardFontFamily} />
+          <CustomTextList t={t} decorations={decorations} cardFontFamily={cardFontFamily} legacySpacing={legacySpacing} />
           <SignatureList t={t} decorations={decorations} />
           <LogoList t={t} decorations={decorations} />
         </section>
