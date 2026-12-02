@@ -52,27 +52,59 @@ test('private project storage is a distinct binding from public share snapshots'
 });
 
 
-test('production deploy enables account share quotas and monitoring without owning dynamic site caps', () => {
+const sharePolicyFlags = [
+  'SHARE_QUOTAS_ENABLED',
+  'SHARE_WEEKLY_SUMMARY_EMAIL',
+  'SHARE_BUDGET_ALERT_EMAIL',
+  'SHARE_INVENTORY_ENABLED',
+] as const;
+
+const sharePolicyThresholds = {
+  SHARE_NETWORK_HOURLY_LIMIT: '5',
+  SHARE_NETWORK_DAILY_LIMIT: '20',
+  SHARE_BUDGET_ALERT_PERCENT: '80',
+  SHARE_CLEANUP_ALERT_HOURS: '24',
+};
+
+function assertSharePolicyFlags(vars?: Record<string, unknown>) {
+  for (const name of sharePolicyFlags) {
+    const value = vars?.[name];
+    assert.ok(value === 'true' || value === 'false', `${name} must explicitly be the string true or false`);
+  }
+}
+
+test('production deploy owns share policy switches and thresholds without owning dynamic site caps', () => {
   const config = JSON.parse(readFileSync('wrangler.jsonc', 'utf8')) as {
     keep_vars?: boolean;
     vars?: Record<string, string>;
   };
-  const policy = {
-    SHARE_QUOTAS_ENABLED: 'true',
-    SHARE_WEEKLY_SUMMARY_EMAIL: 'true',
-    SHARE_BUDGET_ALERT_EMAIL: 'true',
-    SHARE_INVENTORY_ENABLED: 'true',
-    SHARE_NETWORK_HOURLY_LIMIT: '5',
-    SHARE_NETWORK_DAILY_LIMIT: '20',
-    SHARE_BUDGET_ALERT_PERCENT: '80',
-    SHARE_CLEANUP_ALERT_HOURS: '24',
-  };
-  for (const [name, value] of Object.entries(policy)) {
+  // The release config enables these flags, but an authorized config-only
+  // rollback must pass the same verification without changing this test.
+  assertSharePolicyFlags(config.vars);
+  for (const [name, value] of Object.entries(sharePolicyThresholds)) {
     assert.equal(config.vars?.[name], value, `${name} must be explicitly version-controlled`);
   }
   assert.equal(config.keep_vars, true);
   for (const name of ['SHARE_PUBLISH_PAUSED', 'SHARE_DAILY_SHARE_LIMIT', 'SHARE_DAILY_UPLOAD_BYTES',
     'SHARE_ANONYMOUS_DAILY_LIMIT', 'SHARE_ANONYMOUS_DAILY_BYTES', 'SHARE_TOTAL_STORAGE_BYTES']) {
     assert.equal(config.vars?.[name], undefined, `${name} remains operator-managed`);
+  }
+});
+
+test('share policy verification permits individual and complete config-only rollbacks', () => {
+  const enabled = Object.fromEntries(sharePolicyFlags.map(name => [name, 'true']));
+  assert.doesNotThrow(() => assertSharePolicyFlags(enabled));
+  for (const name of sharePolicyFlags) {
+    assert.doesNotThrow(() => assertSharePolicyFlags({ ...enabled, [name]: 'false' }));
+  }
+  assert.doesNotThrow(() => assertSharePolicyFlags(Object.fromEntries(sharePolicyFlags.map(name => [name, 'false']))));
+});
+
+test('share policy verification rejects missing or non-string boolean switches', () => {
+  const enabled = Object.fromEntries(sharePolicyFlags.map(name => [name, 'true']));
+  for (const name of sharePolicyFlags) {
+    for (const value of [undefined, true, false, '', 'TRUE', '0', ' false ']) {
+      assert.throws(() => assertSharePolicyFlags({ ...enabled, [name]: value }), new RegExp(name));
+    }
   }
 });

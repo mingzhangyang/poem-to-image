@@ -149,8 +149,9 @@ order after 0013 (authorized operator only), then
 deploy the Worker. The migration scans D1 metadata once to initialize the
 physical reservation ledger; it never reads, rewrites or deletes R2 content.
 Existing URLs, removal keys, expiry and private project data are unchanged.
-No production vars are set by this change. All numbers below are **decimal
-bytes or counts**, not commercial promises or Cloudflare billing amounts.
+Production Git-owned settings and Dashboard-managed caps are listed below.
+All numbers are **decimal bytes or counts**, not commercial promises or
+Cloudflare billing amounts.
 
 | Worker runtime variable | Default if unset | Production config / ownership | Purpose |
 | --- | --- | --- | --- |
