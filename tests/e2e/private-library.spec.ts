@@ -260,8 +260,10 @@ test('continue editing confirms local replacement, rejects wrong revision, and o
   await expect(dialog).toBeHidden();
   await expect.poll(async () => (await readDraft(page))?.scene.poem.title).toBe('Restored private poem');
   await expect.poll(async () => (await readDraft(page))?.scene.background.backgroundImage).toMatch(/^draft-asset:/);
-  await page.getByRole('button', { name: 'Cloud projects', exact: true }).click();
-  await expect(dialog.getByRole('button', { name: 'Save changes', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeDisabled();
+  await expect.poll(async () => (await readDraft(page))?.scene.work?.revision).toBe(7);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeDisabled();
   expect(server.calls.filter(call => call.method === 'PUT')).toHaveLength(0);
 });
 
@@ -443,9 +445,9 @@ test('opening history requires draft confirmation and leaves a detached local co
   await cloud.getByRole('button', { name: 'Open', exact: true }).click();
   await expect(cloud).toBeHidden();
   await expect.poll(async () => (await readDraft(page))?.scene.poem.title).toBe('Restored private poem');
-  await page.getByRole('button', { name: 'Cloud projects', exact: true }).click();
-  await expect(cloud.getByRole('button', { name: 'Save to cloud', exact: true })).toBeVisible();
-  await expect(cloud.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Save work', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0);
+  expect((await readDraft(page))?.scene.work).toBeUndefined();
   expect(server.calls.filter(call => call.path.includes('/snapshot')).map(call => call.path)).toEqual(['/' + ID + '/versions/5/snapshot']);
   expect(server.calls.filter(call => call.method !== 'GET')).toHaveLength(0);
 });

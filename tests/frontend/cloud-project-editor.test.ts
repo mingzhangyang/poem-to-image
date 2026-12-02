@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DEFAULT_POEM_STYLE } from '../../src/poemStyle';
-import type { EditorDraftState } from '../../src/editorDraft/format';
+import type { EditorDraftState, LocalEditorDraftState } from '../../src/editorDraft/format';
+import { draftTargetForAccount, readDraftWorkBinding } from '../../src/editorDraft/workBinding';
+import { createDefaultEditorDocument } from '../../src/editor/defaultDocument';
+import { workCopy } from '../../src/cloudProjects/workCopy';
+import { isDraftState } from '../../src/editorDraft/validation';
 import { releaseDraftObjectUrls } from '../../src/editorDraft/assetRegistry';
 import { MAX_PROJECT_ASSET_BYTES, parseProjectBundle } from '../../src/cloudProjectBundle';
 import { encodeProjectSnapshot, decodeProjectSnapshot } from '../../src/cloudProjects/codec';
@@ -160,5 +164,34 @@ test('private site budget messages are distinct from account quotas and recovera
     assert.ok(copy.siteLimited.length > 20);
     assert.ok(copy.siteDaily.includes('UTC'));
     assert.notEqual(copy.siteLimited, copy.quota);
+  }
+});
+
+test('local work association is validated, account-scoped and excluded from the cloud bundle', async () => {
+  const binding = { accountId: 'owner-a', id: ID, revision: 3, title: 'Ink', clean: true };
+  assert.deepEqual(readDraftWorkBinding(binding), binding);
+  assert.equal(draftTargetForAccount(binding, 'owner-b'), null);
+  assert.equal(draftTargetForAccount(binding, null), null);
+  assert.deepEqual(draftTargetForAccount(binding, 'owner-a'), binding);
+  assert.equal(readDraftWorkBinding({ ...binding, revision: 0 })?.clean, false);
+  assert.equal(readDraftWorkBinding({ ...binding, id: 'invalid' }), null);
+  assert.equal(readDraftWorkBinding({ ...binding, revision: -1 }), null);
+  const doc: LocalEditorDraftState = { ...fixture(false), work: binding };
+  const bytes = await encodeProjectSnapshot(doc, 'Ink', new Map());
+  assert.deepEqual(parseProjectBundle(bytes).manifest.document, fixture(false));
+});
+
+test('blank new work is a valid independent default document in every supported language', () => {
+  for (const language of Object.keys(workCopy) as Array<keyof typeof workCopy>) {
+    const fresh = createDefaultEditorDocument(language, true);
+    assert.ok(isDraftState(fresh));
+    assert.deepEqual(fresh.poem, { title: '', author: '', body: '', sourceNote: '' });
+    assert.equal(fresh.canvasWidth, 1080);
+    assert.equal(fresh.background.backgroundImage, null);
+    assert.deepEqual(fresh.decorations.logos, []);
+    assert.deepEqual(fresh.decorations.customTexts, []);
+    assert.deepEqual(fresh.decorations.signatures, []);
+    assert.ok(createDefaultEditorDocument(language).poem.body.length > 0);
+    assert.ok(workCopy[language].save && workCopy[language].saveAndNew && workCopy[language].discard);
   }
 });
