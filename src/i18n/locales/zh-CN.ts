@@ -576,6 +576,7 @@ const zhCN: TranslationMessages = {
     language: "语言",
     account: "账户",
     privacyPolicy: "隐私政策",
+    termsOfService: "服务条款",
     publicGallery: "公开图库",
     myWorks: "我的作品",
     myWorksShort: "作品",

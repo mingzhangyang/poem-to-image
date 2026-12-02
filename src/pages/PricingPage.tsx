@@ -136,6 +136,10 @@ export function PricingPage() {
           <p className="text-sm leading-relaxed text-(--app-muted)">{t('pricingQuestions')}{' '}
             <a href={SUPPORT_MAILTO} className="app-accent-link underline underline-offset-2 break-all">{SUPPORT_EMAIL}</a>
           </p>
+          <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+            <Link to="/terms" className="app-accent-link hover:underline">{t('termsOfService')}</Link>
+            <Link to="/privacy" className="app-accent-link hover:underline">{t('privacyPolicy')}</Link>
+          </div>
         </section>
       </main>
       <footer className="app-page-container app-page-footer">

@@ -1,7 +1,7 @@
 import { ElementSelectionContext } from '../elementSelection';
 import { Suspense, lazy, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Ellipsis, MessageSquare, X } from 'lucide-react';
+import { Ellipsis, FileText, MessageSquare, Shield, X } from 'lucide-react';
 import { SUPPORT_MAILTO } from '../support';
 import { EditorRouteLink } from './sidebar/EditorRouteLink';
 import type { SidebarPanel, SidebarProps } from '../types';
@@ -199,6 +199,15 @@ export function Sidebar({
             </li>
           ))}
           {moreButton('settings')}
+          {([{ to: '/privacy', icon: Shield, label: 'privacyPolicy' }, { to: '/terms', icon: FileText, label: 'termsOfService' }] as const).map(({ to, icon: Icon, label }) => (
+            <li key={to}>
+              <EditorRouteLink to={to} canLeaveEditor={canLeaveEditor}
+                className="app-nav-item flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium">
+                <Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-(--app-accent-600)" />
+                <span>{t(label)}</span>
+              </EditorRouteLink>
+            </li>
+          ))}
           <li>
             <a href={SUPPORT_MAILTO}
               className="app-nav-item flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium">

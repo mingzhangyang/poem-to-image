@@ -16,6 +16,7 @@ const ClerkProvider = lazy(loadClerkProvider);
 const ClerkAuthBridge = lazy(loadClerkBridge);
 const AccountPage = lazy(async () => ({ default: (await import('./pages/AccountPage.tsx')).AccountPage }));
 const PrivacyPage = lazy(async () => ({ default: (await import('./pages/PrivacyPage.tsx')).PrivacyPage }));
+const TermsPage = lazy(async () => ({ default: (await import('./pages/TermsPage.tsx')).TermsPage }));
 const loadLibraryPage = async () => ({ default: (await import('./pages/LibraryPage.tsx')).LibraryPage });
 const LibraryPage = lazy(loadLibraryPage);
 // On a cold direct navigation, fetch the route chunk while Clerk's SDK is
@@ -77,7 +78,6 @@ function AppRoutes() {
         <Route path="/account" element={<AccountPage />} />
         {/* One route keeps loaded pages and collection scroll state across detail navigation. */}
         <Route path="/library/:id?" element={<LibraryPage />} />
-        <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/about" element={<AboutPage />} />
       </Routes>
     </Suspense>
@@ -107,6 +107,8 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/s/:id" element={<Suspense fallback={<RouteFallback />}><ShareViewerPage /></Suspense>} />
           <Route path="/gallery" element={<Suspense fallback={<RouteFallback />}><GalleryPage /></Suspense>} />
           <Route path="/pricing" element={<Suspense fallback={<RouteFallback />}><PricingPage /></Suspense>} />
+          <Route path="/privacy" element={<Suspense fallback={<RouteFallback />}><PrivacyPage /></Suspense>} />
+          <Route path="/terms" element={<Suspense fallback={<RouteFallback />}><TermsPage /></Suspense>} />
           <Route path="/*" element={<EditorWithAuth />} />
         </Routes>
       </ToastProvider>

@@ -585,6 +585,7 @@ const en = {
     language: "Language",
     account: "Account",
     privacyPolicy: "Privacy Policy",
+    termsOfService: "Terms of Service",
     publicGallery: "Public gallery",
     myWorks: "My Works",
     myWorksShort: "Works",

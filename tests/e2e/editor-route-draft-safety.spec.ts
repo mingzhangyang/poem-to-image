@@ -99,6 +99,7 @@ test.describe('mobile save error navigation', () => {
 
   for (const [label, route, failBeforeMore] of [
     ['My Works', '/library', true], ['Public gallery', '/gallery', false],
+    ['Privacy Policy', '/privacy', true], ['Terms of Service', '/terms', false],
   ] as const) {
     test(label + ' is tappable when a save error appears ' + (failBeforeMore ? 'before' : 'during') + ' More', async ({ page }) => {
       await page.goto('/', { waitUntil: 'domcontentloaded' });

@@ -576,6 +576,7 @@ const ko: TranslationMessages = {
     language: "언어",
     account: "계정",
     privacyPolicy: "개인정보 처리방침",
+    termsOfService: "서비스 이용약관",
     publicGallery: "공개 갤러리",
     myWorks: "내 작품",
     myWorksShort: "작품",

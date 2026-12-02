@@ -16,7 +16,7 @@ function replaceOne(html, pattern, replacement, label) {
   return html.replace(pattern, () => replacement);
 }
 
-export function renderPricingHtml(indexHtml) {
+function renderRouteHtml(indexHtml, { title, description, canonical, robots }) {
   let html = replaceOne(indexHtml, /<title>[^<]*<\/title>/g, `<title>${title}</title>`, 'title');
   html = replaceOne(html, /<link rel="canonical" href="[^"]*"\s*\/?>/g,
     `<link rel="canonical" href="${canonical}" />`, 'canonical link');
@@ -31,10 +31,32 @@ export function renderPricingHtml(indexHtml) {
     const pattern = new RegExp(`<meta ${attribute}="${name}" content="[^"]*"\\s*\\/?>`, 'g');
     html = replaceOne(html, pattern, `<meta ${attribute}="${name}" content="${value}" />`, name);
   }
+  if (robots) html = replaceOne(html, /<meta name="robots" content="[^"]*"\s*\/?>/g,
+    `<meta name="robots" content="${robots}" />`, 'robots');
   return html;
+}
+
+export function renderPricingHtml(indexHtml) {
+  return renderRouteHtml(indexHtml, { title, description, canonical });
+}
+
+export function renderLegalHtml(indexHtml, kind) {
+  if (kind !== 'privacy' && kind !== 'terms') throw new Error('Unknown legal route');
+  return renderRouteHtml(indexHtml, {
+    title: kind === 'privacy' ? 'Privacy Policy – InkPoem' : 'Terms of Service – InkPoem',
+    description: kind === 'privacy'
+      ? 'How InkPoem handles account data, private projects, public shares, payments and AI.'
+      : 'Proposed terms for free creation, Creator benefits, credits and sharing.',
+    canonical: 'https://inkpoem.com/' + kind,
+    // Direct public access for review, but no indexing of proposed terms.
+    robots: kind === 'terms' ? 'noindex, follow' : 'index, follow',
+  });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const indexHtml = await readFile(new URL('../dist/index.html', import.meta.url), 'utf8');
   await writeFile(new URL('../dist/pricing.html', import.meta.url), renderPricingHtml(indexHtml), 'utf8');
+  for (const kind of ['privacy', 'terms']) {
+    await writeFile(new URL('../dist/' + kind + '.html', import.meta.url), renderLegalHtml(indexHtml, kind), 'utf8');
+  }
 }

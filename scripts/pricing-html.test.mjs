@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { renderPricingHtml } from './build-pricing-html.mjs';
+import { renderPricingHtml, renderLegalHtml } from './build-pricing-html.mjs';
 
 const index = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 
@@ -30,4 +30,16 @@ test('missing or duplicate route metadata fails the build rather than publishing
   assert.throws(() => renderPricingHtml(index.replace(canonical, '')), /canonical link/);
   assert.throws(() => renderPricingHtml(index.replace(canonical, `${canonical}${canonical}`)), /canonical link/);
   assert.throws(() => renderPricingHtml(index.replace('name="twitter:title"', 'name="other"')), /twitter:title/);
+});
+
+test('legal route shells identify the correct public page and proposed terms are noindex', () => {
+  for (const [kind, title, robots] of [['privacy', 'Privacy Policy', 'index, follow'], ['terms', 'Terms of Service', 'noindex, follow']]) {
+    const html = renderLegalHtml(index, kind);
+    assert.ok(html.includes('<title>' + title + ' – InkPoem</title>'));
+    assert.ok(html.includes('href="https://inkpoem.com/' + kind + '"'));
+    assert.ok(html.includes('name="robots" content="' + robots + '"'));
+    assert.ok(html.includes('<div id="root"></div>'));
+    assert.doesNotMatch(html, /(?:rel="canonical" href|property="og:url" content)="https:\/\/inkpoem\.com\/"/);
+  }
+  assert.throws(() => renderLegalHtml(index, 'other'), /Unknown legal route/);
 });
