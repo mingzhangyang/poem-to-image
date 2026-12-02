@@ -112,10 +112,12 @@ describe('E2-B1 account closure admission and identity events', () => {
     await fulfillStripeOrder(db, paid.stripe_session_id, 'pi_' + uuid());
     const pending = await order(user);
     const gen = await reserveGeneration(db, user, uuid(), 'gemini', 8, 1);
-    const prior = await getCreatorEntitlements(db, user);
     const tpl = await createUserTemplate(db, user, 'retained', '{}');
     const head = candidate(user);
     expect(await reserveSnapshot(db, head)).toBe(true);
+    // Snapshot the actual retained state immediately before closure.
+    const prior = await getCreatorEntitlements(db, user);
+    expect(prior).toMatchObject({ tier: 'creator', templateCount: 1 });
     await freeze(user);
     await expect(assertAccountOpen(db, user)).rejects.toThrow('ACCOUNT_CLOSING');
     await expect(ensureUser(db, user, 'changed@example.test')).rejects.toThrow(/ACCOUNT_CLOSING/);
