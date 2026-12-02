@@ -240,3 +240,20 @@ operations are authorized by this document.
   references for cleanup races. B2 cleanup and identity/physical deletion
   verification remain mandatory before any completion claim. No real account
   freeze, deletion, or payment mutation as a test.
+
+
+## R3-E3-A additional release gates
+
+- [ ] Confirm 0020 is installed (and all compatibility requirements for
+  0014–0020 were met). `npm run deploy:check` must pass against production.
+- [ ] Confirm Cloudflare's actual deploy entry point uses the production
+  gate or automatic deployment is disabled; never assume CI dry-run protects
+  remote D1.
+- [ ] `GET /api/health/services` and `GET /api/health/sharing` return 200,
+  all four core service readiness flags are true; configure uptime alert.
+- [ ] `npm run deploy:verify` passes with disposable signed-in free and
+  Creator accounts (fresh token and matching tier in environment). A
+  nonzero exit after upload is a failed acceptance, not an automatic rollback.
+- [ ] Verify approved staging and production canary operations including
+  publish/revoke and private save/reopen. No production migration, R2
+  mutation, payment or account freeze is performed by the release probes.

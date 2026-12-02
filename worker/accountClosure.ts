@@ -11,8 +11,19 @@ export async function accountIsClosing(db: D1Database, userId: string): Promise<
   return (await db.prepare('SELECT 1 AS frozen FROM account_closure_requests WHERE user_id = ?')
     .bind(userId).first<{ frozen: number }>()) !== null;
 }
+export class AccountStateUnavailableError extends Error {
+  constructor(cause: unknown) { super('Account state unavailable.', { cause }); }
+}
+
 export async function assertAccountOpen(db: D1Database, userId: string): Promise<void> {
-  if (await accountIsClosing(db, userId)) throw new AccountClosingError();
+  let closing: boolean;
+  try {
+    closing = await accountIsClosing(db, userId);
+  } catch (error) {
+    // Never treat an unreadable freeze marker as an open account.
+    throw new AccountStateUnavailableError(error);
+  }
+  if (closing) throw new AccountClosingError();
 }
 export function isAccountClosingError(error: unknown): boolean {
   // D1 wraps SQLite RAISE(ABORT) in its own error type.

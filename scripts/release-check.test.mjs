@@ -25,6 +25,7 @@ function mockFetch(calls, override) {
     const auth = options.headers.Authorization;
     const result = override?.(path, auth);
     if (result) return result;
+    if (path === '/api/health/services') return json({ ready: true, services: { account: true, privateProjects: true, sharing: true, billing: true } });
     if (path === '/api/health/sharing') return json({ ready: true });
     if (path === '/api/gallery') return json({ items: [] });
     if (path === '/api/billing/packages') return json({ packages: [{ id: 'starter', credits: 20, priceCents: 199, currency: 'usd' }] });
@@ -84,4 +85,12 @@ test('network failures are inconclusive and never dump the thrown error or token
   const results = await checkRelease({ origin, expectedEnforced: true, fetcher: async () => { throw new Error('sensitive detail ' + accountToken); } });
   assert.ok(results.filter(r => r.state !== 'skip').every(r => r.state === 'inconclusive'));
   assert.ok(!JSON.stringify(results).includes(accountToken));
+});
+
+
+test('public readiness must prove every core service; old sharing-only health is insufficient', async () => {
+  const results = await checkRelease({ origin, expectedEnforced: true, fetcher: mockFetch([], path => {
+    if (path === '/api/health/services') return json({ ready: true, services: { account: false, privateProjects: true, sharing: true, billing: true } });
+  }) });
+  assert.equal(results.find(r => r.path === '/api/health/services').state, 'fail');
 });
