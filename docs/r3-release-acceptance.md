@@ -131,12 +131,16 @@ test. CI covers isolated cases but does not replace this exercise.
 
 - [ ] Hourly maintenance and cheap threshold checks are running; full
   `share.budget_health` appears daily after 09:00 UTC, without hourly full scans.
-- [ ] Enable budget alert email if approved and verify a staging alert
+- [ ] Production config declares SHARE_BUDGET_ALERT_EMAIL=true; verify a staging alert
   without intentionally exhausting production budget. Confirm actual receipt,
   not only `sent_at` or accepted message ID.
 - [ ] Weekly summary uses the existing gallery sender and configured recipient
-  contact@orangely.xyz, enabled unless SHARE_WEEKLY_SUMMARY_EMAIL=false.
+  contact@orangely.xyz. Production config explicitly enables
+  SHARE_WEEKLY_SUMMARY_EMAIL; a config change and redeploy persistently disables it.
   Confirm the next eligible weekly report and Email Service Activity.
+- [ ] Verify SHARE_INVENTORY_ENABLED=true and a completed bounded R2 sweep;
+  its observed bytes are not a point-in-time snapshot or a provider bill.
+  Verify the 5/hour and 20/day network limits and the 80% / 24-hour alert thresholds.
 - [ ] Send a harmless manually approved test to contact@inkpoem.com, confirm
   forwarding/receipt and reply path. This is distinct from outgoing ops mail.
 

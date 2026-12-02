@@ -34,7 +34,7 @@ test('production deploy carries the Clerk verification variables', () => {
     .filter(Boolean)
     .sort();
   assert.deepEqual(parties, ['https://inkpoem.com', 'https://www.inkpoem.com']);
-  for (const name of ['CLERK_SECRET_KEY', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'SHARE_REPORT_SECRET']) {
+  for (const name of ['CLERK_SECRET_KEY', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'SHARE_REPORT_SECRET', 'GEMINI_API_KEY', 'OPENAI_API_KEY']) {
     assert.equal(config.vars?.[name], undefined, `${name} must stay an encrypted secret, not a plain var`);
   }
   assert.equal(config.keep_vars, true, 'Deploys must keep variables added in the Dashboard (e.g. CLERK_JWT_AUDIENCE)');
@@ -52,12 +52,24 @@ test('private project storage is a distinct binding from public share snapshots'
 });
 
 
-test('production deploy enables account share quotas without owning dynamic site caps', () => {
+test('production deploy enables account share quotas and monitoring without owning dynamic site caps', () => {
   const config = JSON.parse(readFileSync('wrangler.jsonc', 'utf8')) as {
     keep_vars?: boolean;
     vars?: Record<string, string>;
   };
-  assert.equal(config.vars?.SHARE_QUOTAS_ENABLED, 'true');
+  const policy = {
+    SHARE_QUOTAS_ENABLED: 'true',
+    SHARE_WEEKLY_SUMMARY_EMAIL: 'true',
+    SHARE_BUDGET_ALERT_EMAIL: 'true',
+    SHARE_INVENTORY_ENABLED: 'true',
+    SHARE_NETWORK_HOURLY_LIMIT: '5',
+    SHARE_NETWORK_DAILY_LIMIT: '20',
+    SHARE_BUDGET_ALERT_PERCENT: '80',
+    SHARE_CLEANUP_ALERT_HOURS: '24',
+  };
+  for (const [name, value] of Object.entries(policy)) {
+    assert.equal(config.vars?.[name], value, `${name} must be explicitly version-controlled`);
+  }
   assert.equal(config.keep_vars, true);
   for (const name of ['SHARE_PUBLISH_PAUSED', 'SHARE_DAILY_SHARE_LIMIT', 'SHARE_DAILY_UPLOAD_BYTES',
     'SHARE_ANONYMOUS_DAILY_LIMIT', 'SHARE_ANONYMOUS_DAILY_BYTES', 'SHARE_TOTAL_STORAGE_BYTES']) {

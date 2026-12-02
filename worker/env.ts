@@ -11,8 +11,14 @@ export interface SecretBindings {
   SHARE_REPORT_SECRET?: string;
 }
 
-// Missing email configuration must not prevent listing or enqueueing.
-export type WorkerEnv = Omit<Env, 'GALLERY_REVIEW_EMAIL' | 'GALLERY_EMAIL_FROM' | 'GALLERY_EMAIL_TO' | 'PRIVATE_PROJECTS' | 'SHARE_QUOTAS_ENABLED'> & SecretBindings & {
+// Staging, older deployments and tests may omit production settings and bindings.
+// Keep runtime validation/fallbacks usable even after Wrangler type generation.
+export type WorkerEnv = Omit<Env,
+  | 'GALLERY_REVIEW_EMAIL' | 'GALLERY_EMAIL_FROM' | 'GALLERY_EMAIL_TO' | 'PRIVATE_PROJECTS'
+  | 'SHARE_QUOTAS_ENABLED' | 'SHARE_WEEKLY_SUMMARY_EMAIL' | 'SHARE_BUDGET_ALERT_EMAIL'
+  | 'SHARE_INVENTORY_ENABLED' | 'SHARE_NETWORK_HOURLY_LIMIT' | 'SHARE_NETWORK_DAILY_LIMIT'
+  | 'SHARE_BUDGET_ALERT_PERCENT' | 'SHARE_CLEANUP_ALERT_HOURS'
+> & SecretBindings & {
   PRIVATE_PROJECTS?: R2Bucket;
   /** Production config enables this; staging/compatibility tests may override it. */
   SHARE_QUOTAS_ENABLED?: string;
