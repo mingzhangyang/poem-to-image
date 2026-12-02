@@ -1,4 +1,4 @@
-import { ASSET_STORE, DB_NAME, DB_VERSION, DOCUMENT_KEY, DOCUMENT_STORE, DraftConflictError, type EditorDraftState, type StoredDraft } from './format';
+import { ASSET_STORE, DB_NAME, DB_VERSION, DOCUMENT_KEY, DOCUMENT_STORE, DraftConflictError, type LocalEditorDraftState, type StoredDraft } from './format';
 import { pinSaveAssets, prepareStoredScene, referencedAssetIds } from './assetRegistry';
 import { isStoredDraft } from './validation';
 import { mirrorLegacyWithoutAssets } from './recovery';
@@ -110,7 +110,7 @@ function readDraftFromDatabase(db: IDBDatabase): Promise<{ record: StoredDraft |
 }
 
 /** Atomic document + asset replacement, with an optimistic tab-safe revision. */
-export async function saveEditorDraft(scene: EditorDraftState, expectedRevision: number): Promise<number> {
+export async function saveEditorDraft(scene: LocalEditorDraftState, expectedRevision: number): Promise<number> {
   // Acquire binary ownership synchronously, before the first await. Unmounts
   // may release their history while this detached transaction is in progress.
   const unpin = pinSaveAssets(scene);
@@ -144,7 +144,7 @@ export async function saveEditorDraft(scene: EditorDraftState, expectedRevision:
           if (!newIds.has(oldId)) assets.delete(oldId);
         }
       }
-      docs.put({ version: 2, revision: nextRevision, scene: prepared.scene } satisfies StoredDraft, DOCUMENT_KEY);
+      docs.put({ version: 2, revision: nextRevision, scene: { ...prepared.scene, ...(scene.work ? { work: scene.work } : {}) } } satisfies StoredDraft, DOCUMENT_KEY);
     };
     tx.oncomplete = () => { db.close(); resolve(); };
     tx.onerror = () => { failure ??= tx.error ?? new Error('DRAFT_WRITE_FAILED'); };

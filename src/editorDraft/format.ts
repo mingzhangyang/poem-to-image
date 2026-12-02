@@ -6,6 +6,8 @@ import type {
   TemplateTypographyConfig,
 } from '../types';
 
+import type { DraftWorkBinding } from './workBinding';
+
 export const DB_NAME = 'inkpoem-editor-drafts';
 export const DB_VERSION = 1;
 export const DOCUMENT_STORE = 'documents';
@@ -28,14 +30,18 @@ export interface EditorDraftState {
   decorations: TemplateDecorationsConfig;
 }
 
+export interface LocalEditorDraftState extends EditorDraftState {
+  work?: DraftWorkBinding;
+}
+
 export interface StoredDraft {
   version: 2;
   revision: number;
-  scene: EditorDraftState;
+  scene: LocalEditorDraftState;
 }
 
 export interface LoadedEditorDraft {
-  state: EditorDraftState | null;
+  state: LocalEditorDraftState | null;
   revision: number;
   objectUrls: string[];
   recoveredPending: boolean;

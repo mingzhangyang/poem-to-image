@@ -6,7 +6,7 @@ import { readStoredDraft } from './editorDraft/database';
 import { legacyDraft, pendingEmergencyDraft } from './editorDraft/recovery';
 import { hydrateStoredDraft } from './editorDraft/assetRegistry';
 
-export { DraftConflictError, type EditorDraftState, type LoadedEditorDraft } from './editorDraft/format';
+export { DraftConflictError, type EditorDraftState, type LocalEditorDraftState, type LoadedEditorDraft } from './editorDraft/format';
 export {
   retainDraftForNavigation, trackNavigationDraftFlush, noteNavigationDraftSaved,
   discardSavedNavigationDraft, retainEditorDraftAssets,

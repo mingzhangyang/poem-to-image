@@ -4,7 +4,7 @@ import {
   type CloudProjectManifest, type ProjectAssetMime,
 } from '../cloudProjectBundle';
 import { hydrateStoredDraft, releaseDraftObjectUrls } from '../editorDraft/assetRegistry';
-import type { EditorDraftState } from '../editorDraft/format';
+import type { EditorDraftState, LocalEditorDraftState } from '../editorDraft/format';
 import type { EditorDocument } from '../editorDocument';
 import { migrateLegacyTemplateBackground } from '../backgroundImageSource';
 import { abortable } from './abortable';
@@ -30,9 +30,11 @@ export async function encodeProjectSnapshot(
     return { id, mime: rasterMime(blob), bytes: blob.size, blob };
   });
   const requiredBytes = entries.reduce((sum, entry) => sum + entry.bytes, 0);
+  const { work: _work, ...artwork } = document as LocalEditorDraftState;
+  void _work;
   const header = (items: typeof entries) => {
     const manifest: CloudProjectManifest = {
-      schemaVersion: 1, title, document,
+      schemaVersion: 1, title, document: artwork,
       assets: items.map(({ id, mime, bytes }) => ({ id, mime, bytes })),
     };
     return new TextEncoder().encode(JSON.stringify(manifest));
@@ -146,8 +148,10 @@ export async function decodeProjectSnapshot(
     releaseDraftObjectUrls(hydrated.objectUrls);
     throw new Error('INVALID_PROJECT_BUNDLE');
   }
+  const { work: _work, ...artwork } = hydrated.state;
+  void _work;
   return {
-    document: { ...hydrated.state, presetSize: hydrated.state.presetSize ?? 'custom' },
+    document: { ...artwork, presetSize: artwork.presetSize ?? 'custom' },
     objectUrls: hydrated.objectUrls,
   };
 }
