@@ -349,19 +349,37 @@ export interface StampFontOption {
   cjkOnly: boolean;
 }
 
+/** The curated stamp faces: seal scripts first, then two brush styles for modern seals. */
 export const STAMP_FONT_OPTIONS: StampFontOption[] = [
   { value: CNS_SEAL_FONT_STACK, label: '推荐 · 全字库说文解字（小篆）', cjkOnly: true },
   { value: CLERICAL_FONT_STACK, label: '教育部隶书 · 汉印风格', cjkOnly: true },
   { value: JINWEN_FONT_STACK, label: 'Chine-Culture 金文 · 青铜文字', cjkOnly: true },
-  { value: CHONGXI_SEAL_FONT_STACK, label: '崇羲篆体 · 扩展小篆（较大文件）', cjkOnly: true },
+  { value: CHONGXI_SEAL_FONT_STACK, label: '崇羲篆体 · 扩展小篆（字多，文件较大）', cjkOnly: true },
+  { value: '"Ma Shan Zheng", cursive', label: '马善政 · 楷书', cjkOnly: true },
+  { value: '"Zhi Mang Xing", cursive', label: '志莽行书 · 行书', cjkOnly: true },
+];
+
+/**
+ * Stamp faces removed from the picker (limited glyph coverage, or brush styles
+ * rarely used on seals). Saved seals keep and render them; the picker shows
+ * them by name only while they are selected.
+ */
+const RETIRED_STAMP_FONT_OPTIONS: StampFontOption[] = [
   { value: SEAL_FONT_STACK, label: '敬峰中山王篆 · 战国篆书（有限字库）', cjkOnly: true },
   { value: SMALL_SEAL_FONT_STACK, label: '霞鹜篆书 · 小篆（试验字库，缺字较多）', cjkOnly: true },
-  { value: '"Ma Shan Zheng", cursive', label: 'Ma Shan Zheng (楷书)', cjkOnly: true },
-  { value: '"ZCOOL XiaoWei", serif', label: 'ZCOOL XiaoWei (魏碑)', cjkOnly: true },
-  { value: '"Zhi Mang Xing", cursive', label: 'Zhi Mang Xing (行书)', cjkOnly: true },
-  { value: '"Liu Jian Mao Cao", cursive', label: 'Liu Jian Mao Cao (草书)', cjkOnly: true },
-  { value: '"Long Cang", cursive', label: 'Long Cang (行草)', cjkOnly: true },
+  { value: '"ZCOOL XiaoWei", serif', label: '站酷小薇 · 魏碑', cjkOnly: true },
+  { value: '"Liu Jian Mao Cao", cursive', label: '刘建毛草 · 草书', cjkOnly: true },
+  { value: '"Long Cang", cursive', label: 'Long Cang · 行草', cjkOnly: true },
 ];
+
+/** Same as `getUnlistedFontOption`, for the stamp font picker. */
+export function getUnlistedStampFontOption(value: string | undefined): StampFontOption | null {
+  if (!value || STAMP_FONT_OPTIONS.some((option) => option.value === value)) return null;
+  const retired = RETIRED_STAMP_FONT_OPTIONS.find((option) => option.value === value);
+  if (retired) return retired;
+  const family = value.split(',')[0]?.trim().replace(/^["']|["']$/g, '') || value;
+  return { value, label: family, cjkOnly: false };
+}
 
 /** Used only when creating a new stamp; saved artwork and templates retain their own faces. */
 export const DEFAULT_STAMP_FONT = CNS_SEAL_FONT_STACK;

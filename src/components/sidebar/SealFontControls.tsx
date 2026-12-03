@@ -1,4 +1,4 @@
-import { STAMP_FONT_OPTIONS } from '../../fontOptions';
+import { STAMP_FONT_OPTIONS, getUnlistedStampFontOption } from '../../fontOptions';
 import { getVerifiedSealFont } from '../../sealFontSources';
 import type { useSealFontInspection } from '../../hooks/useSealFontInspection';
 import { getStampTextScale, getStampTextStrokeWidthPct } from '../../stampRendering';
@@ -18,6 +18,8 @@ export function SealFontControls({ stamp, t, onChange, inspected }: SealFontCont
   const smallSealUnlisted = stamp.fontFamily === SMALL_SEAL_FONT_STACK
     ? getLXGWUnlistedCharacters(stamp.text) : [];
   const verifiedFace = getVerifiedSealFont(stamp.fontFamily);
+  const unlistedFont = getUnlistedStampFontOption(stamp.fontFamily);
+  const currentFont = STAMP_FONT_OPTIONS.find((f) => f.value === stamp.fontFamily) ?? unlistedFont;
 
   return (
     <>
@@ -29,6 +31,7 @@ export function SealFontControls({ stamp, t, onChange, inspected }: SealFontCont
           onChange={(event) => onChange({ fontFamily: event.target.value })}
           className="app-select text-sm"
         >
+          {unlistedFont && <option value={unlistedFont.value}>{unlistedFont.label}</option>}
           {STAMP_FONT_OPTIONS.map((font) => (
             <option key={font.value} value={font.value} style={{ fontFamily: font.value }}>
               {font.label}
@@ -61,7 +64,7 @@ export function SealFontControls({ stamp, t, onChange, inspected }: SealFontCont
             )}
           </>
         ) : null}
-        {STAMP_FONT_OPTIONS.find((f) => f.value === stamp.fontFamily)?.cjkOnly &&
+        {currentFont?.cjkOnly &&
           /[a-zA-Z]/.test(stamp.text) && (
           <p className="mt-1 text-xs text-amber-600">{t('stampFontCjkWarning')}</p>
         )}

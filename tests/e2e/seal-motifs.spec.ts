@@ -72,9 +72,9 @@ test('cold-restored motif does not fetch the hidden seal-script font', async ({ 
   await openPanel(page, '装饰');
   await page.getByRole('checkbox', { name: '显示印章' }).check();
   await page.getByRole('button', { name: '传统朱文姓名印' }).click();
-  // The preset now defaults to verified CNS Seal. Explicitly choose the legacy
-  // Zhongshan face to exercise cold restoration of a hidden, on-demand font.
-  const originalFont = '"InkPoem Zhongshan Seal", "Noto Serif SC", serif';
+  // The preset defaults to verified CNS Seal. Explicitly choose the Jinwen
+  // face to exercise cold restoration of a hidden, on-demand font.
+  const originalFont = '"InkPoem Chine-Culture Jinwen", "Noto Serif SC", serif';
   await page.getByRole('combobox', { name: '印章字体' }).selectOption(originalFont);
   await expect(page.getByRole('combobox', { name: '印章字体' })).toHaveValue(originalFont);
   await page.getByRole('button', { name: '山水', exact: true }).click();
@@ -103,7 +103,7 @@ test('cold-restored motif does not fetch the hidden seal-script font', async ({ 
   const savedState = await page.context().storageState({ indexedDB: true });
   const freshContext = await browser.newContext({ storageState: savedState, serviceWorkers: 'block' });
   const requests: string[] = [];
-  await freshContext.route('**/JFZSKSealScript_V2.0.woff2', async (route) => {
+  await freshContext.route('**/Chine-Culture-Jinwen.otf', async (route) => {
     requests.push(route.request().url());
     await route.abort();
   });

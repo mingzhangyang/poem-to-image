@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   getAllFontOptions, getDefaultFontForLanguage, getOtherFontOptions, getRecommendedFontOptions,
-  getTemplateFontForLanguage, getUnlistedFontOption, STAMP_FONT_OPTIONS,
+  getTemplateFontForLanguage, getUnlistedFontOption, getUnlistedStampFontOption, DEFAULT_STAMP_FONT,
+  LEGACY_TEMPLATE_STAMP_FONT, STAMP_FONT_OPTIONS,
 } from '../../src/fontOptions';
 import { ALL_EDITOR_TEMPLATES } from '../../src/templates';
 import { LANGUAGES } from '../../src/translations';
@@ -45,6 +46,20 @@ test('a removed font a saved work still uses is shown by name, listed fonts are 
   assert.deepEqual(getUnlistedFontOption('"Some Future Face", serif'), { value: '"Some Future Face", serif', label: 'Some Future Face' });
 });
 
-test('stamp fonts keep their own full list', () => {
-  assert.ok(STAMP_FONT_OPTIONS.some((option) => option.value === '"Long Cang", cursive'));
+test('the stamp picker is curated and keeps the default, preset and legacy template faces', () => {
+  const values = STAMP_FONT_OPTIONS.map((option) => option.value);
+  assert.equal(new Set(values).size, values.length);
+  assert.ok(values.length <= 6, `stamp picker lists ${values.length} fonts`);
+  assert.equal(values[0], DEFAULT_STAMP_FONT);
+  assert.ok(values.includes(LEGACY_TEMPLATE_STAMP_FONT));
+  for (const template of ALL_EDITOR_TEMPLATES) {
+    if (template.decorations.showStamp) assert.ok(values.includes(template.decorations.stamp.fontFamily), template.id);
+  }
+});
+
+test('a retired stamp face a saved seal uses is shown by name and keeps its CJK warning', () => {
+  assert.equal(getUnlistedStampFontOption(DEFAULT_STAMP_FONT), null);
+  const zhongshan = getUnlistedStampFontOption('"InkPoem Zhongshan Seal", "Noto Serif SC", serif');
+  assert.match(zhongshan?.label ?? '', /中山王篆/);
+  assert.equal(zhongshan?.cjkOnly, true);
 });
