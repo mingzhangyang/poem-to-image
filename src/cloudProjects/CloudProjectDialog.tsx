@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, CloudUpload, Loader2, Plus, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Check, Loader2, Plus, X } from 'lucide-react';
 import type { EditorDocument } from '../editorDocument';
 import type { Language } from '../translations';
 import type { CanvasExportScene } from '../export/renderCanvasExport';
@@ -26,6 +27,8 @@ export interface CloudEditorProps {
 }
 
 interface Props extends CloudEditorProps {
+  desktopTarget: HTMLElement | null;
+  mobileTarget: HTMLElement | null;
   accountId: string | null;
   authLoaded: boolean;
   initialProject?: CloudOpenProject | null;
@@ -43,20 +46,22 @@ const definitiveRejections = new Set([
   'INVALID_PROJECT_BUNDLE', 'PROJECT_RATE_LIMITED', 'PROJECT_SIGN_IN_REQUIRED',
 ]);
 
-/** New and Save are always visible. Dialogs are only for destructive
- * transitions, existing Library handoffs, and exceptional version conflicts. */
+/** One controller owns both responsive presentations and all cloud operations. */
 export function CloudProjectDialog({
   language, editorDocument, exportScene, workBinding, isPristine, onBind, onRestore, onNew, onVerifyClean,
-  accountId, authLoaded, initialProject, onClose, getToken, isAccountCurrent,
+  accountId, authLoaded, initialProject, onClose, getToken, isAccountCurrent, desktopTarget, mobileTarget,
 }: Props) {
   const copy = cloudProjectCopy[language];
   const labels = workCopy[language];
   const { showToast } = useToast();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const desktopTargetRef = useRef(desktopTarget);
+  desktopTargetRef.current = desktopTarget;
   const documentRef = useRef(editorDocument);
   documentRef.current = editorDocument;
   const operation = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [pending, setPending] = useState<SaveAttempt | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [confirmation, setConfirmation] = useState<'new' | 'conflict' | null>(null);
@@ -73,8 +78,19 @@ export function CloudProjectDialog({
   }, []);
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (mode && dialog && !dialog.open) dialog.showModal();
-    return () => { if (dialog?.open) dialog.close(); };
+    if (!mode || !dialog) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!dialog.open) dialog.showModal();
+    return () => {
+      if (dialog.open) dialog.close();
+      if (previousFocus?.isConnected && previousFocus.getClientRects().length) previousFocus.focus();
+      if (!previousFocus || document.activeElement !== previousFocus) {
+        const fallback = window.matchMedia('(min-width: 1024px)').matches
+          ? desktopTargetRef.current?.querySelector<HTMLElement>('.work-action-new:not(:disabled)')
+          : document.getElementById('mobile-work-trigger');
+        fallback?.focus();
+      }
+    };
   }, [mode]);
 
   const close = () => {
@@ -83,11 +99,12 @@ export function CloudProjectDialog({
     if (initialProject) onClose();
   };
 
-  const run = async (task: (owner: CloudRequestOwner) => Promise<void>, saving = false) => {
+  const run = async (task: (owner: CloudRequestOwner) => Promise<void>, isSave = false) => {
     if (operation.current || !isAccountCurrent()) return;
     const controller = new AbortController();
     operation.current = controller;
     setBusy(true);
+    setSaving(isSave);
     setError(null);
     const owner: CloudRequestOwner = {
       signal: controller.signal, getToken,
@@ -99,7 +116,7 @@ export function CloudProjectDialog({
     } catch (caught) {
       if (owner.isCurrent()) {
         setError(() => caught);
-        if (saving && caught instanceof Error && caught.message === 'PROJECT_CONFLICT') {
+        if (isSave && caught instanceof Error && caught.message === 'PROJECT_CONFLICT') {
           setConfirmation('conflict');
         } else if (!mode) {
           showToast(errorText(caught), 'error');
@@ -109,7 +126,10 @@ export function CloudProjectDialog({
       clearTimeout(timer);
       if (operation.current === controller) {
         operation.current = null;
-        if (isAccountCurrent()) setBusy(false);
+        if (isAccountCurrent()) {
+          setBusy(false);
+          setSaving(false);
+        }
       }
     }
   };
@@ -246,33 +266,51 @@ export function CloudProjectDialog({
     });
   };
 
-  const label = busy ? labels.saving : clean ? labels.saved : workBinding?.deleted ? labels.save
+  const label = saving ? labels.saving : clean ? labels.saved : workBinding?.deleted ? labels.save
     : error || pendingForWork || active?.uncertain || active?.revision === 0
     ? labels.retry : active ? copy.update : labels.save;
-  const buttonClass = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold sm:text-sm';
-  const saveButton = (onClick?: () => void) => (
-    <button type="button" onClick={onClick} disabled={busy || clean || !authLoaded || Boolean(initialProject)}
-      className={buttonClass + (clean ? ' text-(--app-brand)' : ' app-button-primary disabled:opacity-60')}
-      aria-live="polite">
-      {busy ? <Loader2 size={15} className="shrink-0 animate-spin" aria-hidden="true" /> : clean
-        ? <Check size={15} className="shrink-0" aria-hidden="true" /> : <CloudUpload size={15} className="shrink-0" aria-hidden="true" />}
-      {label}
-    </button>
-  );
+  const saveButton = (mobile: boolean, onClick?: () => void) => {
+    // The compact desktop action uses the same short Save label for new and
+    // changed works; the mobile drawer has room for the more specific copy.
+    const buttonLabel = !mobile && label === copy.update ? labels.save : label;
+    return <button type="button" onClick={onClick} disabled={busy || clean || !authLoaded || Boolean(initialProject)}
+      className={mobile ? `work-mobile-save ${clean ? 'app-button-secondary is-saved' : 'app-button-primary'}` : `work-action work-action-save app-icon-button${clean ? ' is-saved' : ''}`}
+      aria-label={buttonLabel}>
+      <span className="work-save-icon" aria-hidden="true">
+        {saving ? <Loader2 size={15} className="animate-spin" /> : clean ? <Check size={15} /> : null}
+      </span>
+      <span className="work-save-label">
+        <span>{buttonLabel}</span>
+        {!mobile && [...new Set([labels.save, labels.saving, labels.saved, labels.retry])].map(value => (
+          <span key={value} aria-hidden="true" className="work-save-measure">{value}</span>
+        ))}
+      </span>
+    </button>;
+  };
+  const actions = (mobile: boolean) => {
+    const saveAction = accountId ? saveButton(mobile, () => save()) : (
+      <AuthSignInButton mode="modal" fallback={saveButton(mobile, () => showToast(copy.signIn, 'error'))}>
+        {saveButton(mobile)}
+      </AuthSignInButton>
+    );
+    const newAction = (
+      <button type="button" disabled={busy || !authLoaded || Boolean(initialProject)} onClick={requestNew}
+        className={mobile ? 'work-mobile-new app-icon-button' : 'work-action work-action-new app-icon-button'}
+        aria-label={labels.newWork} title={labels.newWork}>
+        <Plus size={16} aria-hidden="true" className="shrink-0" />
+        <span className={mobile ? undefined : 'work-action-optional'}>{labels.newWork}</span>
+      </button>
+    );
+    return mobile ? <>{saveAction}{newAction}</> : <>{newAction}{saveAction}</>;
+  };
   const primary = 'app-button-primary min-h-11 w-full px-3 text-sm';
   const secondary = 'app-button-secondary min-h-11 w-full px-3 text-sm';
 
   return (
     <>
-      <button type="button" disabled={busy || !authLoaded || Boolean(initialProject)} onClick={requestNew}
-        className={buttonClass + ' app-icon-button disabled:opacity-40'}>
-        <Plus size={15} aria-hidden="true" className="shrink-0" />{labels.newWork}
-      </button>
-      {accountId ? saveButton(() => save()) : (
-        <AuthSignInButton mode="modal" fallback={saveButton(() => showToast(copy.signIn, 'error'))}>
-          {saveButton()}
-        </AuthSignInButton>
-      )}
+      {desktopTarget && createPortal(actions(false), desktopTarget)}
+      {mobileTarget && createPortal(actions(true), mobileTarget)}
+      <span className="sr-only" role="status">{label}</span>
       {mode && (
         <dialog ref={dialogRef} aria-labelledby="cloud-project-title" aria-describedby="cloud-project-description"
           className="app-dialog onboarding-dialog fixed m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto p-5 text-left text-(--app-ink) sm:p-6"

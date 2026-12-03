@@ -583,6 +583,8 @@ const ko: TranslationMessages = {
     privacyPolicy: "개인정보 처리방침",
     termsOfService: "서비스 이용약관",
     publicGallery: "공개 갤러리",
+    managePublishedShares: "게시된 공유 관리",
+    currentWork: "현재 작품",
     myWorks: "내 작품",
     myWorksShort: "작품",
     publicGalleryShort: "갤러리",

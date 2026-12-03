@@ -2,11 +2,12 @@ import { expect, test, type Page } from '@playwright/test';
 import { parseProjectBundle } from '../../src/cloudProjectBundle';
 import type { CloudProject } from '../../src/cloudProjects/api';
 import { readDraft } from './helpers/readDraft';
-import { isDesktopLayout, openPanel } from './helpers/sidebarNavigation';
+import { isDesktopLayout, openPanel, openWork } from './helpers/sidebarNavigation';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAFElEQVR4nGP0XhDPAANMDEgANwcAQWQBUlRTZ6oAAAAASUVORK5CYII=', 'base64');
 
 async function editTitle(page: Page, title: string) {
+  await closeDrawer(page);
   await openPanel(page, 'Content');
   await page.getByRole('button', { name: 'Open Editor' }).click();
   await page.getByPlaceholder('Title').fill(title);
@@ -38,12 +39,14 @@ test('signed-out editing never starts cloud project requests', async ({ page }) 
     return route.fulfill({ status: 401, json: {} });
   });
   await page.goto('/');
+  await openWork(page);
   const newButton = page.getByRole('button', { name: 'New', exact: true });
   await expect(page.getByRole('button', { name: 'Save work', exact: true })).toBeVisible();
   await newButton.click();
   await expect(page.getByRole('dialog', { name: 'Start a new work?' })).toHaveCount(0);
   await expect.poll(async () => (await readDraft(page))?.scene.poem.title).toBe('');
   await editTitle(page, 'Local only');
+  await openWork(page);
   await expect.poll(async () => (await readDraft(page))?.scene.poem.title).toBe('Local only');
   await page.getByRole('button', { name: 'Save work', exact: true }).click();
   await newButton.click();
@@ -55,6 +58,7 @@ test('signed-out editing never starts cloud project requests', async ({ page }) 
   await confirm.getByRole('button', { name: 'Start new without saving' }).click();
   await expect.poll(async () => (await readDraft(page))?.scene.poem.title).toBe('');
   await page.reload();
+  await openWork(page);
   await expect(page.getByRole('button', { name: 'Save work', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
   expect(requests).toBe(0);
@@ -92,27 +96,33 @@ test('lost update acknowledgement after Undo never reloads as Saved', async ({ p
   });
   await page.goto('/');
   await editTitle(page, 'Acknowledged A');
+  await openWork(page);
   await page.getByRole('button', { name: 'Save work', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeDisabled({ timeout: 25_000 });
   await expect.poll(async () => (await readDraft(page))?.scene.work?.clean).toBe(true);
   // Reopen the acknowledged scene as the undo baseline. Save is not an
   // undo boundary; fast consecutive edits can share one history entry.
   await page.reload();
+  await openWork(page);
   await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
   await expect.poll(async () => (await readDraft(page))?.scene.poem.title).toBe('Acknowledged A');
   await editTitle(page, 'Committed B');
-  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await openWork(page);
+  await page.getByRole('button', { name: isDesktopLayout(page) ? 'Save work' : 'Save changes', exact: true }).click();
   try {
     await expect.poll(() => bases.length).toBe(2);
     expect(remoteTitle).toBe('Committed B');
+    await closeDrawer(page);
     await page.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect.poll(async () => (await readDraft(page))?.scene.poem.title).toBe('Acknowledged A');
     await expect.poll(async () => (await readDraft(page))?.scene.work).toMatchObject({ revision: 1, clean: false, uncertain: true });
   } finally { finishUpdate(); }
+  await openWork(page);
   const retry = page.getByRole('button', { name: 'Retry save', exact: true });
   await expect(retry).toBeEnabled({ timeout: 25_000 });
   await page.reload();
+  await openWork(page);
   await expect(retry).toBeEnabled();
   await page.getByRole('button', { name: 'New', exact: true }).click();
   const confirm = page.getByRole('dialog', { name: 'Start a new work?' });
@@ -203,9 +213,11 @@ test('direct save, exact retry, conflict copy, reload identity and new-work boun
   await closeDrawer(page);
   expect(cloudRequests).toBe(0);
 
+  await openWork(page);
+
   const save = page.getByRole('button', { name: 'Save work', exact: true });
   const retry = page.getByRole('button', { name: 'Retry save', exact: true });
-  const update = page.getByRole('button', { name: 'Save changes', exact: true });
+  const update = page.getByRole('button', { name: isDesktopLayout(page) ? 'Save work' : 'Save changes', exact: true });
   const savedButton = page.getByRole('button', { name: 'Saved', exact: true });
   const newButton = page.getByRole('button', { name: 'New', exact: true });
   const dialog = page.getByRole('dialog', { name: 'Cloud projects', exact: true });
@@ -217,6 +229,7 @@ test('direct save, exact retry, conflict copy, reload identity and new-work boun
   await expect(page.getByRole('alert')).toContainText('result is uncertain');
   await expect.poll(async () => (await readDraft(page))?.scene.work?.revision).toBe(0);
   await editTitle(page, 'New local edits');
+  await openWork(page);
   await retry.click();
   await expect(update).toBeEnabled({ timeout: 25_000 });
   expect(writes).toHaveLength(2);
@@ -248,6 +261,7 @@ test('direct save, exact retry, conflict copy, reload identity and new-work boun
   await expect.poll(async () => (await readDraft(page))?.scene.work?.id).toBe(writes[3].id);
   await expect.poll(async () => (await readDraft(page))?.scene.work?.clean).toBe(true);
   await page.reload();
+  await openWork(page);
   await expect(savedButton).toBeDisabled();
   expect(writes).toHaveLength(4);
   // The Library is the only normal opening/management entry.
@@ -273,6 +287,7 @@ test('direct save, exact retry, conflict copy, reload identity and new-work boun
   await page.getByLabel('Upload Logo').setInputFiles({ name: 'corrupt.png', mimeType: 'image/png', buffer: corruptPng });
   await expect.poll(async () => (await readDraft(page))?.scene.decorations.logos[1]?.imageUrl).toMatch(/^draft-asset:/);
   await closeDrawer(page);
+  await openWork(page);
   await update.click();
   await expect(page.getByRole('alert')).toContainText('image could not be validated', { timeout: 25_000 });
   expect(writes).toHaveLength(4);
@@ -282,6 +297,7 @@ test('direct save, exact retry, conflict copy, reload identity and new-work boun
   await expect.poll(async () => (await readDraft(page))?.scene.decorations.logos[1]?.imageUrl).toMatch(/^draft-asset:/);
   // A dirty restored work retains its original ID/base revision on reload.
   await page.reload();
+  await openWork(page);
   await expect(update).toBeEnabled();
   expect((await readDraft(page))?.scene.work).toMatchObject({ id: original.project.id, revision: 2, clean: false });
   expect(writes).toHaveLength(4);
@@ -301,6 +317,7 @@ test('direct save, exact retry, conflict copy, reload identity and new-work boun
 
   // Save-and-new must not erase the current work on a rejected save.
   await editTitle(page, 'Third work');
+  await openWork(page);
   rejectNextWrite = true;
   await newButton.click();
   await confirm.getByRole('button', { name: 'Save and start new' }).click();

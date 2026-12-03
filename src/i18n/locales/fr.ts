@@ -583,6 +583,8 @@ const fr: TranslationMessages = {
     privacyPolicy: "Politique de confidentialité",
     termsOfService: "Conditions d’utilisation",
     publicGallery: "Galerie publique",
+    managePublishedShares: "Gérer les partages publiés",
+    currentWork: "Œuvre actuelle",
     myWorks: "Mes œuvres",
     myWorksShort: "Œuvres",
     publicGalleryShort: "Galerie",

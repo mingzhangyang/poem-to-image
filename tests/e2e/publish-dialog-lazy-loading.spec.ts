@@ -6,7 +6,7 @@ test.describe('first publish dialog import on mobile', () => {
 
   for (const entry of [
     { button: 'Publish shareable link', title: 'Publish this artwork' },
-    { button: 'Library', title: 'Library' },
+    { button: 'Manage published shares', title: 'Library' },
   ]) {
     test(`${entry.button}: pending import blocks the dock and hands off focus and scroll locking`, async ({ page }) => {
       await page.addInitScript(() => {
@@ -26,7 +26,7 @@ test.describe('first publish dialog import on mobile', () => {
 
       try {
         await page.goto('/', { waitUntil: 'domcontentloaded' });
-        const exportButton = page.getByRole('button', { name: 'Export', exact: true });
+        const exportButton = page.getByRole('button', { name: 'Works', exact: true });
         const drawer = page.locator('#mobile-controls-drawer');
         const styleButton = page.locator('#mobile-dock button').filter({ hasText: 'Style' });
         const loadingDialog = page.locator('[aria-labelledby="publish-dialog-loading-title"]');

@@ -54,10 +54,10 @@ test('editor chrome uses quiet opaque surfaces without changing navigation', asy
 test('desktop export dialog shares the floating surface and restores focus', async ({ page }) => {
   test.skip(!isDesktopLayout(page), 'Desktop export dialog; mobile uses the drawer');
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  const trigger = page.getByRole('button', { name: 'Export Image', exact: true });
+  const trigger = page.getByRole('button', { name: 'Export & Share', exact: true });
   await trigger.focus();
   await trigger.click();
-  const dialog = page.getByRole('dialog', { name: 'Export Image' });
+  const dialog = page.getByRole('dialog', { name: 'Export & Share' });
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveCSS('border-top-left-radius', '20px');
   await expect(dialog).toHaveCSS('background-color', paper);

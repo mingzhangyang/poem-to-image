@@ -188,8 +188,8 @@ for (const format of ['png', 'webp'] as const) {
       expect(red[1]).toBeLessThan(40);
       expect(red[2]).toBeLessThan(40);
       for (const pixel of [transparent, unused]) expect(Math.min(...pixel.slice(0, 3))).toBeGreaterThan(210);
-      await page.getByRole('button', { name: 'Export Image', exact: true }).click();
-      const dialog = page.getByRole('dialog', { name: 'Export Image' });
+      await page.getByRole('button', { name: 'Export & Share', exact: true }).click();
+      const dialog = page.getByRole('dialog', { name: 'Export & Share' });
       await dialog.getByLabel('Export Format').selectOption(format);
       await dialog.getByLabel('Export Quality').selectOption('1');
       const pending = page.waitForEvent('download');

@@ -1,0 +1,152 @@
+/* Work commands share the stage, but never the undo/zoom control groups. */
+.editor-stage {
+	container-type: inline-size;
+}
+
+.work-actions {
+	position: absolute;
+	left: 50%;
+	transform: translateX(-50%);
+	align-items: center;
+	gap: 0;
+	padding: 3px;
+	white-space: nowrap;
+	background: var(--app-surface-strong);
+	border: 1px solid var(--app-line);
+	border-radius: 12px;
+	box-shadow: 0 1px 4px rgb(36 53 50 / 6%);
+}
+
+.work-actions-cloud {
+	display: flex;
+	align-items: center;
+}
+
+.work-action {
+	display: inline-flex;
+	min-height: 38px;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	padding: 0 10px;
+	border-radius: 8px;
+	color: var(--app-ink);
+	font-size: 13px;
+	font-weight: 500;
+}
+
+.work-action:disabled {
+	opacity: 0.55;
+}
+
+.work-action-save {
+	color: var(--app-brand);
+	font-weight: 600;
+}
+
+.work-action-save.is-saved {
+	color: var(--app-muted);
+	opacity: 1;
+}
+
+.work-action-export {
+	border-left: 1px solid var(--app-line);
+	border-radius: 0 8px 8px 0;
+}
+
+.work-save-icon {
+	display: inline-flex;
+	width: 15px;
+	height: 15px;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+}
+
+/* Measure every localized state so neighboring actions do not move. */
+.work-save-label {
+	display: inline-grid;
+	text-align: center;
+}
+
+.work-save-label > span {
+	grid-area: 1 / 1;
+}
+
+.work-save-measure {
+	visibility: hidden;
+}
+
+.work-mobile-section {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8px;
+}
+
+.work-mobile-section h4,
+.work-mobile-save {
+	grid-column: 1 / -1;
+}
+
+.work-mobile-actions {
+	display: contents;
+}
+
+.work-mobile-save,
+.work-mobile-new,
+.work-mobile-library {
+	min-height: 44px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.work-mobile-new,
+.work-mobile-library {
+	color: var(--app-brand);
+}
+
+.work-mobile-save.is-saved:disabled {
+	opacity: 1;
+	color: var(--app-muted);
+	border-color: var(--app-line);
+}
+
+/* In short landscape windows the fixed dock must not cover the fitted art. */
+@media (max-width: 1023px) and (max-height: 480px) {
+	.editor-stage {
+		min-height: 100dvh;
+		padding-top: calc(4.5rem + env(safe-area-inset-top));
+		padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+	}
+}
+
+/* The stage width excludes the rail and panel, unlike viewport breakpoints. */
+@container (max-width: 780px) {
+	.work-action-optional {
+		display: none;
+	}
+
+	.work-action-new,
+	.work-action-export {
+		width: 38px;
+		padding: 0;
+	}
+}
+
+@container (max-width: 900px) {
+	.preview-zoom .preview-zoom-slider {
+		display: none;
+	}
+}
+
+@media (min-width: 1024px) {
+	@container (max-width: 760px) {
+		.preview-zoom > button {
+			width: 32px;
+		}
+	}
+}

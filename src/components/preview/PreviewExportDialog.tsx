@@ -1,6 +1,6 @@
-import { useCallback, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Download, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import type { CanvasPreviewProps } from '../../types';
 import { useDialogA11y } from '../../hooks/useDialogA11y';
 import { SidebarFooter } from '../sidebar/SidebarFooter';
@@ -10,30 +10,29 @@ type PreviewExportDialogProps = Pick<CanvasPreviewProps,
   'exportScale' | 'onExportScaleChange' | 'onDownload' | 'onShare' | 'onCopy' |
   'onPublishLink' | 'publishLinkLabel' | 'onManageShares' | 'manageSharesLabel' |
   'isExporting' | 'isSharing' | 'canShare'
->;
+> & { isOpen: boolean; onClose: () => void };
 
 /** Desktop export trigger and its dialog share the same focus-trap lifetime. */
 export function PreviewExportDialog({
   t, canvasWidth, canvasHeight, exportFormat, onExportFormatChange,
   exportScale, onExportScaleChange, onDownload, onShare, onCopy,
   onPublishLink, publishLinkLabel, onManageShares, manageSharesLabel,
-  isExporting, isSharing, canShare,
+  isExporting, isSharing, canShare, isOpen, onClose,
 }: PreviewExportDialogProps) {
   const reduceMotion = useReducedMotion();
-  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const exportDialogRef = useRef<HTMLDivElement>(null);
-  const closeExportModal = useCallback(() => setIsExportModalOpen(false), []);
+  const closeExportModal = onClose;
 
-  useDialogA11y({ isOpen: isExportModalOpen, dialogRef: exportDialogRef, onClose: closeExportModal });
-  const isOutputBusy = isExporting || isSharing;
+  useDialogA11y({ isOpen, dialogRef: exportDialogRef, onClose: closeExportModal });
 
-  const handleOpenExportModal = () => {
-    if (isOutputBusy) {
-      return;
-    }
-
-    setIsExportModalOpen(true);
-  };
+  useEffect(() => {
+    if (!isOpen) return;
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const closeOnMobile = () => { if (!desktop.matches) onClose(); };
+    desktop.addEventListener('change', closeOnMobile);
+    closeOnMobile();
+    return () => desktop.removeEventListener('change', closeOnMobile);
+  }, [isOpen, onClose]);
 
   const handleSaveFromModal = () => {
     onDownload();
@@ -61,18 +60,8 @@ export function PreviewExportDialog({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={handleOpenExportModal}
-        disabled={isOutputBusy}
-        className="app-button-primary hidden lg:flex absolute bottom-6 right-6 z-20 items-center justify-center gap-2 px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-70"
-      >
-        <Download className="h-4 w-4" />
-        {t(canShare ? 'exportAndShare' : 'exportImage')}
-      </button>
-
       <AnimatePresence>
-        {isExportModalOpen ? (
+        {isOpen ? (
           <>
             <motion.button
               type="button"
@@ -102,7 +91,7 @@ export function PreviewExportDialog({
                 <div className="flex items-start justify-between gap-4 border-b border-(--app-line) px-6 py-5">
                   <div className="min-w-0">
                     <p id="export-dialog-title" className="text-xs font-semibold uppercase tracking-[0.24em] text-(--app-accent-500)">
-                      {t(canShare ? 'exportAndShare' : 'exportImage')}
+                      {t('exportAndShare')}
                     </p>
                     <p id="export-dialog-description" className="mt-2 text-sm leading-5 text-(--app-accent-700)">
                       {t('saveImageModalDescription')}

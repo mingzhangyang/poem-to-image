@@ -1,5 +1,4 @@
-import { Maximize2, Minus, Plus, Undo2, Redo2 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Download, Maximize2, Minus, Plus, Undo2, Redo2 } from 'lucide-react';
 import type { CanvasPreviewProps } from '../../types';
 import { clamp, ZOOM_MIN, ZOOM_MAX, ZOOM_STEP } from './previewViewportMath';
 
@@ -9,12 +8,14 @@ type PreviewToolbarProps = Pick<CanvasPreviewProps,
   hasSelectedElement: boolean;
   onEditSelected: () => void;
   onFitViewport: () => void;
-  cloudAction?: ReactNode;
+  workActionsRef: (element: HTMLDivElement | null) => void;
+  onOpenExport: () => void;
+  isOutputBusy: boolean;
 };
 
 export function PreviewToolbar({
   t, previewZoom, onPreviewZoomChange, canUndo, canRedo, onUndo, onRedo,
-  hasSelectedElement, onEditSelected, onFitViewport, cloudAction,
+  hasSelectedElement, onEditSelected, onFitViewport, workActionsRef, onOpenExport, isOutputBusy,
 }: PreviewToolbarProps) {
   // The slider controls zoom relative to the fitted canvas, not its pixel-to-CSS scale.
   const previewScalePercent = Math.round(previewZoom * 100);
@@ -27,7 +28,7 @@ export function PreviewToolbar({
         </button>
       )}
 
-      <div className="absolute left-[calc(1rem+env(safe-area-inset-left))] right-[calc(1rem+env(safe-area-inset-right))] top-[calc(1rem+env(safe-area-inset-top))] z-20 flex flex-wrap items-start justify-between gap-2 lg:left-6 lg:right-6 lg:top-6">
+      <div className="preview-toolbar absolute left-[calc(1rem+env(safe-area-inset-left))] right-[calc(1rem+env(safe-area-inset-right))] top-[calc(1rem+env(safe-area-inset-top))] z-20 flex items-start justify-between gap-2 lg:left-6 lg:right-6 lg:top-6">
       <div className="flex items-center gap-1 app-floating-surface px-1.5 py-1 text-xs text-(--app-accent-700)">
         <button
           type="button"
@@ -51,11 +52,16 @@ export function PreviewToolbar({
         </button>
       </div>
 
-      <div className="order-3 flex w-full justify-center 2xl:order-2 2xl:w-auto">
-        <div className="flex max-w-full items-center gap-1 app-floating-surface px-1.5 py-1">{cloudAction}</div>
+      <div className="work-actions hidden lg:flex" aria-label={t('myWorks')}>
+        <div ref={workActionsRef} className="work-actions-cloud" />
+        <button type="button" onClick={onOpenExport} disabled={isOutputBusy}
+          className="work-action work-action-export app-icon-button" aria-label={t('exportAndShare')} title={t('exportAndShare')}>
+          <Download size={16} aria-hidden="true" />
+          <span className="work-action-optional">{t('exportAndShare')}</span>
+        </button>
       </div>
 
-      <div className="order-2 flex items-center gap-0.5 app-floating-surface px-1.5 py-1 text-xs text-(--app-accent-700) 2xl:order-3">
+      <div className="preview-zoom flex items-center gap-0.5 app-floating-surface px-1.5 py-1 text-xs text-(--app-accent-700)">
         <button
           type="button"
           onClick={() => onPreviewZoomChange(clamp(previewZoom - ZOOM_STEP, ZOOM_MIN, ZOOM_MAX))}
@@ -74,7 +80,7 @@ export function PreviewToolbar({
           step="1"
           value={Math.round(previewZoom * 100)}
           onChange={(event) => onPreviewZoomChange(Number(event.target.value) / 100)}
-          className="app-range-compact hidden lg:block w-20"
+          className="preview-zoom-slider app-range-compact hidden lg:block w-20"
           aria-label={t('previewZoom')}
           title={t('previewZoom')}
         />

@@ -47,8 +47,8 @@ test('all nine export format and scale combinations produce correctly sized, uni
   const filenames = new Set<string>();
   for (const format of ['png', 'jpg', 'webp'] as const) {
     for (const scale of [1, 2, 3] as const) {
-      await page.getByRole('button', { name: 'Export Image' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Export Image' });
+      await page.getByRole('button', { name: 'Export & Share' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Export & Share' });
       await dialog.getByLabel('Export Format').selectOption(format);
       await dialog.getByLabel('Export Quality').selectOption(String(scale));
       const downloadPromise = page.waitForEvent('download', { timeout: 30_000 });

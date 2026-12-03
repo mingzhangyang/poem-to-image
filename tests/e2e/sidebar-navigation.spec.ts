@@ -378,7 +378,7 @@ test.describe('mobile dock and More menu', () => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
 
     const dock = page.locator('#mobile-dock');
-    await expect(dock.locator('button, a')).toHaveText(['Content', 'Style', 'Layout', 'Export', 'More']);
+    await expect(dock.locator('button, a')).toHaveText(['Content', 'Style', 'Layout', 'Works', 'More']);
     await expect(dock.getByRole('link', { name: 'Public gallery', exact: true })).toHaveCount(0);
     await dock.getByRole('button', { name: 'More', exact: true }).click();
     const menu = page.getByRole('dialog', { name: 'More', exact: true });
@@ -416,7 +416,7 @@ test.describe('mobile dock and More menu', () => {
     await dismissOnboarding(page);
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     const dock = page.locator('#mobile-dock');
-    await expect(dock.getByRole('button')).toHaveText(['Content', 'Style', 'Layout', 'Export', 'More']);
+    await expect(dock.getByRole('button')).toHaveText(['Content', 'Style', 'Layout', 'Works', 'More']);
     // Settings moved from a floating shortcut into More.
     await expect(page.getByRole('button', { name: 'Settings', exact: true })).toHaveCount(0);
 

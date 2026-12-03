@@ -64,8 +64,8 @@ test('real-browser SVG preview and Canvas PNG export share punctuation positions
     body: await page.screenshot(), contentType: 'image/png',
   });
 
-  await page.getByRole('button', { name: 'Export Image' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Export Image' });
+  await page.getByRole('button', { name: 'Export & Share' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Export & Share' });
   const downloadEvent = page.waitForEvent('download', { timeout: 45_000 });
   await dialog.getByRole('button', { name: 'Copy image' }).click();
   const download = await downloadEvent;

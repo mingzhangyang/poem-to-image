@@ -49,7 +49,12 @@ export function useCloudLibraryHandoff() {
   return { project, pending: expiresAt !== null && expiredNonce !== nonce, close: () => setEntry(null) };
 }
 
-type CloudActionProps = CloudEditorProps & { libraryProject: CloudOpenProject | null; onHandoffClose: () => void };
+type CloudActionProps = CloudEditorProps & {
+  libraryProject: CloudOpenProject | null;
+  onHandoffClose: () => void;
+  desktopTarget: HTMLElement | null;
+  mobileTarget: HTMLElement | null;
+};
 
 export function CloudProjectAction({ libraryProject, onHandoffClose, ...props }: CloudActionProps) {
   const { isLoaded, isSignedIn, userId, getToken } = useAppAuth();

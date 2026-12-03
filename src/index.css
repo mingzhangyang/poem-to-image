@@ -3,6 +3,7 @@
 @import "./styles/scrollbar.css";
 @import "./styles/controls.css";
 @import "./styles/surfaces.css";
+@import "./styles/editor-work-actions.css";
 @import "./styles/pages.css";
 
 /* Editor fonts are injected on demand by src/fontLoader.ts (poem/stamp) and

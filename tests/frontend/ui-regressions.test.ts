@@ -124,7 +124,7 @@ test('desktop and mobile paper selectors both receive the editor language', () =
   // Both layouts render panels from the shared definition.
   assert.match(sidebar, /<SidebarRail\b/, 'desktop sidebar must render the navigation rail');
   assert.match(sidebar, /renderGroup\(desktopView\)/, 'desktop panel area must show the active panel');
-  assert.match(sidebar, /\[\.\.\.PANEL_GROUP_ORDER, 'export', 'settings'\]/, 'mobile dock and More menu must list every panel');
+  assert.match(sidebar, /\[\.\.\.PANEL_GROUP_ORDER, 'work', 'settings'\]/, 'mobile dock and More menu must list every panel');
 });
 
 test('mobile dock pins four destinations and lists the rest under More', () => {
@@ -242,13 +242,12 @@ test('mobile preview toolbars sit on matching safe-area margins', () => {
   const preview = readRepoFile('src/components/preview/PreviewToolbar.tsx');
   // The floating mobile settings button was removed, so undo/redo no longer reserves room for it.
   assert.equal(preview.includes('4.25rem'), false, 'undo/redo must not keep the old settings-button offset');
-  // Undo/redo, zoom and the work actions now share one wrapping toolbar.
-  // Check its classes independently, so class order cannot affect the result.
-  const toolbar = preview.match(/className="([^"]*\bflex-wrap\b[^"]*)"/)?.[1];
-  assert.ok(toolbar, 'the preview tools must share a wrapping toolbar');
+  // Controls share the same safe-area row; work actions only appear on desktop.
+  const toolbar = preview.match(/className="([^"]*\bpreview-toolbar\b[^"]*)"/)?.[1];
+  assert.ok(toolbar, 'the preview tools must share a toolbar row');
   const classes = new Set(toolbar.split(/\s+/));
   for (const token of [
-    'absolute', 'flex', 'flex-wrap', 'justify-between',
+    'absolute', 'flex', 'justify-between',
     'left-[calc(1rem+env(safe-area-inset-left))]',
     'right-[calc(1rem+env(safe-area-inset-right))]',
     'top-[calc(1rem+env(safe-area-inset-top))]',
@@ -256,4 +255,5 @@ test('mobile preview toolbars sit on matching safe-area margins', () => {
   ]) {
     assert.ok(classes.has(token), `preview toolbar must include ${token}`);
   }
+  assert.ok(!classes.has('flex-wrap'), 'the controls must not create a second toolbar row');
 });

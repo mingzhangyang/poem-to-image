@@ -84,7 +84,7 @@ test('filters, places, restores and exports an ornament', async ({ page }) => {
     const canvasBox = (await artwork.boundingBox())!;
     const flowerBox = (await images.first().boundingBox())!;
     const preview = await images.first().screenshot();
-    await button('Export Image').click();
+    await button('Export & Share').click();
     const downloading = page.waitForEvent('download');
     await page.getByRole('dialog').getByRole('button', {name: 'Save Image', exact: true}).click();
     const download = await downloading;
@@ -140,7 +140,7 @@ test('exports a Chinese autumn chrysanthemum card within 30 seconds', async ({ p
   await button(/菊/).click();
   await button('右下').click();
   if (isMobile) await page.keyboard.press('Escape');
-  await button(isMobile ? '导出' : '导出图片').click();
+  await button(isMobile ? '作品' : '导出与分享').click();
   const downloading = page.waitForEvent('download');
   await page.getByRole('dialog').getByRole('button', { name: '保存图片' }).click();
   expect((await downloading).suggestedFilename()).toMatch(/\.png$/);
@@ -253,7 +253,7 @@ test('drags a wide uploaded logo to the canvas edge by its image and exports it 
   expect(Math.abs(atTop.y - canvas.y)).toBeLessThan(2);
 
   if (!isDesktopLayout(page)) return;
-  await page.getByRole('button', { name: 'Export Image', exact: true }).click();
+  await page.getByRole('button', { name: 'Export & Share', exact: true }).click();
   const downloading = page.waitForEvent('download');
   await page.getByRole('dialog').getByRole('button', { name: 'Save Image', exact: true }).click();
   const exported = sharp((await (await downloading).path())!);

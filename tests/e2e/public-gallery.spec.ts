@@ -19,9 +19,9 @@ test.beforeEach(async ({ page }) => {
 
 async function openPublishDialog(page: Page, isMobile: boolean) {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  if (isMobile) await page.getByRole('button', { name: 'Export', exact: true }).click();
-  else await page.getByRole('button', { name: /Export Image/ }).click();
-  await page.getByRole('dialog', { name: /Export/ }).getByRole('button', { name: 'Publish shareable link' }).click();
+  if (isMobile) await page.getByRole('button', { name: 'Works', exact: true }).click();
+  else await page.getByRole('button', { name: /Export & Share/ }).click();
+  await page.getByRole('dialog', { name: /Export|Works/ }).getByRole('button', { name: 'Publish shareable link' }).click();
   const dialog = page.getByRole('dialog', { name: 'Publish this artwork' });
   await expect(dialog).toBeVisible();
   return dialog;

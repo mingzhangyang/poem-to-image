@@ -592,6 +592,8 @@ const en = {
     privacyPolicy: "Privacy Policy",
     termsOfService: "Terms of Service",
     publicGallery: "Public gallery",
+    managePublishedShares: "Manage published shares",
+    currentWork: "Current work",
     myWorks: "My Works",
     myWorksShort: "Works",
     publicGalleryShort: "Gallery",

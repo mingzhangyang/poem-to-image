@@ -97,6 +97,33 @@ grid, artwork thumbnails, selection/drag overlays and export geometry are
 unchanged. Status/danger colors and seal-specific artwork controls remain
 distinct.
 
+### Editor work actions
+
+Desktop places New, cloud Save and Export & Share together in one quiet paper
+surface centered over the available canvas, separate from undo/redo and zoom.
+The save control reserves space for every localized state, so saving, saved and
+retry do not move adjacent actions. Saved means an acknowledged, unchanged
+cloud revision; local draft protection must never be presented as cloud success.
+The surface has a fine border, a small radius and minimal elevation. Save uses
+text emphasis rather than a filled block. At narrower **stage** widths, compact
+the secondary actions and zoom control without wrapping into a second row;
+icon-only actions retain their full accessible names and titles.
+
+On mobile, keep the canvas free of a persistent work-action surface. The
+existing five-item dock opens the Works drawer, which groups current-work
+actions above the existing export settings and output actions. Cloud save is
+the primary action; New, My Works and output actions remain quiet and touchable.
+The desktop and mobile presentations share one cloud controller, including
+in-flight operations, retry and confirmation state, even while the drawer is
+closed or the viewport changes. On short landscape screens, fit the artwork
+above the existing dock and its safe area. Preserve dialog focus, live status,
+and all existing draft, library, sharing and export behavior.
+
+`tests/e2e/visual-work-actions.spec.ts` captures English and Simplified Chinese
+review images and checks stage-width layouts, all interface languages, the
+mobile drawer and focus. CI uploads these as `visual-*.png` artifacts for human
+comparison with the previously approved run; they are not pixel baselines.
+
 ## Standalone page language (V4)
 
 Gallery, Library (collection and detail), Account, About, Privacy, Terms and the
