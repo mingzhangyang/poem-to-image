@@ -11,6 +11,14 @@ Its maple leaves, moon, boat and silvergrass are part of the background image;
 they are not separate editable layers. The gallery uses a smaller WebP derived
 from the same image, and visitors can still add ornaments independently.
 
+`moonlit-toast.webp` (a poet under a pine raising a cup to the moon),
+`qingming-rain.webp` (a herd boy on an ox pointing to a blossoming village in
+spring rain) and `lake-pavilion-snow.webp` (a snowy lake pavilion and small
+boat) are user-provided 1672 × 941 landscape artworks defined in
+`src/templates/landscape-scenes.ts`. Like Xunyang, they are stretched over the
+canvas so nothing is cropped, and their 480 × 270 gallery thumbnails are shown
+uncropped (`src/templates/landscape-artwork-ids.ts`).
+
 1. `mountain-waterfall-generated.webp`
 - Used by `mountain-mist-photo`.
 - Generated on 2026-05-27 with the built-in image generation workflow.

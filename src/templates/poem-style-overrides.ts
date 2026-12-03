@@ -70,6 +70,9 @@ export const templatePoemStyleOverrides: Partial<Record<EditorTemplateId, Partia
   'bamboo-brush': illustratedPoemStyles,
   'chrysanthemum-brush': illustratedPoemStyles,
   'western-pass': illustratedPoemStyles,
+  'moonlit-toast': illustratedPoemStyles,
+  'qingming-rain': illustratedPoemStyles,
+  'lake-pavilion-snow': illustratedPoemStyles,
   'xunyang-autumn-moon': {
     'en': { bodyLineHeight: 1, bodyLetterSpacing: 0, bodyAlign: 'left', titleLineHeight: 1.1, titleLetterSpacing: 0, authorLineHeight: 1.1, authorLetterSpacing: 0 },
     'zh-CN': { bodyLineHeight: 1, bodyLetterSpacing: 0, bodyAlign: 'left', titleLineHeight: 1.1, titleLetterSpacing: 0, authorLineHeight: 1.1, authorLetterSpacing: 0 },
