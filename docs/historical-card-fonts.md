@@ -5,11 +5,15 @@ traditional Zhu-wen renderer. Existing saved seals and imported templates keep
 their stored mode, face, text and geometry unchanged. New traditional seal preset
 choices use CNS; the modern-calligraphy preset keeps Ma Shan Zheng.
 
-The new fonts are **not stamp-only**. They appear in the ordinary card-wide
+CNS and MOE Li are **not stamp-only**. They appear in the ordinary card-wide
 Typography font selector, applying to the poem title, body, author and source.
 Each custom text box can inherit the card font or choose its own. Chinese
 historical faces also appear among signature options. The stamp retains its
-own independent font choice.
+own independent font choice, which also offers Jinwen, Chongxi, Zhongshan and
+LXGW Seal. Those four were removed from the card selector (limited coverage
+or very large files); works that already use them on card text still load
+and render them, and the selector shows them by name while selected. The
+curated card list and the retired faces are in `src/fontOptions.ts`.
 
 CNS, MOE Li, Chine-Culture Jinwen and Chongxi Seal load by `FontFace` only
 when selected. They are never eagerly bundled into the JavaScript. The

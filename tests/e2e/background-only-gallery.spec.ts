@@ -29,7 +29,7 @@ test('background-only selection preserves all other draft fields and uploaded as
   await openPanel(page, 'Size');
   await page.getByRole('combobox', { name: 'Preset Sizes' }).selectOption('print-card');
   await openPanel(page, 'Typography');
-  await page.getByRole('combobox', { name: 'Font Family' }).selectOption('system-ui, sans-serif');
+  await page.getByRole('combobox', { name: 'Font Family' }).selectOption('"Ma Shan Zheng", cursive');
   await page.getByRole('button', { name: 'Vertical', exact: true }).click();
   await openPanel(page, 'Size');
   await page.getByRole('checkbox', { name: 'Show Border' }).check();

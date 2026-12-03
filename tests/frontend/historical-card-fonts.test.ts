@@ -39,10 +39,12 @@ function makeFormat12Font(): ArrayBuffer {
   return b;
 }
 
-test('new historical faces are selectable throughout the card without changing poem defaults', () => {
+test('curated historical faces are selectable throughout the card without changing poem defaults', () => {
   const fonts = getAllFontOptions().map(option => option.value);
+  for (const face of [CNS_SEAL_FONT_STACK, CLERICAL_FONT_STACK]) assert.ok(fonts.includes(face));
+  // Jinwen and Chongxi stay stamp fonts; saved card text that uses them still renders.
+  for (const face of [JINWEN_FONT_STACK, CHONGXI_SEAL_FONT_STACK]) assert.ok(!fonts.includes(face));
   for (const face of [CNS_SEAL_FONT_STACK, CLERICAL_FONT_STACK, JINWEN_FONT_STACK, CHONGXI_SEAL_FONT_STACK]) {
-    assert.ok(fonts.includes(face));
     assert.equal(isSealScriptFont(face), true);
     assert.ok(getVerifiedSealFont(face));
   }

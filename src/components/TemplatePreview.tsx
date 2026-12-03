@@ -3,6 +3,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import type { Language } from '../translations';
 import type { EditorTemplateDefinition } from '../types';
 import { getTemplatePreviewStyle } from '../templates/preview-style';
+import { LANDSCAPE_ARTWORK_TEMPLATE_IDS } from '../templates/landscape-artwork-ids';
 import { ensureFontLoaded } from '../fontLoader';
 import { ensureSignatureFontsLoaded } from '../signatureRendering';
 
@@ -80,7 +81,7 @@ export function TemplatePreview({
   const [failedPreviewImage, setFailedPreviewImage] = useState<string | null>(null);
   const candidatePreviewImage = showLiveClassicPreview ? undefined : template.previewImage;
   const previewImage = candidatePreviewImage !== failedPreviewImage ? candidatePreviewImage : undefined;
-  const objectFit = template.id === 'xunyang-autumn-moon' ? 'contain' : template.background.backgroundSize === 'stretch'
+  const objectFit = LANDSCAPE_ARTWORK_TEMPLATE_IDS.has(template.id) ? 'contain' : template.background.backgroundSize === 'stretch'
     ? 'fill'
     : (template.background.backgroundSize ?? 'cover');
   const backgroundStyle: CSSProperties = previewImage

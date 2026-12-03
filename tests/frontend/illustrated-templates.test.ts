@@ -112,3 +112,28 @@ test('plum, orchid, bamboo, and chrysanthemum form a Chinese poetry collection',
   assert.equal(resolveTemplateForLanguage('pastoral-homestead', 'zh-CN')?.seriesKey, 'templateSeriesPoeticScenes');
   assert.equal(resolveTemplateForLanguage('peach-blossom', 'zh-CN')?.seriesKey, 'templateSeriesIllustrated');
 });
+
+test('user-provided landscape scenes keep the whole artwork and appear with poetic landscapes', async () => {
+  const { LANDSCAPE_ARTWORK_TEMPLATE_IDS } = await import('../../src/templates/landscape-artwork-ids');
+  const { TEMPLATE_GALLERY_CATEGORIES } = await import('../../src/templates/gallery');
+  const scenes = TEMPLATE_GALLERY_CATEGORIES.find((category) => category.key === 'templateCategoryChineseScenes');
+  for (const id of ['moonlit-toast', 'qingming-rain', 'lake-pavilion-snow'] as const) {
+    assert.equal(editorTemplates.filter((template) => template.id === id).length, 1);
+    assert.ok(LANDSCAPE_ARTWORK_TEMPLATE_IDS.has(id), id);
+    assert.ok(scenes?.ids.includes(id), id);
+    for (const language of LANGUAGES) {
+      const template = resolveTemplateForLanguage(id, language);
+      assert.ok(template, `${id} / ${language}`);
+      assert.equal(template.seriesKey, 'templateSeriesPoeticScenes');
+      assert.equal(template.background.backgroundImage, `/template-backgrounds/${id}.webp`);
+      assert.equal(template.background.backgroundSize, 'stretch');
+      assert.equal(template.decorations.showStamp, false);
+      assert.equal(template.typography.writingMode, ['zh-CN', 'zh-TW', 'ja'].includes(language) ? 'vertical-rl' : 'horizontal-tb');
+    }
+    const template = resolveTemplateForLanguage(id, 'en')!;
+    for (const asset of [template.background.backgroundImage, template.previewImage]) {
+      assert.ok(asset);
+      assert.ok((await stat(path.join(process.cwd(), 'public', asset.slice(1)))).size > 0, asset);
+    }
+  }
+});

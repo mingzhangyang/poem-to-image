@@ -109,7 +109,7 @@ for (const edit of ['mode', 'font'] as const) {
     if (edit === 'mode') {
       await mode.selectOption('baiwen');
     } else {
-      await font.selectOption('"InkPoem Xiaozhuan", "Noto Serif SC", serif');
+      await font.selectOption('"InkPoem MOE Li", "Noto Serif SC", serif');
     }
     const expectedMode = await mode.inputValue();
     const expectedFont = await font.inputValue();

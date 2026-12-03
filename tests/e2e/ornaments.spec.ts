@@ -79,7 +79,7 @@ test('filters, places, restores and exports an ornament', async ({ page }) => {
   await expect(images.first()).toHaveCSS('transform', 'matrix(-1, 0, 0, 1, 0, 0)');
   if ((page.viewportSize()?.width ?? 0) >= 1024) {
     await openPanel(page, 'Typography');
-    await page.getByRole('combobox', { name: 'Font Family' }).selectOption('system-ui, sans-serif');
+    await page.getByRole('combobox', { name: 'Font Family' }).selectOption('"Ma Shan Zheng", cursive');
     const artwork = page.locator('[data-artwork-canvas]');
     const canvasBox = (await artwork.boundingBox())!;
     const flowerBox = (await images.first().boundingBox())!;

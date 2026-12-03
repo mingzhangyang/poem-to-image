@@ -71,6 +71,9 @@ export const templateTypographyOverrides: Partial<Record<EditorTemplateId, Parti
   'bamboo-brush': illustratedTypography,
   'chrysanthemum-brush': illustratedTypography,
   'western-pass': illustratedTypography,
+  'moonlit-toast': illustratedTypography,
+  'qingming-rain': illustratedTypography,
+  'lake-pavilion-snow': illustratedTypography,
   'listening-to-rain': {
     'zh-CN': { writingMode: 'vertical-rl', fontSize: 32, padding: 90, lineHeight: 1.72, letterSpacing: 3 },
     'zh-TW': { writingMode: 'vertical-rl', fontSize: 32, padding: 90, lineHeight: 1.72, letterSpacing: 3 },

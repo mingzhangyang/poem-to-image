@@ -67,7 +67,7 @@ test('traditional suggestions follow effective layer font and do not rewrite the
   const scopes = page.getByRole('group', { name: 'Typography', exact: true });
   await scopes.getByRole('button', { name: 'Body', exact: true }).click();
   await expect(hint).toContainText('诗 → 詩');
-  await page.getByRole('combobox', { name: 'Font Family · Body', exact: true }).selectOption('system-ui, sans-serif');
+  await page.getByRole('combobox', { name: 'Font Family · Body', exact: true }).selectOption('"Ma Shan Zheng", cursive');
   await expect(hint).toHaveCount(0);
   await scopes.getByRole('button', { name: 'Global', exact: true }).click();
   await expect(hint).toHaveCount(0);

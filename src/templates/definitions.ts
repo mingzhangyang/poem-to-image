@@ -4,6 +4,7 @@ import { illustratedTemplates } from './illustrated';
 import { postcardTemplates } from './postcards';
 import { premiumPostcardTemplates } from './premium-postcards';
 import { xunyangAutumnMoonTemplates } from './xunyang-autumn-moon';
+import { landscapeSceneTemplates } from './landscape-scenes';
 import { listeningToRainTemplates } from './listening-to-rain';
 import { minimalTemplates } from './minimal';
 
@@ -13,6 +14,7 @@ export const ALL_EDITOR_TEMPLATES: EditorTemplateDefinition[] = [
   ...premiumPostcardTemplates,
   ...listeningToRainTemplates,
   ...xunyangAutumnMoonTemplates,
+  ...landscapeSceneTemplates,
   ...minimalTemplates,
   ...([
     ['kraft-fiber', 'templateKraftFiber', 'templateKraftFiberDesc', 'b6ce1c11', '#bd8b59'],

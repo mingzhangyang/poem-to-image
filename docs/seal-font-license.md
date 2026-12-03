@@ -5,6 +5,19 @@
 InkPoem uses two **opt-in**, licensed seal-script faces. Neither is a universal
 Chinese font. The browser only downloads the faces when selected for a stamp.
 
+Both faces have since been removed from the stamp font picker because of their
+limited coverage; the picker now offers CNS 說文解字, MOE Li, Chine-Culture
+Jinwen and Chongxi Seal (see `historical-card-fonts.md`) plus two brush faces.
+Saved seals that use Zhongshan or LXGW Seal still load and render them, and
+the picker shows the face by name while it is selected. The sources below
+remain accurate for those saved seals.
+
+No openly licensed **Miaozhuan (缪篆)** font was found as of 2026-12: the
+available Miaozhuan faces (for example Founder 方正字迹-繆篆 and the
+印篆 faces on free-font sites) are commercial or personal-use-only and cannot
+be redistributed by a web app. MOE Li (教育部隶书), labelled "汉印风格" in
+the picker, is the closest openly licensed square Han-seal look.
+
 1. **Jingfeng Zhongshan Wang Seal Script** (敬峰中山王篆, 战国中山王篆)
    - Author: **Jingfeng Liu (刘敬峰)**.
    - Source: https://github.com/SuperMate-Ai/JFZSKSealScript
