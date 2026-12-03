@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { LayoutTemplate, Text, TextCursorInput } from 'lucide-react';
-import { BAKUDAI_FONT, MASA_FONT, getOtherFontOptions, getRecommendedFontOptions } from '../../fontOptions';
+import { BAKUDAI_FONT, MASA_FONT, getOtherFontOptions, getRecommendedFontOptions, getUnlistedFontOption } from '../../fontOptions';
 import { getVerifiedSealFont } from '../../sealFontSources';
 import type { Language } from '../../translations';
 import type { ContentSectionProps, FontWeight, TranslateFn, TypographySectionProps, WritingMode } from '../../types';
@@ -19,6 +19,7 @@ export function TypographyPanel({ language, t, typography, content }: Typography
   const [scope, setScope] = useState<'global' | PoemStyleScope>('global');
   const recommendedFonts = getRecommendedFontOptions(language);
   const otherFonts = getOtherFontOptions(language);
+  const unlistedFont = getUnlistedFontOption(typography.fontFamily);
   const globalFontText = [
     content.poemStyle.titleFontFamily ? '' : content.poem.title,
     content.poemStyle.authorFontFamily ? '' : content.poem.author,
@@ -56,6 +57,7 @@ export function TypographyPanel({ language, t, typography, content }: Typography
             onChange={(event) => typography.onFontFamilyChange(event.target.value)}
             className="app-select text-sm"
           >
+            {unlistedFont && <option value={unlistedFont.value}>{unlistedFont.label}</option>}
             <optgroup label={t('fontGroupRecommended')}>
               {recommendedFonts.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -240,6 +242,10 @@ export function TypographyPanel({ language, t, typography, content }: Typography
                   value={content.poemStyle[`${scope}FontFamily`] || ''}
                   onChange={(event) => content.onPoemStyleChange({ [`${scope}FontFamily`]: event.target.value })}>
                   <option value="">{t('fontUseCard')}</option>
+                  {(() => {
+                    const unlisted = getUnlistedFontOption(content.poemStyle[`${scope}FontFamily`]);
+                    return unlisted && <option value={unlisted.value}>{unlisted.label}</option>;
+                  })()}
                   {[...recommendedFonts, ...otherFonts].map((option) => (
                     <option key={option.value} value={option.value}>{option.value === MASA_FONT ? t('fontMasa') : option.value === BAKUDAI_FONT ? t('fontBakudai') : option.label}</option>
                   ))}

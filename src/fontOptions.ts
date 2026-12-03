@@ -13,48 +13,64 @@ export interface FontOption {
 export const MASA_FONT = '"InkPoem Masa", cursive';
 export const BAKUDAI_FONT = '"InkPoem Bakudai", cursive';
 
+const LXGW_WENKAI_FONT = '"LXGW WenKai Screen", "Noto Serif SC", serif';
+
+/**
+ * The curated card fonts, in picker order: Chinese (regular faces, then
+ * brush calligraphy, then historical scripts), Traditional Chinese, Japanese,
+ * Korean, then Latin. Every template default font must stay in this list.
+ */
 const FONT_OPTIONS: FontOption[] = [
+  { value: LXGW_WENKAI_FONT, label: '霞鹜文楷 · 楷体' },
+  { value: '"Noto Serif SC", serif', label: '思源宋体 · Noto Serif SC' },
+  { value: '"Noto Sans SC", sans-serif', label: '思源黑体 · Noto Sans SC' },
+  { value: '"Ma Shan Zheng", cursive', label: '马善政 · 楷书' },
+  { value: '"ZCOOL XiaoWei", serif', label: '站酷小薇 · 魏碑' },
+  { value: '"Zhi Mang Xing", cursive', label: '志莽行书 · 行书' },
+  { value: '"Liu Jian Mao Cao", cursive', label: '刘建毛草 · 草书' },
   { value: MASA_FONT, label: 'Masa Font' },
   { value: BAKUDAI_FONT, label: 'Bakudai Font' },
+  { value: CLERICAL_FONT_STACK, label: '教育部隶书 · 隶书（按需加载）' },
   { value: CNS_SEAL_FONT_STACK, label: '全字库说文解字 · 小篆（按需加载）' },
-  { value: CLERICAL_FONT_STACK, label: '教育部隶书（按需加载）' },
-  { value: JINWEN_FONT_STACK, label: 'Chine-Culture · 金文（按需加载）' },
-  { value: CHONGXI_SEAL_FONT_STACK, label: '崇羲篆体（按需加载）' },
+  { value: '"Noto Serif TC", serif', label: '思源宋體 · Noto Serif TC' },
+  { value: '"Noto Sans TC", sans-serif', label: '思源黑體 · Noto Sans TC' },
+  { value: '"Shippori Mincho", serif', label: 'しっぽり明朝 · Shippori Mincho' },
+  { value: '"Noto Sans JP", sans-serif', label: 'Noto Sans JP · ゴシック' },
+  { value: '"Zen Kaku Gothic New", sans-serif', label: 'Zen Kaku Gothic New · 角ゴシック' },
+  { value: '"Gowun Batang", serif', label: '고운바탕 · Gowun Batang' },
+  { value: '"Noto Sans KR", sans-serif', label: 'Noto Sans KR · 고딕' },
+  { value: '"Black Han Sans", sans-serif', label: 'Black Han Sans · 디스플레이' },
+  { value: '"Cormorant Garamond", serif', label: 'Cormorant Garamond · classic serif' },
+  { value: '"Playfair Display", serif', label: 'Playfair Display · editorial serif' },
+  { value: '"Lora", serif', label: 'Lora · book serif' },
+  { value: '"Spectral", serif', label: 'Spectral · literary serif' },
+  { value: '"Source Sans 3", sans-serif', label: 'Source Sans 3 · clean sans' },
+  { value: '"Space Mono", monospace', label: 'Space Mono · monospace' },
+];
+
+/**
+ * Faces removed from the picker because they duplicated a kept face, had poor
+ * glyph coverage, were very large, or did not suit poetry. Saved works and
+ * shared links that use them still load and render them; the picker shows
+ * them by name only while they are the current choice.
+ */
+const RETIRED_FONT_OPTIONS: FontOption[] = [
+  { value: '"Long Cang", cursive', label: 'Long Cang · 行草' },
+  { value: '"ZCOOL KuaiLe", cursive', label: '站酷快乐体' },
+  { value: '"ZCOOL QingKe HuangYou", cursive', label: '站酷庆科黄油体' },
+  { value: JINWEN_FONT_STACK, label: 'Chine-Culture · 金文' },
+  { value: CHONGXI_SEAL_FONT_STACK, label: '崇羲篆体' },
   { value: SEAL_FONT_STACK, label: '敬峰中山王篆 · 战国篆书' },
   { value: SMALL_SEAL_FONT_STACK, label: '霞鹜篆书 · 小篆' },
-  { value: '"LXGW WenKai Screen", "Noto Serif SC", serif', label: '霞鹜文楷 (清晰手写 · 本地字体)' },
-  { value: '"ZCOOL KuaiLe", cursive', label: '站酷快乐体 (趣味手写 · 本地字体)' },
-  { value: '"Noto Serif SC", serif', label: 'Noto Serif SC (中文衬线)' },
-  { value: '"Noto Sans SC", sans-serif', label: 'Noto Sans SC (中文黑体)' },
-  { value: '"ZCOOL XiaoWei", serif', label: 'ZCOOL XiaoWei (小魏碑)' },
-  { value: '"Ma Shan Zheng", cursive', label: 'Ma Shan Zheng (手写楷体)' },
-  { value: '"Zhi Mang Xing", cursive', label: 'Zhi Mang Xing (手写行书)' },
-  { value: '"Liu Jian Mao Cao", cursive', label: 'Liu Jian Mao Cao (手写草书)' },
-  { value: '"Long Cang", cursive', label: 'Long Cang (行草)' },
-  { value: '"ZCOOL QingKe HuangYou", cursive', label: 'ZCOOL QingKe HuangYou (黄油体)' },
-  { value: '"Noto Serif TC", serif', label: 'Noto Serif TC (繁中衬线)' },
-  { value: '"Noto Sans TC", sans-serif', label: 'Noto Sans TC (繁中黑体)' },
-  { value: '"Noto Serif JP", serif', label: 'Noto Serif JP (和文明朝)' },
-  { value: '"Noto Sans JP", sans-serif', label: 'Noto Sans JP (和文ゴシック)' },
-  { value: '"Shippori Mincho", serif', label: 'Shippori Mincho (日系明朝)' },
-  { value: '"Zen Kaku Gothic New", sans-serif', label: 'Zen Kaku Gothic New (角ゴシック)' },
-  { value: '"Noto Serif KR", serif', label: 'Noto Serif KR (한글 명조)' },
-  { value: '"Noto Sans KR", sans-serif', label: 'Noto Sans KR (한글 고딕)' },
-  { value: '"Gowun Batang", serif', label: 'Gowun Batang (한글 바탕)' },
-  { value: '"Black Han Sans", sans-serif', label: 'Black Han Sans (한글 디스플레이)' },
-  { value: '"Playfair Display", serif', label: 'Playfair Display (editorial serif)' },
-  { value: '"Lora", serif', label: 'Lora (book serif)' },
-  { value: '"Cormorant Garamond", serif', label: 'Cormorant Garamond (classic serif)' },
-  { value: '"Spectral", serif', label: 'Spectral (literary serif)' },
-  { value: '"Source Sans 3", sans-serif', label: 'Source Sans 3 (clean sans)' },
-  { value: '"Space Mono", monospace', label: 'Space Mono (monospace)' },
+  { value: '"Noto Serif JP", serif', label: 'Noto Serif JP · 明朝' },
+  { value: '"Noto Serif KR", serif', label: 'Noto Serif KR · 명조' },
   { value: 'monospace', label: 'Generic Monospace' },
-  { value: 'system-ui, sans-serif', label: 'System UI (fallback)' },
+  { value: 'system-ui, sans-serif', label: 'System UI' },
 ];
 
 const LANGUAGE_DEFAULT_FONTS: Record<Language, string> = {
   en: '"Playfair Display", serif',
-  'zh-CN': '"LXGW WenKai Screen", "Noto Serif SC", serif',
+  'zh-CN': LXGW_WENKAI_FONT,
   'zh-TW': '"Noto Serif TC", serif',
   ja: '"Shippori Mincho", serif',
   ko: '"Gowun Batang", serif',
@@ -63,64 +79,33 @@ const LANGUAGE_DEFAULT_FONTS: Record<Language, string> = {
   de: '"Spectral", serif',
 };
 
+const CHINESE_CALLIGRAPHY_FONTS = [
+  '"Ma Shan Zheng", cursive',
+  '"ZCOOL XiaoWei", serif',
+  '"Zhi Mang Xing", cursive',
+  '"Liu Jian Mao Cao", cursive',
+  MASA_FONT, BAKUDAI_FONT,
+  CLERICAL_FONT_STACK, CNS_SEAL_FONT_STACK,
+];
+
+const LATIN_FONTS = [
+  '"Cormorant Garamond", serif',
+  '"Playfair Display", serif',
+  '"Lora", serif',
+  '"Spectral", serif',
+  '"Source Sans 3", sans-serif',
+];
+
+/** Listed in display order; each language's default comes first. */
 const LANGUAGE_RECOMMENDED_FONTS: Record<Language, string[]> = {
-  en: [
-    '"Playfair Display", serif',
-    '"Source Sans 3", sans-serif',
-    '"Cormorant Garamond", serif',
-    '"Space Mono", monospace',
-  ],
-  'zh-CN': [
-    MASA_FONT, BAKUDAI_FONT,
-    CNS_SEAL_FONT_STACK, CLERICAL_FONT_STACK, JINWEN_FONT_STACK, CHONGXI_SEAL_FONT_STACK,
-    '"LXGW WenKai Screen", "Noto Serif SC", serif',
-    '"ZCOOL KuaiLe", cursive',
-    '"Noto Serif SC", serif',
-    '"Noto Sans SC", sans-serif',
-    '"ZCOOL XiaoWei", serif',
-    '"Ma Shan Zheng", cursive',
-    '"Zhi Mang Xing", cursive',
-    '"ZCOOL QingKe HuangYou", cursive',
-  ],
-  'zh-TW': [
-    MASA_FONT, BAKUDAI_FONT,
-    CNS_SEAL_FONT_STACK, CLERICAL_FONT_STACK, JINWEN_FONT_STACK, CHONGXI_SEAL_FONT_STACK,
-    '"Noto Serif TC", serif',
-    '"Noto Sans TC", sans-serif',
-    '"Noto Serif SC", serif',
-    '"Ma Shan Zheng", cursive',
-    '"ZCOOL XiaoWei", serif',
-  ],
-  ja: [
-    '"Shippori Mincho", serif',
-    '"Noto Serif JP", serif',
-    '"Noto Sans JP", sans-serif',
-    '"Zen Kaku Gothic New", sans-serif',
-  ],
-  ko: [
-    '"Gowun Batang", serif',
-    '"Noto Serif KR", serif',
-    '"Noto Sans KR", sans-serif',
-    '"Black Han Sans", sans-serif',
-  ],
-  es: [
-    '"Lora", serif',
-    '"Source Sans 3", sans-serif',
-    '"Playfair Display", serif',
-    '"Space Mono", monospace',
-  ],
-  fr: [
-    '"Cormorant Garamond", serif',
-    '"Source Sans 3", sans-serif',
-    '"Playfair Display", serif',
-    '"Space Mono", monospace',
-  ],
-  de: [
-    '"Spectral", serif',
-    '"Source Sans 3", sans-serif',
-    '"Playfair Display", serif',
-    '"Space Mono", monospace',
-  ],
+  'zh-CN': [LXGW_WENKAI_FONT, '"Noto Serif SC", serif', '"Noto Sans SC", sans-serif', ...CHINESE_CALLIGRAPHY_FONTS],
+  'zh-TW': ['"Noto Serif TC", serif', '"Noto Sans TC", sans-serif', ...CHINESE_CALLIGRAPHY_FONTS],
+  ja: ['"Shippori Mincho", serif', '"Noto Sans JP", sans-serif', '"Zen Kaku Gothic New", sans-serif'],
+  ko: ['"Gowun Batang", serif', '"Noto Sans KR", sans-serif', '"Black Han Sans", sans-serif'],
+  en: ['"Playfair Display", serif', ...LATIN_FONTS.filter((font) => font !== '"Playfair Display", serif')],
+  es: ['"Lora", serif', ...LATIN_FONTS.filter((font) => font !== '"Lora", serif')],
+  fr: [...LATIN_FONTS],
+  de: ['"Spectral", serif', ...LATIN_FONTS.filter((font) => font !== '"Spectral", serif')],
 };
 
 const ILLUSTRATED_SERIF_FONTS: Record<Language, string> = {
@@ -389,9 +374,9 @@ export function getDefaultFontForLanguage(language: Language) {
 }
 
 export function getRecommendedFontOptions(language: Language) {
-  const recommendedFonts = new Set(LANGUAGE_RECOMMENDED_FONTS[language]);
-
-  return FONT_OPTIONS.filter((option) => recommendedFonts.has(option.value));
+  return LANGUAGE_RECOMMENDED_FONTS[language]
+    .map((value) => FONT_OPTIONS.find((option) => option.value === value))
+    .filter((option): option is FontOption => Boolean(option));
 }
 
 /** Shared by the global card font picker and independently styled text boxes. */
@@ -403,6 +388,18 @@ export function getOtherFontOptions(language: Language) {
   const recommendedFonts = new Set(LANGUAGE_RECOMMENDED_FONTS[language]);
 
   return FONT_OPTIONS.filter((option) => !recommendedFonts.has(option.value));
+}
+
+/**
+ * A font a saved work uses that the picker no longer lists, so the select can
+ * keep showing it instead of silently displaying another face.
+ */
+export function getUnlistedFontOption(value: string | undefined): FontOption | null {
+  if (!value || FONT_OPTIONS.some((option) => option.value === value)) return null;
+  const retired = RETIRED_FONT_OPTIONS.find((option) => option.value === value);
+  if (retired) return retired;
+  const family = value.split(',')[0]?.trim().replace(/^["']|["']$/g, '') || value;
+  return { value, label: family };
 }
 
 export function getTemplateFontForLanguage(templateId: EditorTemplateId, language: Language) {

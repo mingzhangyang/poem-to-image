@@ -1,5 +1,5 @@
 import { ArrowDownToLine, ArrowUpToLine, ChevronDown, ChevronUp, Text, TextCursorInput, Trash2 } from 'lucide-react';
-import { BAKUDAI_FONT, MASA_FONT, getAllFontOptions } from '../../fontOptions';
+import { BAKUDAI_FONT, MASA_FONT, getAllFontOptions, getUnlistedFontOption } from '../../fontOptions';
 import type { DecorationsSectionProps, TranslateFn } from '../../types';
 import { TraditionalFontHint } from '../TraditionalFontHint';
 import { TextSpacingControls } from '../TextSpacingControls';
@@ -46,6 +46,10 @@ export function CustomTextList({ t, decorations, cardFontFamily, legacySpacing }
                 fontFamily: event.target.value || undefined,
               })}>
               <option value="">{t('fontUseCard')}</option>
+              {(() => {
+                const unlisted = getUnlistedFontOption(customText.fontFamily);
+                return unlisted && <option value={unlisted.value}>{unlisted.label}</option>;
+              })()}
               {getAllFontOptions().map((font) => (
                 <option key={font.value} value={font.value}>{font.value === MASA_FONT ? t('fontMasa') : font.value === BAKUDAI_FONT ? t('fontBakudai') : font.label}</option>
               ))}
