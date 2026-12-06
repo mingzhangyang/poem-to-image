@@ -21,7 +21,7 @@ export const pricingCreatorCopy: Record<Language, Record<"heading" | "free" | "c
     "included": "12 months of InkPoem Creator",
     "choose": "Choose a Creator plan",
     "packageStorage": "{size} private cloud storage",
-    "storageByPackage": "Private cloud storage depends on the package. With several purchases in their 12 months, the largest applies.",
+    "storageByPackage": "Each purchase grants private cloud storage for its own 12 months. Of the unexpired grants, the largest applies (or the free limit if none remain). Your quota can drop while Creator is still active; existing works are kept.",
     "aiIncluded": "Includes {count} AI background credits",
     "aiSection": "Included AI background credits",
     "aiOptional": "AI backgrounds are optional. Credits are spent only when you generate one, and remaining credits stay usable after Creator ends."
@@ -46,7 +46,7 @@ export const pricingCreatorCopy: Record<Language, Record<"heading" | "free" | "c
     "included": "12 个月 InkPoem Creator",
     "choose": "选择 Creator 套餐",
     "packageStorage": "{size} 私人云端存储",
-    "storageByPackage": "私人云端存储空间取决于购买的套餐；12 个月内有多笔购买时，按其中最大的计算。",
+    "storageByPackage": "每笔购买的私人云端存储额度分别有效 12 个月；取尚未到期的额度中最大的一档，若均已到期则恢复免费额度。即使 Creator 仍有效，存储额度也可能降低；已有作品会保留。",
     "aiIncluded": "附赠 {count} AI 背景积分",
     "aiSection": "附赠的 AI 背景生成积分",
     "aiOptional": "AI 背景是可选功能：只有生成时才扣积分，Creator 到期后剩余积分仍可使用。"
@@ -71,7 +71,7 @@ export const pricingCreatorCopy: Record<Language, Record<"heading" | "free" | "c
     "included": "12 個月 InkPoem Creator",
     "choose": "選擇 Creator 方案",
     "packageStorage": "{size} 私人雲端儲存",
-    "storageByPackage": "私人雲端儲存空間取決於購買的方案；12 個月內有多筆購買時，以其中最大者計算。",
+    "storageByPackage": "每筆購買的私人雲端儲存額度各自有效 12 個月；取尚未到期的額度中最大的一檔，若均已到期則恢復免費額度。即使 Creator 仍有效，儲存額度也可能降低；既有作品會保留。",
     "aiIncluded": "附贈 {count} AI 背景點數",
     "aiSection": "附贈的 AI 背景生成點數",
     "aiOptional": "AI 背景是選用功能：只有生成時才扣點數，Creator 到期後剩餘點數仍可使用。"
@@ -96,7 +96,7 @@ export const pricingCreatorCopy: Record<Language, Record<"heading" | "free" | "c
     "included": "InkPoem Creator 12か月",
     "choose": "Creator プランを選ぶ",
     "packageStorage": "プライベートクラウド保存容量 {size}",
-    "storageByPackage": "プライベートクラウドの保存容量はパッケージによって異なります。12 か月以内に複数回購入した場合は、最も大きい容量が適用されます。",
+    "storageByPackage": "購入ごとにプライベートクラウドの保存容量が個別に12か月間有効です。有効な容量のうち最大のものが適用され、すべて期限切れの場合は無料枠になります。Creator が有効な間も容量が減ることがありますが、既存の作品は保持されます。",
     "aiIncluded": "AI 背景クレジット {count} 付き",
     "aiSection": "付属の AI 背景生成クレジット",
     "aiOptional": "AI 背景は任意の機能です。生成したときだけクレジットを使い、Creator の期限後も残りのクレジットは使えます。"
@@ -121,7 +121,7 @@ export const pricingCreatorCopy: Record<Language, Record<"heading" | "free" | "c
     "included": "InkPoem Creator 12개월",
     "choose": "Creator 플랜 선택",
     "packageStorage": "비공개 클라우드 저장공간 {size}",
-    "storageByPackage": "비공개 클라우드 저장공간은 패키지에 따라 다릅니다. 12개월 안에 여러 번 구매한 경우 가장 큰 용량이 적용됩니다.",
+    "storageByPackage": "구매마다 비공개 클라우드 저장 공간이 각각 12개월간 유효합니다. 만료되지 않은 용량 중 가장 큰 용량이 적용되며 모두 만료되면 무료 한도가 적용됩니다. Creator가 활성 상태여도 한도가 줄어들 수 있지만 기존 작품은 유지됩니다.",
     "aiIncluded": "AI 배경 크레딧 {count} 포함",
     "aiSection": "포함된 AI 배경 생성 크레딧",
     "aiOptional": "AI 배경은 선택 기능입니다. 생성할 때만 크레딧이 차감되며, Creator가 끝난 뒤에도 남은 크레딧은 계속 쓸 수 있습니다."
@@ -146,7 +146,7 @@ export const pricingCreatorCopy: Record<Language, Record<"heading" | "free" | "c
     "included": "12 meses de InkPoem Creator",
     "choose": "Elige un plan Creator",
     "packageStorage": "{size} de almacenamiento privado en la nube",
-    "storageByPackage": "El almacenamiento privado en la nube depende del paquete. Si tienes varias compras dentro de sus 12 meses, se aplica la mayor.",
+    "storageByPackage": "Cada compra concede almacenamiento privado en la nube durante sus propios 12 meses. Se aplica la mayor capacidad aún vigente, o el límite gratuito si ninguna sigue vigente. El límite puede bajar aunque Creator siga activo; las obras existentes se conservan.",
     "aiIncluded": "Incluye {count} créditos para fondos con IA",
     "aiSection": "Créditos incluidos para fondos con IA",
     "aiOptional": "Los fondos con IA son opcionales. Solo se gastan créditos al generar uno, y los créditos restantes siguen disponibles cuando termina Creator."
@@ -171,7 +171,7 @@ export const pricingCreatorCopy: Record<Language, Record<"heading" | "free" | "c
     "included": "12 mois d’InkPoem Creator",
     "choose": "Choisir une offre Creator",
     "packageStorage": "{size} de stockage cloud privé",
-    "storageByPackage": "Le stockage cloud privé dépend du pack. Si plusieurs achats sont dans leurs 12 mois, le plus grand s'applique.",
+    "storageByPackage": "Chaque achat donne droit à 12 mois de stockage cloud privé, indépendamment des autres achats. La plus grande capacité encore valide s’applique, ou la limite gratuite si aucune ne reste valide. Le quota peut diminuer même si Creator est toujours actif ; les œuvres existantes sont conservées.",
     "aiIncluded": "Inclut {count} crédits de fonds IA",
     "aiSection": "Crédits de fonds IA inclus",
     "aiOptional": "Les fonds IA sont facultatifs. Les crédits ne sont utilisés qu’à la génération, et les crédits restants restent utilisables après la fin de Creator."
@@ -196,7 +196,7 @@ export const pricingCreatorCopy: Record<Language, Record<"heading" | "free" | "c
     "included": "12 Monate InkPoem Creator",
     "choose": "Creator-Plan wählen",
     "packageStorage": "{size} privater Cloud-Speicher",
-    "storageByPackage": "Der private Cloud-Speicher hängt vom Paket ab. Bei mehreren Käufen innerhalb ihrer 12 Monate gilt der größte.",
+    "storageByPackage": "Jeder Kauf gewährt eigenen privaten Cloud-Speicher für 12 Monate. Es gilt die größte noch gültige Kapazität, andernfalls die kostenlose Grenze. Die Speichergrenze kann sinken, obwohl Creator noch aktiv ist; bestehende Werke bleiben erhalten.",
     "aiIncluded": "Inklusive {count} KI-Hintergrund-Credits",
     "aiSection": "Enthaltene KI-Hintergrund-Credits",
     "aiOptional": "KI-Hintergründe sind optional. Credits werden nur beim Erzeugen verbraucht, und übrige Credits bleiben nach Ende von Creator nutzbar."

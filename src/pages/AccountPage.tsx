@@ -175,6 +175,7 @@ function AccountPageContent({ accountId }: { accountId: string | null }) {
                 <div className="mt-6 space-y-3 border-t border-(--app-line) pt-5">
                   <h3 className="text-sm font-semibold text-(--app-ink)">{benefits.plans} (USD)</h3>
                   <p className="text-xs leading-relaxed text-(--app-muted)">{t('pricingOneTime')}</p>
+                  <p data-testid="storage-renewal-rule" className="text-xs leading-relaxed text-(--app-muted)">{planCopy.storageByPackage}</p>
                   {isLoadingPackages ? (
                     <div className="flex justify-center py-4"><Loader2 className="w-5 h-5 animate-spin text-(--app-muted)" /></div>
                   ) : packagesError || packages.length === 0 ? (
