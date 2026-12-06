@@ -70,11 +70,11 @@ same for all packages.
   (`CREATOR_PRIVATE_BYTES_SQL`, used by save admission, usage and the weekly
   report) and the pricing page. The tier is derived from `orders.package_id`;
   no migration or stored grant.
-- Accounts that bought Starter before this change had 500 MB and now have
-  250 MB. As with expiry, nothing is deleted: works over the limit stay
-  readable, but a save is admitted only if it frees at least as many bytes
-  as it adds (for example, replacing the oldest of five retained versions)
-  until usage is back under 250 MB.
+- There were no paying accounts when this shipped, so no earlier purchase
+  needed a migration or grandfathered storage. If an account is over its
+  limit (for example after its larger purchase lapses), nothing is deleted:
+  works stay readable, and a save is admitted only if it frees at least as
+  many bytes as it adds until usage is back under the limit.
 
 ## Creator first, credits second
 
