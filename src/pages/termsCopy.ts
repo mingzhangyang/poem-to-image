@@ -6,15 +6,15 @@ const sections: Record<Language, [string, ...string[]][]> = {
   "en": [
     [
       "Scope and free creation",
-      "Local creation, templates and image export/copy/share tools are free. Account-backed cloud features, credit purchases and paid AI generation require sign-in. This is a proposed revision, not an approved new commercial agreement."
+      "Local creation, templates and image export/copy/share tools are free. Creator plans, other account-backed cloud features and AI generation require sign-in. This is a proposed revision, not an approved new commercial agreement."
     ],
     [
-      "One-time purchases and Creator",
-      "Stripe handles one-time credit purchases; price and quantity are confirmed at checkout. An eligible fulfilled purchase unlocks or renews 12 months of Creator, based on the latest qualifying expiry, independent of remaining credits. No subscription or automatic renewal. See Pricing and Account for current project, storage, template, version and public-share limits."
+      "Creator plans",
+      "Creator plans are bought with one-time payments through Stripe; price and plan contents are confirmed at checkout. A fulfilled eligible purchase unlocks or renews 12 months of Creator; the latest qualifying expiry applies. Private cloud storage depends on the plan; with several purchases within their 12 months, the largest applies. No subscription or automatic renewal. See Pricing and Account for current project, storage, template, version and public-share limits."
     ],
     [
-      "AI credits and cloud benefits",
-      "Credits pay for AI backgrounds; Creator storage and sharing are separate, not a byte-for-credit exchange. Credits are reserved at server acceptance and consumed on success; server-side failure triggers a restoration attempt. Leaving the editor does not guarantee cancellation. Provider output and availability vary. No credit-expiry, cash-value or transferability policy is established here."
+      "Included AI credits",
+      "Each plan includes AI background credits. AI backgrounds are optional; credits are spent only on them, and Creator ending does not remove remaining credits. Creator storage and sharing are not exchanged for credits. Credits are reserved at server acceptance and consumed on success; server-side failure triggers a restoration attempt. Leaving the editor does not guarantee cancellation. Provider output and availability vary. No credit-expiry, cash-value or transferability policy is established here."
     ],
     [
       "Your work and sharing",
@@ -36,15 +36,15 @@ const sections: Record<Language, [string, ...string[]][]> = {
   "zh-CN": [
     [
       "适用范围与免费创作",
-      "本地创作、模板及图片导出、复制和分享工具免费。账户云端功能、购买积分及付费 AI 生成需要登录。本修订版为拟议条款，不是已批准的新商业协议。"
+      "本地创作、模板及图片导出、复制和分享工具免费。Creator 套餐、其他账户云端功能及 AI 生成需要登录。本修订版为拟议条款，不是已批准的新商业协议。"
     ],
     [
-      "一次性充值与 Creator",
-      "积分套餐通过 Stripe 一次性付款，价格和数量以结账确认信息为准。符合条件且成功履约的充值解锁或续期 12 个月 Creator，取有效购买对应的最晚到期日，与剩余积分无关。不订阅、不自动续费。项目、存储、模板、历史版本及公开分享限额见定价页和账户。"
+      "Creator 套餐",
+      "Creator 套餐通过 Stripe 一次性付款购买，价格和套餐内容以结账确认信息为准。符合条件且成功履约的购买解锁或续期 12 个月 Creator，取有效购买对应的最晚到期日。私人云端存储空间取决于套餐；12 个月内有多笔购买时，按其中最大的计算。不订阅、不自动续费。项目、存储、模板、历史版本及公开分享限额见定价页和账户。"
     ],
     [
-      "AI 积分与云端权益",
-      "积分用于 AI 背景生成；Creator 存储及分享权益独立，不按字节兑换积分。服务器接受请求时预留积分，成功生成扣除显示的积分；服务端失败会尝试恢复，离开编辑器不保证取消请求。服务商输出和可用性可能变化。本草案不设积分有效期、现金价值或可转让政策。"
+      "附赠的 AI 积分",
+      "每个套餐附赠 AI 背景生成积分。AI 背景是可选功能，积分只在生成时扣除；Creator 到期不会清除剩余积分。Creator 存储及分享权益不按积分兑换。服务器接受请求时预留积分，成功生成扣除显示的积分；服务端失败会尝试恢复，离开编辑器不保证取消请求。服务商输出和可用性可能变化。本草案不设积分有效期、现金价值或可转让政策。"
     ],
     [
       "作品权利与分享",
@@ -66,15 +66,15 @@ const sections: Record<Language, [string, ...string[]][]> = {
   "zh-TW": [
     [
       "適用範圍與免費創作",
-      "本機創作、範本及圖片匯出、複製和分享工具免費。帳戶雲端功能、購買點數及付費 AI 產生須登入。本修訂版為擬議條款，不是已批准的新商業協議。"
+      "本機創作、範本及圖片匯出、複製和分享工具免費。Creator 方案、其他帳戶雲端功能及 AI 產生須登入。本修訂版為擬議條款，不是已批准的新商業協議。"
     ],
     [
-      "一次性儲值與 Creator",
-      "點數方案透過 Stripe 一次性付款，價格與數量以結帳確認資訊為準。符合條件且成功履約的儲值解鎖或續期 12 個月 Creator，取有效購買對應的最晚到期日，與剩餘點數無關。不訂閱、不自動續約。專案、儲存、範本、歷史版本及公開分享限額見定價頁及帳戶。"
+      "Creator 方案",
+      "Creator 方案透過 Stripe 一次性付款購買，價格與方案內容以結帳確認資訊為準。符合條件且成功履約的購買解鎖或續期 12 個月 Creator，取有效購買對應的最晚到期日。私人雲端儲存空間取決於方案；12 個月內有多筆購買時，以其中最大者計算。不訂閱、不自動續約。專案、儲存、範本、歷史版本及公開分享限額見定價頁及帳戶。"
     ],
     [
-      "AI 點數與雲端權益",
-      "點數用於 AI 背景產生；Creator 儲存及分享權益獨立，不按位元組兌換點數。伺服器接受請求時預留點數，成功產生扣除顯示的點數；伺服器端失敗會嘗試恢復，離開編輯器不保證取消請求。供應商輸出和可用性可能變動。本草案不設點數有效期限、現金價值或可轉讓政策。"
+      "附贈的 AI 點數",
+      "每個方案附贈 AI 背景產生點數。AI 背景是選用功能，點數只在產生時扣除；Creator 到期不會清除剩餘點數。Creator 儲存及分享權益不按點數兌換。伺服器接受請求時預留點數，成功產生扣除顯示的點數；伺服器端失敗會嘗試恢復，離開編輯器不保證取消請求。供應商輸出和可用性可能變動。本草案不設點數有效期限、現金價值或可轉讓政策。"
     ],
     [
       "作品權利與分享",
@@ -96,15 +96,15 @@ const sections: Record<Language, [string, ...string[]][]> = {
   "ja": [
     [
       "適用範囲と無料制作",
-      "ローカル制作、テンプレート、画像書き出し・コピー・共有ツールは無料です。アカウントのクラウド機能、クレジット購入、有料 AI 生成にはログインが必要です。本案は承認済みの新たな商業契約ではありません。"
+      "ローカル制作、テンプレート、画像書き出し・コピー・共有ツールは無料です。Creator プラン、その他のアカウントのクラウド機能、AI 生成にはログインが必要です。本案は承認済みの新たな商業契約ではありません。"
     ],
     [
-      "都度購入と Creator",
-      "Stripe による都度購入で価格とクレジット数を決済時に確認します。適格な履行済み購入で Creator が12か月有効または更新され、適格購入の最長期限で決まり残クレジットとは独立します。定期購入・自動更新はありません。作品、容量、テンプレート、履歴、共有の上限は料金・アカウントページを参照してください。"
+      "Creator プラン",
+      "Creator プランは Stripe による一回払いで購入し、価格とプラン内容は決済時に確認します。適格な履行済み購入で Creator が12か月有効または更新され、適格購入の最も遅い期限が適用されます。非公開クラウドストレージの容量はプランにより異なり、12か月以内に複数回購入した場合は最も大きい容量が適用されます。定期購入・自動更新はありません。作品、容量、テンプレート、履歴、共有の上限は料金・アカウントページを参照してください。"
     ],
     [
-      "AI クレジットとクラウド特典",
-      "クレジットは AI 背景生成用で、Creator の容量・共有特典は別です。バイトへの交換ではありません。サーバー受理で予約、成功時に表示量が消費され、サーバー側失敗時に復元を試みます。エディターを離れても取消しは保証されません。提供元の出力・可用性は変動し、有効期限、現金価値、譲渡可能性の方針は未決定です。"
+      "付属の AI クレジット",
+      "各プランには AI 背景生成クレジットが付いています。AI 背景は任意の機能で、クレジットは生成時にのみ消費され、Creator の期限が切れても残りのクレジットは消えません。Creator の容量・共有特典はクレジットと交換しません。サーバー受理で予約、成功時に表示量が消費され、サーバー側失敗時に復元を試みます。エディターを離れても取消しは保証されません。提供元の出力・可用性は変動し、有効期限、現金価値、譲渡可能性の方針は未決定です。"
     ],
     [
       "作品の権利と共有",
@@ -126,15 +126,15 @@ const sections: Record<Language, [string, ...string[]][]> = {
   "ko": [
     [
       "적용 범위 및 무료 창작",
-      "로컬 창작, 템플릿, 이미지 내보내기·복사·공유 도구는 무료입니다. 계정 기반 클라우드, 크레딧 구매, 유료 AI 생성에는 로그인이 필요합니다. 이 초안은 승인된 신규 상업 계약이 아닙니다."
+      "로컬 창작, 템플릿, 이미지 내보내기·복사·공유 도구는 무료입니다. Creator 플랜, 기타 계정 기반 클라우드 기능, AI 생성에는 로그인이 필요합니다. 이 초안은 승인된 신규 상업 계약이 아닙니다."
     ],
     [
-      "일회성 구매 및 Creator",
-      "Stripe를 통한 일회성 구매 시 가격과 크레딧 수량을 확인합니다. 적격 구매가 이행되면 Creator가 12개월 활성화·갱신되며 적격 구매의 가장 늦은 만료일을 기준으로 남은 크레딧과 별개입니다. 구독과 자동 갱신은 없습니다. 작품, 저장 공간, 템플릿, 버전 및 공개 공유 한도는 요금 및 계정 페이지를 확인하세요."
+      "Creator 플랜",
+      "Creator 플랜은 Stripe 일회성 결제로 구매하며 가격과 플랜 내용은 결제 시 확인합니다. 적격 구매가 이행되면 Creator가 12개월 활성화·갱신되며 적격 구매의 가장 늦은 만료일이 적용됩니다. 비공개 클라우드 저장공간은 플랜에 따라 다르며, 12개월 안에 여러 번 구매한 경우 가장 큰 용량이 적용됩니다. 구독과 자동 갱신은 없습니다. 작품, 저장 공간, 템플릿, 버전 및 공개 공유 한도는 요금 및 계정 페이지를 확인하세요."
     ],
     [
-      "AI 크레딧과 클라우드 혜택",
-      "크레딧은 AI 배경에 사용하고 Creator 저장 및 공유 혜택은 별개로 바이트와 교환하지 않습니다. 서버가 요청을 수락하면 예약되고 성공 시 표시량이 소비되며 서버 실패 시 복원을 시도합니다. 편집기를 나가도 취소가 보장되지 않습니다. 제공업체 출력 및 가용성이 달라질 수 있습니다. 크레딧 유효기간, 현금 가치 및 양도 정책은 정하지 않습니다."
+      "포함된 AI 크레딧",
+      "각 플랜에는 AI 배경 생성 크레딧이 포함됩니다. AI 배경은 선택 기능이며 크레딧은 생성할 때만 사용되고, Creator가 만료되어도 남은 크레딧은 사라지지 않습니다. Creator 저장 및 공유 혜택은 크레딧과 교환하지 않습니다. 서버가 요청을 수락하면 예약되고 성공 시 표시량이 소비되며 서버 실패 시 복원을 시도합니다. 편집기를 나가도 취소가 보장되지 않습니다. 제공업체 출력 및 가용성이 달라질 수 있습니다. 크레딧 유효기간, 현금 가치 및 양도 정책은 정하지 않습니다."
     ],
     [
       "작품 권리와 공유",
@@ -156,15 +156,15 @@ const sections: Record<Language, [string, ...string[]][]> = {
   "es": [
     [
       "Ámbito y creación gratuita",
-      "Las herramientas locales, plantillas, exportación, copia y compartición de imágenes son gratuitas. Las funciones cloud de cuenta, compra de créditos e IA de pago requieren iniciar sesión. Este proyecto no es un contrato comercial nuevo aprobado."
+      "Las herramientas locales, plantillas, exportación, copia y compartición de imágenes son gratuitas. Los planes Creator, las demás funciones cloud de cuenta y la generación con IA requieren iniciar sesión. Este proyecto no es un contrato comercial nuevo aprobado."
     ],
     [
-      "Compras únicas y Creator",
-      "Pagos únicos de créditos por Stripe; precio y cantidad se confirman al pagar. Una compra elegible cumplida activa o renueva 12 meses de Creator según la caducidad más tardía de compras elegibles, no el saldo. Sin suscripción ni renovación automática. Consulta Precios y Cuenta para límites de proyectos, almacenamiento, plantillas, versiones y enlaces públicos."
+      "Planes Creator",
+      "Los planes Creator se compran con un pago único mediante Stripe; precio y contenido del plan se confirman al pagar. Una compra elegible cumplida activa o renueva 12 meses de Creator; se aplica la caducidad más tardía de las compras elegibles. El almacenamiento privado en la nube depende del plan; si hay varias compras dentro de sus 12 meses, se aplica la mayor. Sin suscripción ni renovación automática. Consulta Precios y Cuenta para límites de proyectos, almacenamiento, plantillas, versiones y enlaces públicos."
     ],
     [
-      "Créditos IA y ventajas cloud",
-      "Los créditos pagan fondos IA; almacenamiento y publicaciones Creator son independientes, sin canje de bytes. Se reservan al aceptar el servidor y se consumen al tener éxito; ante fallo del servidor se intenta restaurarlos. Salir del editor no garantiza cancelar. Resultados y disponibilidad pueden variar. No se establece caducidad, valor en efectivo ni transferibilidad de créditos."
+      "Créditos de IA incluidos",
+      "Cada plan incluye créditos para fondos con IA. Los fondos con IA son opcionales; los créditos solo se gastan en ellos y el fin de Creator no elimina los créditos restantes. El almacenamiento y las publicaciones de Creator no se canjean por créditos. Se reservan al aceptar el servidor y se consumen al tener éxito; ante fallo del servidor se intenta restaurarlos. Salir del editor no garantiza cancelar. Resultados y disponibilidad pueden variar. No se establece caducidad, valor en efectivo ni transferibilidad de créditos."
     ],
     [
       "Derechos sobre obras y publicación",
@@ -186,15 +186,15 @@ const sections: Record<Language, [string, ...string[]][]> = {
   "fr": [
     [
       "Champ et création gratuite",
-      "Outils locaux, modèles, exportation, copie et partage d’images sont gratuits. Fonctions cloud liées au compte, achats de crédits et IA payante nécessitent connexion. Ce projet n’est pas un nouveau contrat commercial approuvé."
+      "Outils locaux, modèles, exportation, copie et partage d’images sont gratuits. Les offres Creator, les autres fonctions cloud liées au compte et la génération IA nécessitent une connexion. Ce projet n’est pas un nouveau contrat commercial approuvé."
     ],
     [
-      "Paiements ponctuels et Creator",
-      "Achats ponctuels via Stripe ; prix et crédits confirmés au paiement. Un achat éligible exécuté active ou renouvelle Creator pour 12 mois, selon l’expiration la plus tardive des achats éligibles et indépendamment du solde. Ni abonnement ni renouvellement automatique. Consultez Tarifs et Compte pour limites de projets, stockage, modèles, historique et partages publics."
+      "Offres Creator",
+      "Les offres Creator s’achètent par paiement unique via Stripe ; prix et contenu de l’offre sont confirmés au paiement. Un achat éligible exécuté active ou renouvelle Creator pour 12 mois ; l’expiration la plus tardive des achats éligibles s’applique. Le stockage cloud privé dépend de l’offre ; si plusieurs achats sont dans leurs 12 mois, le plus grand s’applique. Ni abonnement ni renouvellement automatique. Consultez Tarifs et Compte pour limites de projets, stockage, modèles, historique et partages publics."
     ],
     [
-      "Crédits IA et avantages cloud",
-      "Les crédits paient les fonds IA ; stockage et partage Creator sont distincts, sans échange d’octets. Réservés à l’acceptation serveur, consommés au succès ; échec serveur déclenche une tentative de restitution. Quitter l’éditeur ne garantit pas annulation. Résultats et disponibilité peuvent varier. Aucune règle d’expiration, valeur en espèces ou transférabilité n’est établie."
+      "Crédits IA inclus",
+      "Chaque offre inclut des crédits de fonds IA. Les fonds IA sont facultatifs ; les crédits ne servent qu’à eux et la fin de Creator ne supprime pas les crédits restants. Le stockage et le partage Creator ne s’échangent pas contre des crédits. Réservés à l’acceptation serveur, consommés au succès ; un échec serveur déclenche une tentative de restitution. Quitter l’éditeur ne garantit pas l’annulation. Résultats et disponibilité peuvent varier. Aucune règle d’expiration, valeur en espèces ou transférabilité n’est établie."
     ],
     [
       "Droits sur les œuvres et partage",
@@ -216,15 +216,15 @@ const sections: Record<Language, [string, ...string[]][]> = {
   "de": [
     [
       "Geltungsbereich und kostenlose Gestaltung",
-      "Lokale Werkzeuge, Vorlagen, Bildexport, Kopieren und Teilen sind kostenlos. Kontogebundene Cloud-Funktionen, Guthabenkauf und kostenpflichtige KI benötigen Anmeldung. Dieser Entwurf ist kein genehmigter neuer Geschäftsvertrag."
+      "Lokale Werkzeuge, Vorlagen, Bildexport, Kopieren und Teilen sind kostenlos. Creator-Pläne, weitere kontogebundene Cloud-Funktionen und KI-Erzeugung benötigen Anmeldung. Dieser Entwurf ist kein genehmigter neuer Geschäftsvertrag."
     ],
     [
-      "Einmalzahlungen und Creator",
-      "Einmalige Guthabenkäufe über Stripe; Preis und Menge beim Checkout bestätigt. Ein berechtigter erfüllter Kauf aktiviert oder erneuert zwölf Monate Creator anhand des spätesten qualifizierten Ablaufdatums, unabhängig vom Restguthaben. Kein Abonnement oder automatische Verlängerung. Preis- und Kontoseite nennen aktuelle Projekt-, Speicher-, Vorlagen-, Verlaufs- und Freigabegrenzen."
+      "Creator-Pläne",
+      "Creator-Pläne werden per Einmalzahlung über Stripe gekauft; Preis und Planinhalt werden beim Checkout bestätigt. Ein berechtigter erfüllter Kauf aktiviert oder verlängert zwölf Monate Creator; es gilt das späteste qualifizierte Ablaufdatum. Der private Cloud-Speicher hängt vom Plan ab; bei mehreren Käufen innerhalb ihrer zwölf Monate gilt der größte. Kein Abonnement oder automatische Verlängerung. Preis- und Kontoseite nennen aktuelle Projekt-, Speicher-, Vorlagen-, Verlaufs- und Freigabegrenzen."
     ],
     [
-      "KI-Guthaben und Cloud-Vorteile",
-      "Guthaben dient KI-Hintergründen; Creator-Speicher und Freigabe sind separat, kein Byte-Tausch. Bei Serverannahme reserviert, bei Erfolg verbraucht; bei Serverfehler wird Wiederherstellung versucht. Verlassen des Editors garantiert keinen Abbruch. Ausgabe und Verfügbarkeit können variieren. Keine Gültigkeits-, Barwert- oder Übertragbarkeitsregel festgelegt."
+      "Enthaltene KI-Credits",
+      "Jeder Plan enthält KI-Hintergrund-Credits. KI-Hintergründe sind optional; Credits werden nur dafür verbraucht, und das Ende von Creator entfernt kein Restguthaben. Creator-Speicher und -Freigabe werden nicht gegen Credits getauscht. Bei Serverannahme reserviert, bei Erfolg verbraucht; bei Serverfehler wird Wiederherstellung versucht. Verlassen des Editors garantiert keinen Abbruch. Ausgabe und Verfügbarkeit können variieren. Keine Gültigkeits-, Barwert- oder Übertragbarkeitsregel festgelegt."
     ],
     [
       "Rechte an Werken und Freigaben",

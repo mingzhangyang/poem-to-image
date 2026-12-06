@@ -89,6 +89,9 @@ for 12 months; credits granted as before and usable after Creator ends).
   panel shows only the balance and AI costs.
 - Stripe Checkout and receipts name the item
   `InkPoem Creator <plan> — 12 months, <n> AI credits included`.
+- The draft Terms (`termsCopy.ts`, all eight locales) describe Creator plans
+  first and AI credits as an included extra (sections 1–3). Their wording
+  still needs owner review before adoption, like the rest of the draft.
 - Copy in all eight locales (`pricingCreatorCopy.ts`, `creatorCopy.ts`, and the
   `pricingIntro`, `pricingOneTime`, `pricingAccountAction` keys) and the static
   pricing page description follow this framing.
