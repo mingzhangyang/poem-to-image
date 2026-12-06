@@ -8,6 +8,8 @@ export interface AiBackgroundLayout {
   positionX: number;
   positionY: number;
   boxWidth?: number;
+  /** Vertical column length as a percentage of the inner frame height. */
+  boxHeight?: number;
   textColor: string;
 }
 
@@ -47,7 +49,11 @@ function describeLayout(value: unknown): string {
   }
   const x = percent(layout.positionX);
   const y = percent(layout.positionY);
-  const width = layout.boxWidth === undefined ? null : percent(layout.boxWidth);
+  const verticalHeight = layout.writingMode === 'vertical-rl' && layout.boxHeight !== undefined;
+  // A vertical box with a height limit sizes its width from the content, so
+  // any stored width no longer describes it.
+  const width = layout.boxWidth === undefined || verticalHeight ? null : percent(layout.boxWidth);
+  const height = layout.boxHeight === undefined ? null : percent(layout.boxHeight);
   const horizontal = x < 35 ? 'left' : x > 65 ? 'right' : 'center';
   const vertical = y < 35 ? 'upper' : y > 65 ? 'lower' : 'middle';
   const direction = layout.writingMode === 'vertical-rl' ? 'vertical, right-to-left columns' : 'horizontal lines';
@@ -56,6 +62,7 @@ function describeLayout(value: unknown): string {
   return [
     `Text layout: ${direction}; the poem box is centered at roughly ${x}% from the left and ${y}% from the top (the ${vertical}-${horizontal} region of the padded artwork).`,
     width === null ? '' : `Its intended width is about ${width}% of the inner frame.`,
+    height === null || !verticalHeight ? '' : `Its columns run about ${height}% of the inner frame height.`,
     `Keep this region uncluttered, with smooth tonal variation and ${color ? `good legibility contrast against text color ${color}` : 'good text legibility'}; place visual focal points outside it.`,
   ].filter(Boolean).join(' ');
 }

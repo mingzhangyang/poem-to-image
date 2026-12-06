@@ -272,7 +272,7 @@ export function mergePositionUpdate(
   updates: Partial<PositionedElement>,
 ): PositionedElement {
   const geometryChanged = updates.positionX !== undefined
-    || updates.positionY !== undefined || 'boxWidth' in updates;
+    || updates.positionY !== undefined || 'boxWidth' in updates || 'boxHeight' in updates;
   return {
     ...current,
     ...(geometryChanged ? { exportLeft: undefined, exportTop: undefined } : {}),

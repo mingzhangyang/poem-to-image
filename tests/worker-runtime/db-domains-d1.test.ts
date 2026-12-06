@@ -80,6 +80,14 @@ describe('database domain boundaries against D1', () => {
     expect(await db.listUserTemplates(env.DB, USER_A)).toEqual([]);
   });
 
+  it('stores template data verbatim, including the vertical poem box height', async () => {
+    const data = JSON.stringify({ decorations: { poemPosition: { positionX: 50, positionY: 50, boxHeight: 70 } } });
+    const template = await db.createUserTemplate(env.DB, USER_A, 'Tall columns', data);
+    const [listed] = await db.listUserTemplates(env.DB, USER_A);
+    expect(listed).toMatchObject({ id: template.id, data });
+    expect(JSON.parse(listed.data).decorations.poemPosition.boxHeight).toBe(70);
+  });
+
   it('retains the 50-template creation limit', async () => {
     await env.DB.batch(Array.from({ length: 50 }, (_, index) =>
       env.DB.prepare('INSERT INTO custom_templates (id, user_id, name, data) VALUES (?, ?, ?, ?)')

@@ -71,7 +71,7 @@ function isPositioned(value: unknown): boolean {
   return isRecord(value)
     && hasNumbers(value, ['positionX', 'positionY'])
     && optionalNumber(value.exportLeft) && optionalNumber(value.exportTop)
-    && optionalNumber(value.boxWidth);
+    && optionalNumber(value.boxWidth) && optionalNumber(value.boxHeight);
 }
 
 function isStamp(value: unknown): boolean {

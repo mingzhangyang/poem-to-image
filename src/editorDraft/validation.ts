@@ -112,7 +112,8 @@ export function isDraftState(value: unknown): value is EditorDraftState {
       || !Number.isInteger(stamp.textureSeed) || stamp.textureSeed < 0 || stamp.textureSeed > 0xffffffff))
     || !optionalField(position, 'exportLeft', 'number')
     || !optionalField(position, 'exportTop', 'number')
-    || !optionalField(position, 'boxWidth', 'number')) return false;
+    || !optionalField(position, 'boxWidth', 'number')
+    || !optionalField(position, 'boxHeight', 'number')) return false;
   if (!decorations.customTexts.every((item: unknown) => hasFields(item, ['id', 'text', 'color', 'writingMode'],
     ['fontSize', 'rotation', 'positionX', 'positionY'])
     && ['zIndex', 'exportLeft', 'exportTop', 'boxWidth', 'lineHeight', 'letterSpacing', 'verticalCharacterGap', 'verticalLineGap'].every((key) => optionalField(item, key, 'number')))) return false;

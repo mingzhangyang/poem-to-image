@@ -14,14 +14,20 @@ interface PoemPreviewLayoutOptions {
   columnCount: number;
   columnGap: number;
   liveBoxWidth: number | undefined;
+  liveBoxHeight: number | undefined;
   frameSize: { width: number; height: number };
 }
 
 /** Preview uses the same structured layout as canvas export, including font readiness. */
 export function usePoemPreviewLayout({
   poem, poemStyle, t, writingMode, fontFamily, fontSize, fontWeight,
-  columnCount, columnGap, liveBoxWidth, frameSize,
+  columnCount, columnGap, liveBoxWidth, liveBoxHeight, frameSize,
 }: PoemPreviewLayoutOptions) {
+  // Same reference as export: the poem frame height, in unscaled canvas px.
+  // Before the frame is measured, lay out without a limit rather than with 1px.
+  const poemWrapHeight = writingMode === 'vertical-rl' && liveBoxHeight !== undefined && frameSize.height > 0
+    ? Math.max(1, (frameSize.height * liveBoxHeight) / 100)
+    : undefined;
   const poemWrapWidth = useMemo(() => {
     if (writingMode === 'horizontal-tb') {
       return Math.max(1, liveBoxWidth !== undefined ? (frameSize.width * liveBoxWidth) / 100 : frameSize.width || 1);
@@ -57,6 +63,7 @@ export function usePoemPreviewLayout({
       columns: columnCount,
       columnGap,
       wrapWidth: poemWrapWidth,
+      wrapHeight: poemWrapHeight,
     }),
     [
       poem,
@@ -69,6 +76,7 @@ export function usePoemPreviewLayout({
       columnCount,
       columnGap,
       poemWrapWidth,
+      poemWrapHeight,
       titleFontRevision, bodyFontRevision, authorFontRevision, sourceFontRevision,
     ],
   );

@@ -749,3 +749,24 @@ test('export loads only drawn section fonts and regular inherited custom text', 
     fonts.load = originalLoad;
   }
 });
+
+test('vertical export folds columns by the poem box height', async () => {
+  const body = '崇祯五年十二月余住西湖大雪三日湖中人鸟声俱绝';
+  const vertical = (poemPosition: Scene['typography']['poemPosition']) => makeScene({
+    typography: { ...makeScene().typography, writingMode: 'vertical-rl', poem: { title: '', author: '', body, sourceNote: '' }, poemPosition },
+  });
+  // Each vertical glyph is placed by translate(x, y); count distinct column x.
+  const columnXs = () => new Set(mainTrace().filter((o) => o.op === 'translate').map((o) => Number(o.args[0]))).size;
+  createdContexts.length = 0;
+  await renderCanvasExport(vertical({ positionX: 50, positionY: 50 }));
+  assert.equal(columnXs(), 1, 'no limit keeps one column');
+  createdContexts.length = 0;
+  // Frame height 800 - 2 × 40 padding = 720 px; 25% = 180 px.
+  await renderCanvasExport(vertical({ positionX: 50, positionY: 50, boxHeight: 25 }));
+  const short = columnXs();
+  assert.ok(short > 1, 'a short box folds into several columns');
+  createdContexts.length = 0;
+  await renderCanvasExport(vertical({ positionX: 50, positionY: 50, boxHeight: 50 }));
+  assert.ok(columnXs() < short, 'a taller box needs fewer columns');
+  assert.equal(fillTextString(mainTrace()), body);
+});

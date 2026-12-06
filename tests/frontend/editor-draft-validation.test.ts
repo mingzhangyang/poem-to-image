@@ -228,3 +228,18 @@ test('new typography spacing fields round trip and invalid values are rejected',
   assert.deepEqual(result.state?.poemStyle, scene.poemStyle);
   assert.deepEqual(result.state?.decorations.customTexts, scene.decorations.customTexts);
 });
+
+test('poem box height is an optional number in drafts', async () => {
+  const { isDraftState } = await import('../../src/editorDraft/validation');
+  const withPosition = (poemPosition: Record<string, unknown>) => {
+    const scene = validScene();
+    return { ...scene, decorations: { ...scene.decorations, poemPosition: { positionX: 50, positionY: 50, ...poemPosition } } };
+  };
+  assert.equal(isDraftState(withPosition({})), true);
+  assert.equal(isDraftState(withPosition({ boxHeight: 62.5 })), true);
+  assert.equal(isDraftState(withPosition({ boxHeight: 62.5, boxWidth: 30 })), true);
+  assert.equal(isDraftState(withPosition({ boxHeight: '62.5' })), false);
+  assert.equal(isDraftState(withPosition({ boxHeight: null })), false);
+  const roundTrip = JSON.parse(JSON.stringify(withPosition({ boxHeight: 62.5 }))) as EditorDraftState;
+  assert.equal(roundTrip.decorations.poemPosition.boxHeight, 62.5);
+});

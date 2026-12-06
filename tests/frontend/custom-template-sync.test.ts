@@ -545,3 +545,14 @@ test('quota rejection is definitive rather than an ambiguous template write', as
     globalThis.fetch = originalFetch;
   }
 });
+
+test('template cache keeps the vertical poem box height and rejects a malformed one', () => {
+  const valid = fixture('box-height');
+  const withHeight = { ...valid, decorations: { ...valid.decorations, poemPosition: { ...valid.decorations.poemPosition, boxHeight: 70 } } };
+  const local = storage();
+  writeTemplateCache('account:user_a', [withHeight], local);
+  assert.equal(readTemplateCache('account:user_a', local)[0].decorations.poemPosition.boxHeight, 70);
+  assert.equal(parseCloudTemplateList({ templates: [withHeight] })[0].decorations.poemPosition.boxHeight, 70);
+  const malformed = { ...valid, decorations: { ...valid.decorations, poemPosition: { positionX: 50, positionY: 50, boxHeight: '70' } } };
+  assert.throws(() => parseCloudTemplateList({ templates: [malformed] }), /INVALID_TEMPLATE_LIST/);
+});

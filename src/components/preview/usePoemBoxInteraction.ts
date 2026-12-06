@@ -42,10 +42,11 @@ export function usePoemBoxInteraction({
   const [isDragging, setIsDragging] = useState(false);
   const [isResizing, setIsResizing] = useState(false);
   const [liveBoxWidth, setLiveBoxWidth] = useState<number | undefined>(poemPosition.boxWidth);
+  const [liveBoxHeight, setLiveBoxHeight] = useState<number | undefined>(poemPosition.boxHeight);
   const frameSize = useElementSize(poemFrameRef);
   const poemLayout = usePoemPreviewLayout({
     poem, poemStyle, t, writingMode, fontFamily, fontSize, fontWeight,
-    columnCount, columnGap, liveBoxWidth, frameSize,
+    columnCount, columnGap, liveBoxWidth, liveBoxHeight, frameSize,
   });
 
   // A drag records DOM-measured top-left anchors. Any later reflow that changes
@@ -79,6 +80,7 @@ export function usePoemBoxInteraction({
     }
     if (!isResizingRef.current) {
       setLiveBoxWidth(poemPosition.boxWidth);
+      setLiveBoxHeight(poemPosition.boxHeight);
     }
   }, [poemPosition]);
 

@@ -40,3 +40,24 @@ fill-to-limit split next to the existing even split, `splitVerticalColumns`.
   and a single paragraph is spread evenly across them. Its output is pinned
   by `tests/frontend/fixtures/vertical-legacy-wrap-width.json`.
 - Horizontal layouts ignore `boxHeight`.
+
+## Data
+
+`PositionedElement.boxHeight` (`src/types/decorations.ts`) stores the limit as
+a percentage of the poem frame height; `undefined` means no limit. Only the
+poem uses it; custom text boxes keep `boxWidth` only.
+
+- Drafts (`src/editorDraft/validation.ts`) and the custom template cache
+  (`src/customTemplateCache.ts`) accept it as an optional number and reject
+  any other type.
+- Cloud projects are validated by the same draft check
+  (`parseProjectBundle`), and the Worker stores project bundles and custom
+  template JSON byte for byte, so the field survives save and load. Share
+  links store rendered images only.
+- Export (`src/export/renderCanvasExport.ts`) and preview
+  (`usePoemPreviewLayout.ts`) compute the same `wrapHeight` from the frame
+  height.
+- The AI background prompt describes a vertical box by its column height
+  instead of a stored width.
+- Changing `boxHeight` invalidates measured export anchors, like `boxWidth`
+  (`mergePositionUpdate`).

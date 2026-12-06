@@ -202,6 +202,9 @@ function drawStructuredPoem(ctx: CanvasRenderingContext2D, scene: CanvasExportSc
         : typography.writingMode === 'horizontal-tb'
           ? frameRect.width
           : undefined,
+    wrapHeight: typography.writingMode === 'vertical-rl' && typography.poemPosition.boxHeight !== undefined
+      ? Math.max(1, (frameRect.height * typography.poemPosition.boxHeight) / 100)
+      : undefined,
     measurerFactory: (fontFamily, size, weight) => createCanvasTextMeasurer(fontFamily, size, ctx, weight),
   });
   const { x: startX, y: startY } =

@@ -70,3 +70,22 @@ test('canvas aspect ratio mapping remains compatible with the provider adapters'
     resolveAiAspectRatio(1080, 1920),
   ], ['16:9', '4:3', '1:1', '3:4', '9:16']);
 });
+
+test('a vertical box height replaces the stored width in the layout hint', () => {
+  const result = buildAiBackgroundPrompt({
+    prompt: 'snow',
+    layout: { writingMode: 'vertical-rl', positionX: 50, positionY: 50, boxWidth: 32, boxHeight: 70, textColor: '#222222' },
+  });
+  assert.ok(result.prompt.includes('70% of the inner frame height'));
+  assert.ok(!result.prompt.includes('intended width'));
+  const horizontal = buildAiBackgroundPrompt({
+    prompt: 'snow',
+    layout: { writingMode: 'horizontal-tb', positionX: 50, positionY: 50, boxWidth: 32, boxHeight: 70, textColor: '#222222' },
+  });
+  assert.ok(horizontal.prompt.includes('32% of the inner frame'));
+  assert.ok(!horizontal.prompt.includes('frame height'));
+  assert.throws(() => buildAiBackgroundPrompt({
+    prompt: 'snow',
+    layout: { writingMode: 'vertical-rl', positionX: 50, positionY: 50, boxHeight: 'tall', textColor: '#222222' },
+  }), /finite/);
+});

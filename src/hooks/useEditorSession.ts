@@ -114,6 +114,7 @@ export function useEditorSession(
       positionX: decorations.poemPosition.positionX,
       positionY: decorations.poemPosition.positionY,
       boxWidth: decorations.poemPosition.boxWidth,
+      boxHeight: decorations.poemPosition.boxHeight,
       textColor: typography.textColor,
     },
     t,

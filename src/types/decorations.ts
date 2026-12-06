@@ -66,8 +66,18 @@ export interface PositionedElement {
   positionY: number;
   exportLeft?: number;
   exportTop?: number;
-  /** Text box width as a percentage of the container width. undefined = max-content (auto). */
+  /**
+   * Text box width as a percentage of the container width. undefined = max-content (auto).
+   * Vertical layouts use it (legacy rule: width decides the column count) only when
+   * `boxHeight` is undefined.
+   */
   boxWidth?: number;
+  /**
+   * Vertical-only column length limit as a percentage of the container height.
+   * undefined = no limit. When set, vertical layouts fold columns by it and ignore
+   * `boxWidth`; horizontal layouts ignore it.
+   */
+  boxHeight?: number;
 }
 
 export interface SignatureConfig {

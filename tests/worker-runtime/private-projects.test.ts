@@ -4,6 +4,7 @@ import { ensureUser, createPendingStripeOrder, fulfillStripeOrder } from '../../
 import { DEFAULT_POEM_STYLE } from '../../src/poemStyle';
 import type { EditorDraftState } from '../../src/editorDraft/format';
 import { routePrivateProjects } from '../../worker/privateProjects/routes';
+import { parseProjectBundle } from '../../src/cloudProjectBundle';
 import { readPrivateBudgets, readPrivateBudgetUsage, type PrivateBudgetSettings } from '../../worker/privateProjects/budgets';
 import { advancePrivateInventory } from '../../worker/privateProjects/budgetHealth';
 import {
@@ -131,6 +132,21 @@ describe('private projects against D1 and R2', () => {
     expect(new Uint8Array(await asset.arrayBuffer())).toEqual(ONE_PIXEL_PNG);
     expect(await getProjectUsage(env.DB, A)).toMatchObject({ projectCount: 1, usedBytes: original.length, reservedBytes: 0, cleanupBytes: 0, projectLimit: 5 });
     expect((await env.ARTWORKS.list({ prefix: 'snapshots/' })).objects).toHaveLength(0);
+  });
+
+  it('keeps the vertical poem box height through save and read', async () => {
+    const doc = scene();
+    doc.typography.writingMode = 'vertical-rl';
+    doc.decorations.poemPosition = { positionX: 70, positionY: 45, boxHeight: 62.5 };
+    const original = bundle('Ink', doc);
+    expect((await req('/' + PROJECT, 'PUT', original, 0)).status).toBe(201);
+    const read = new Uint8Array(await (await req('/' + PROJECT + '/snapshot?revision=1')).arrayBuffer());
+    expect(read).toEqual(original);
+    expect(parseProjectBundle(read).manifest.document.decorations.poemPosition).toEqual({ positionX: 70, positionY: 45, boxHeight: 62.5 });
+
+    const malformed = scene();
+    malformed.decorations.poemPosition = { positionX: 70, positionY: 45, boxHeight: 'tall' as unknown as number };
+    expect((await req('/' + PROJECT, 'PUT', bundle('Ink', malformed), 1)).status).toBe(400);
   });
 
   it('rejects stale overwrites, releases superseded bytes and prevents delayed resurrection after deletion', async () => {
