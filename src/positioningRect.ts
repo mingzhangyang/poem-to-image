@@ -262,6 +262,63 @@ export function resizePreviewTextBoxByKeyboard(
   return clampPosition(current + (key === 'ArrowRight' ? KEYBOARD_RESIZE_STEP : -KEYBOARD_RESIZE_STEP), 5, 100);
 }
 
+/** Largest vertical column limit: the full frame height. */
+export const MAX_BOX_HEIGHT_PERCENT = 100;
+
+/**
+ * Vertical poem column-length resize. Dragging one edge keeps the opposite
+ * edge fixed. `minHeight` (about two characters) is in the same pixels as
+ * the rects. Returns the nominal centre and the limit as a percentage of the
+ * frame height.
+ */
+export function resizePreviewTextBoxHeight(
+  side: 'top' | 'bottom',
+  frameRect: PreviewPositioningRect,
+  boxRect: Pick<DOMRect, 'top' | 'bottom'>,
+  deltaY: number,
+  minHeight: number,
+): { positionY: number; boxHeight: number } {
+  const startTop = boxRect.top - frameRect.top;
+  const startBottom = boxRect.bottom - frameRect.top;
+  const minHeightPx = Math.min(frameRect.height, Math.max(1, minHeight));
+  // The moving edge stays inside the frame, unless it already started outside.
+  const nextTop = side === 'top'
+    ? clampPosition(startTop + deltaY, Math.min(0, startTop), startBottom - minHeightPx)
+    : startTop;
+  const nextBottom = side === 'bottom'
+    ? clampPosition(startBottom + deltaY, startTop + minHeightPx, Math.max(frameRect.height, startBottom))
+    : startBottom;
+  const minPercent = (minHeightPx / frameRect.height) * 100;
+  return {
+    positionY: clampPosition((((nextTop + nextBottom) / 2) / frameRect.height) * 100, 0, 100),
+    boxHeight: clampPosition(((nextBottom - nextTop) / frameRect.height) * 100, minPercent, MAX_BOX_HEIGHT_PERCENT),
+  };
+}
+
+/**
+ * Alt+ArrowUp/ArrowDown for a vertical poem. Without a stored limit, start
+ * from the measured box height so the first step does not jump. Both
+ * measurements must share one coordinate space.
+ */
+export function resizePreviewTextBoxHeightByKeyboard(
+  boxHeight: number | undefined,
+  measuredBoxHeight: number,
+  measuredFrameHeight: number | undefined,
+  key: 'ArrowUp' | 'ArrowDown',
+  minPercent: number,
+): number {
+  const min = clampPosition(minPercent, 1, MAX_BOX_HEIGHT_PERCENT);
+  const fallback = measuredFrameHeight
+    ? clampPosition((measuredBoxHeight / measuredFrameHeight) * 100, min, MAX_BOX_HEIGHT_PERCENT)
+    : MAX_BOX_HEIGHT_PERCENT;
+  const current = boxHeight ?? fallback;
+  return clampPosition(
+    current + (key === 'ArrowDown' ? KEYBOARD_RESIZE_STEP : -KEYBOARD_RESIZE_STEP),
+    min,
+    MAX_BOX_HEIGHT_PERCENT,
+  );
+}
+
 /**
  * A measured DOM top-left belongs to a specific position and text width.
  * Position or width edits invalidate that anchor unless the caller supplies

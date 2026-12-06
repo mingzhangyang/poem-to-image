@@ -2,6 +2,7 @@ import type { RefObject } from 'react';
 import type { ElementSelectionContextValue } from '../../elementSelection';
 import type { TranslateFn } from '../../types';
 import type { usePoemBoxInteraction } from './usePoemBoxInteraction';
+import { BoxResizeHandle } from './BoxResizeHandle';
 import { TextLayoutBlock } from './TextLayoutBlock';
 
 interface PoemBoxProps {
@@ -12,12 +13,14 @@ interface PoemBoxProps {
   select: ElementSelectionContextValue['select'];
   textColor: string;
   sharedTextShadow: string;
+  /** Canvas-to-screen scale, so handles keep a constant screen size. */
+  scale: number;
 }
 
 /** Render the existing measured text box and resize handles without extra DOM wrappers. */
-export function PoemBox({ interaction, poemTextRef, t, selection, select, textColor, sharedTextShadow }: PoemBoxProps) {
+export function PoemBox({ interaction, poemTextRef, t, selection, select, textColor, sharedTextShadow, scale }: PoemBoxProps) {
   const {
-    poemBoxRef, livePosition, poemLayout, isDragging, isResizing,
+    poemBoxRef, livePosition, poemLayout, isDragging, isResizing, isVertical, handleInsets,
     handlePointerDown, handleResizePointerDown, handleResizeDoubleClick, handlePoemKeyboardMove,
   } = interaction;
   return (
@@ -58,62 +61,22 @@ export function PoemBox({ interaction, poemTextRef, t, selection, select, textCo
                 ? '0 0 0 1.5px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(0,0,0,0.25)'
                 : '0 0 0 1.5px rgba(0,0,0,0.4)',
               transition: 'border 0.12s ease, box-shadow 0.12s ease',
+              // Above the text, so a handle pulled inside a clipped box stays hittable.
+              zIndex: 1,
             }}
           >
-            {/* Left resize handle */}
-            <div
-              className="pointer-events-auto absolute"
-              style={{
-                left: '-5px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                width: '10px',
-                height: '28px',
-                cursor: 'ew-resize',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-              onPointerDown={(e) => handleResizePointerDown('left', e)}
-              onDoubleClick={handleResizeDoubleClick}
-            >
-              <div
-                style={{
-                  width: '4px',
-                  height: '20px',
-                  borderRadius: '2px',
-                  background: 'rgba(255,255,255,0.9)',
-                  boxShadow: '0 0 0 1px rgba(0,0,0,0.5)',
-                }}
+            {/* Edge handles follow the writing direction: height sets vertical
+                column length, width sets horizontal line length. */}
+            {(isVertical ? ['top', 'bottom'] as const : ['left', 'right'] as const).map((side) => (
+              <BoxResizeHandle
+                key={side}
+                side={side}
+                scale={scale}
+                inset={handleInsets[side]}
+                onPointerDown={handleResizePointerDown}
+                onDoubleClick={handleResizeDoubleClick}
               />
-            </div>
-            {/* Right resize handle */}
-            <div
-              className="pointer-events-auto absolute"
-              style={{
-                right: '-5px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                width: '10px',
-                height: '28px',
-                cursor: 'ew-resize',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-              onPointerDown={(e) => handleResizePointerDown('right', e)}
-              onDoubleClick={handleResizeDoubleClick}
-            >
-              <div
-                style={{
-                  width: '4px',
-                  height: '20px',
-                  borderRadius: '2px',
-                  background: 'rgba(255,255,255,0.9)',
-                  boxShadow: '0 0 0 1px rgba(0,0,0,0.5)',
-                }}
-              />
-            </div>
+            ))}
           </div>
         )}
         <div

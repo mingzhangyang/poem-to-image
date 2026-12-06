@@ -32,6 +32,32 @@ fill-to-limit split next to the existing even split, `splitVerticalColumns`.
 `createVerticalTextLayout` takes the limit as `wrapHeight`; when it is set,
 `wrapWidth` is ignored.
 
+## Interaction
+
+- Select the poem: a vertical poem shows **top and bottom** handles, a
+  horizontal poem keeps its left and right width handles. Dragging an edge
+  keeps the opposite edge in place and reflows live; releasing commits.
+- The first height drag on an older artwork starts from the box's measured
+  height, so the column length carries over. Columns are then filled to that
+  length rather than split evenly, which can change the column count by one,
+  and a hanging mark can add one character to a column. Committing writes
+  `boxHeight` and clears `boxWidth`.
+- A box taller than the canvas starts the drag from the canvas edge, where
+  its handle is shown.
+- Double-click a handle to return to automatic layout (a vertical poem
+  clears both `boxHeight` and `boxWidth`).
+- Keyboard, with the poem focused: Alt+↑/↓ shortens/lengthens vertical
+  columns by 2% of the frame height; Alt+←/→ keeps resizing horizontal
+  width and does nothing for vertical poems.
+- Minimum height is about two body characters; maximum is the frame height.
+- Handles keep a fixed screen size at any zoom; see
+  [Visual language](visual-language.md#text-box-resize-handles).
+
+Coverage: `tests/frontend/vertical-box-height.test.ts` (layout rules),
+`tests/frontend/positioning-geometry.test.ts` (resize math) and
+`tests/e2e/vertical-column-length.spec.ts` (desktop drag, keyboard and
+double-click, handle size at each zoom, iPhone touch drag, export parity).
+
 ## Compatibility
 
 - Vertical with `boxHeight`: the height rule above.

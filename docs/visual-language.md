@@ -97,6 +97,18 @@ grid, artwork thumbnails, selection/drag overlays and export geometry are
 unchanged. Status/danger colors and seal-specific artwork controls remain
 distinct.
 
+### Text box resize handles
+
+Selected poem and custom-text boxes show edge handles on their dashed
+selection outline (`BoxResizeHandle.tsx`). The handle keeps its existing
+look (white bar, thin dark ring) but a fixed **screen** size at any canvas
+zoom: a 24×6 px bar and a 32×32 px touch area, sized by dividing by the
+canvas scale. The touch area lies mostly outside the outline so it does not
+cover the box's drag area; where the canvas would clip it, it moves inward.
+Handles follow the writing direction: vertical poems show top and bottom
+handles (column length), horizontal poems and all custom text show left and
+right handles (line width). See [Vertical column length](vertical-column-length.md).
+
 ### Editor work actions
 
 Desktop places New, cloud Save and Export & Share together in one quiet paper

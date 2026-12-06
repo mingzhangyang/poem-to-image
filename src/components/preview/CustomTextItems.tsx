@@ -16,6 +16,7 @@ import {
 import { createCanvasTextMeasurer, createTextLayout } from '../../textLayout';
 import { resolveCustomTextSpacing } from '../../typographySpacing';
 import type { CustomText } from '../../types';
+import { BoxResizeHandle, type BoxResizeSide } from './BoxResizeHandle';
 import { TextLayoutBlock } from './TextLayoutBlock';
 import { usePreviewPointerInteraction } from './previewInteraction';
 
@@ -29,6 +30,8 @@ interface CustomTextItemsProps {
   lineHeight: number;
   letterSpacing: number;
   sharedTextShadow: string;
+  /** Canvas-to-screen scale, so resize handles keep a constant screen size. */
+  scale: number;
   onCustomTextSelect: (id: string | null) => void;
   onCustomTextChange: (id: string, updates: Partial<CustomText>) => void;
   onInteractionStart: () => void;
@@ -45,6 +48,8 @@ interface DraggableCustomTextItemProps {
   lineHeight: number;
   letterSpacing: number;
   sharedTextShadow: string;
+  /** Canvas-to-screen scale, so resize handles keep a constant screen size. */
+  scale: number;
   onCustomTextSelect: (id: string | null) => void;
   onCustomTextChange: (id: string, updates: Partial<CustomText>) => void;
   onInteractionStart: () => void;
@@ -61,6 +66,7 @@ const DraggableCustomTextItem: FC<DraggableCustomTextItemProps> = ({
   lineHeight,
   letterSpacing,
   sharedTextShadow,
+  scale,
   onCustomTextSelect,
   onCustomTextChange,
   onInteractionStart,
@@ -150,7 +156,10 @@ const DraggableCustomTextItem: FC<DraggableCustomTextItemProps> = ({
     });
   };
 
-  const handleResizePointerDown = (side: 'left' | 'right', event: ReactPointerEvent<HTMLDivElement>) => {
+  const handleResizePointerDown = (handleSide: BoxResizeSide, event: ReactPointerEvent<HTMLDivElement>) => {
+    // Custom text keeps the width rule in both writing modes.
+    if (handleSide !== 'left' && handleSide !== 'right') return;
+    const side = handleSide;
     const frameRect = frameRef.current ? getPreviewPositioningRect(frameRef.current) : null;
     const boxRect = textBoxRef.current?.getBoundingClientRect();
     if (!frameRect || !boxRect || (event.pointerType === 'mouse' && event.button !== 0)) return;
@@ -281,58 +290,15 @@ const DraggableCustomTextItem: FC<DraggableCustomTextItemProps> = ({
               transition: 'border 0.12s ease, box-shadow 0.12s ease',
             }}
           >
-            <div
-              className="pointer-events-auto absolute"
-              style={{
-                left: '-5px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                width: '10px',
-                height: '28px',
-                cursor: 'ew-resize',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-              onPointerDown={(resizeEvent) => handleResizePointerDown('left', resizeEvent)}
-              onDoubleClick={handleResizeDoubleClick}
-            >
-              <div
-                style={{
-                  width: '4px',
-                  height: '20px',
-                  borderRadius: '2px',
-                  background: 'rgba(255,255,255,0.9)',
-                  boxShadow: '0 0 0 1px rgba(0,0,0,0.5)',
-                }}
+            {(['left', 'right'] as const).map((side) => (
+              <BoxResizeHandle
+                key={side}
+                side={side}
+                scale={scale}
+                onPointerDown={handleResizePointerDown}
+                onDoubleClick={handleResizeDoubleClick}
               />
-            </div>
-            <div
-              className="pointer-events-auto absolute"
-              style={{
-                right: '-5px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                width: '10px',
-                height: '28px',
-                cursor: 'ew-resize',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-              onPointerDown={(resizeEvent) => handleResizePointerDown('right', resizeEvent)}
-              onDoubleClick={handleResizeDoubleClick}
-            >
-              <div
-                style={{
-                  width: '4px',
-                  height: '20px',
-                  borderRadius: '2px',
-                  background: 'rgba(255,255,255,0.9)',
-                  boxShadow: '0 0 0 1px rgba(0,0,0,0.5)',
-                }}
-              />
-            </div>
+            ))}
           </div>
         ) : null}
 
@@ -367,6 +333,7 @@ export function CustomTextItems({
   lineHeight,
   letterSpacing,
   sharedTextShadow,
+  scale,
   onCustomTextSelect,
   onCustomTextChange,
   onInteractionStart,
@@ -389,6 +356,7 @@ export function CustomTextItems({
           lineHeight={lineHeight}
           letterSpacing={letterSpacing}
           sharedTextShadow={sharedTextShadow}
+          scale={scale}
           onCustomTextSelect={onCustomTextSelect}
           onCustomTextChange={onCustomTextChange}
           onInteractionStart={onInteractionStart}

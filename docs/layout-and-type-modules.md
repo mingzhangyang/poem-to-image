@@ -25,11 +25,12 @@ legacy single-block geometry and per-section font weight behavior intact.
 
 `components/preview/PoemContent.tsx` composes the frame, border, poem box
 and other decorations. `usePoemBoxInteraction.ts` owns the transient
-position/width, one pointer lifecycle, drag, resize, keyboard movement and
-measured export-anchor invalidation. It calls `usePoemPreviewLayout.ts`
-for the existing font-aware structured layout and frame-relative wrap
-width. `PoemBox.tsx` renders the original box and resize handles, without
-adding DOM wrappers. The selection context, existing pointer cancellation
+position/width/height, one pointer lifecycle, drag, resize (width for
+horizontal, column height for vertical), keyboard movement and measured
+export-anchor invalidation. It calls `usePoemPreviewLayout.ts` for the
+existing font-aware structured layout and frame-relative wrap width and
+height. `PoemBox.tsx` renders the original box and its direction-dependent
+`BoxResizeHandle`s, without adding DOM wrappers. The selection context, existing pointer cancellation
 registry, unscaled measurements and R1 scene-settlement contract are unchanged.
 
 ## Type domains

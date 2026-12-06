@@ -100,6 +100,7 @@ export function PoemContent({
   const interaction = usePoemBoxInteraction({
     poemFrameRef, poemPosition, onPoemPositionChange, onInteractionStart, onInteractionEnd,
     select, poem, poemStyle, t, writingMode, fontFamily, fontSize, fontWeight, columnCount, columnGap,
+    scale: effectiveScale,
   });
   const { frameSize } = interaction;
   const safeBorderWidth = Number.isFinite(borderWidth) ? Math.max(2, borderWidth) : 4;
@@ -175,6 +176,7 @@ export function PoemContent({
         select={select}
         textColor={textColor}
         sharedTextShadow={sharedTextShadow}
+        scale={effectiveScale}
       />
 
       {showStamp ? (
@@ -200,6 +202,7 @@ export function PoemContent({
         lineHeight={lineHeight}
         letterSpacing={letterSpacing}
         sharedTextShadow={sharedTextShadow}
+        scale={effectiveScale}
         onCustomTextSelect={(id) => select(id ? { kind: 'text', id } : null)}
         onCustomTextChange={onCustomTextChange}
         onInteractionStart={onInteractionStart}

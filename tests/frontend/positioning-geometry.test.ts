@@ -229,3 +229,32 @@ test('inset border positioning uses the same content extent for Canvas export', 
   const hidden = getCanvasPositioningRect(rect, false, 'solid', 6);
   assert.deepEqual(hidden, rect);
 });
+
+test('vertical height resize keeps the opposite edge and clamps to two characters and the frame', async () => {
+  const { resizePreviewTextBoxHeight, resizePreviewTextBoxHeightByKeyboard } = await import('../../src/positioningRect');
+  const frame = { left: 0, top: 100, width: 400, height: 1000 };
+  const box = { top: 300, bottom: 500 };
+  // Drag the bottom edge down 300px: top stays at 200 (frame-relative).
+  assert.deepEqual(resizePreviewTextBoxHeight('bottom', frame, box, 300, 80), { positionY: 45, boxHeight: 50 });
+  // Drag the top edge up 100px: bottom stays at 400.
+  assert.deepEqual(resizePreviewTextBoxHeight('top', frame, box, -100, 80), { positionY: 25, boxHeight: 30 });
+  // Minimum height wins over a drag past the opposite edge.
+  assert.deepEqual(resizePreviewTextBoxHeight('bottom', frame, box, -500, 80), { positionY: 24, boxHeight: 8 });
+  // The moving edge stops at the frame.
+  assert.deepEqual(resizePreviewTextBoxHeight('bottom', frame, box, 5000, 80), { positionY: 60, boxHeight: 80 });
+  assert.deepEqual(resizePreviewTextBoxHeight('top', frame, box, -5000, 80), { positionY: 20, boxHeight: 40 });
+
+  // Keyboard: start from the measured height, 2% per step, within limits.
+  assert.equal(resizePreviewTextBoxHeightByKeyboard(undefined, 200, 1000, 'ArrowDown', 8), 22);
+  assert.equal(resizePreviewTextBoxHeightByKeyboard(undefined, 200, 1000, 'ArrowUp', 8), 18);
+  assert.equal(resizePreviewTextBoxHeightByKeyboard(9, 200, 1000, 'ArrowUp', 8), 8);
+  assert.equal(resizePreviewTextBoxHeightByKeyboard(99, 200, 1000, 'ArrowDown', 8), 100);
+});
+
+test('a box height change invalidates measured export anchors', async () => {
+  const { mergePositionUpdate } = await import('../../src/positioningRect');
+  const current = { positionX: 50, positionY: 50, exportLeft: 10, exportTop: 20, boxWidth: 30 };
+  assert.deepEqual(mergePositionUpdate(current, { boxHeight: 40, boxWidth: undefined }), {
+    positionX: 50, positionY: 50, exportLeft: undefined, exportTop: undefined, boxWidth: undefined, boxHeight: 40,
+  });
+});
