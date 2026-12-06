@@ -40,7 +40,7 @@ R3-C1 implements independent public-share count and byte quotas. Production Wran
 
 ## R3-C2: storage and sharing are Creator benefits
 
-The public pricing page leads with a free account / InkPoem Creator comparison: private editable projects (5 / 50), private storage (50 / 500 MB), public share count (10 / 100) and public storage (25 / 250 MB), cloud templates (50 / 200) and normal retained versions (1 / 5, including current). Any eligible one-time credit purchase unlocks or renews 12 months of Creator; remaining credits are independent. There is no subscription, automatic renewal, package price change or requirement to use AI generation. Existing over-limit works are retained. Direct image export/copy/share remain free. The page reads only public package prices and the anonymous share policy status; while enforcement is unavailable/off, it labels the public quota rollout. All eight locales and initial English metadata describe storage and sharing. No protected account request is made by pricing.
+The public pricing page leads with a free account / InkPoem Creator comparison: private editable projects (5 / 50), private storage (50 MB / by package, see below), public share count (10 / 100) and public storage (25 / 250 MB), cloud templates (50 / 200) and normal retained versions (1 / 5, including current). Any eligible one-time credit purchase unlocks or renews 12 months of Creator; remaining credits are independent. There is no subscription, automatic renewal, package price change or requirement to use AI generation. Existing over-limit works are retained. Direct image export/copy/share remain free. The page reads only public package prices and the anonymous share policy status; while enforcement is unavailable/off, it labels the public quota rollout. All eight locales and initial English metadata describe storage and sharing. No protected account request is made by pricing.
 
 R3-E2-A adds public links to the proposed Terms (`/terms`) and Privacy
 (`/privacy`) pages. They clarify one-time payments, independently derived
@@ -48,3 +48,30 @@ Creator entitlements, credit usage, retained content and unresolved
 refund/credit policy without changing checkout, pricing or entitlements.
 Owner approval and an explicit formal effective date are required before
 legal adoption; see [legal release review](legal-release-review.md).
+
+## Private storage by package
+
+Since 2026-12, private cloud storage differs by package; every other Creator
+benefit (50 projects, 5 versions, sharing, 200 templates, 12 months) is the
+same for all packages.
+
+| Package | Price | Private cloud storage |
+| --- | ---: | ---: |
+| Free account | — | 50 MB |
+| Starter | $1.99 | 250 MB |
+| Pro | $4.99 | 500 MB |
+| Plus | $9.99 | 1 GB |
+
+- Each eligible purchase grants its package's storage for 12 months from
+  fulfilment. With several purchases in their 12 months, the largest
+  applies; when it lapses, the next largest still-active one applies.
+  Creator expiry itself is unchanged (latest purchase + 12 months).
+- The table lives in `src/creatorStorage.ts`, shared by the Worker
+  (`CREATOR_PRIVATE_BYTES_SQL`, used by save admission, usage and the weekly
+  report) and the pricing page. The tier is derived from `orders.package_id`;
+  no migration or stored grant.
+- Accounts that bought Starter before this change had 500 MB and now have
+  250 MB. As with expiry, nothing is deleted: works over the limit stay
+  readable, but a save is admitted only if it frees at least as many bytes
+  as it adds (for example, replacing the oldest of five retained versions)
+  until usage is back under 250 MB.

@@ -4,6 +4,7 @@ import type { WorkerEnv } from '../../worker/env';
 import { ensureUser, createPendingStripeOrder, fulfillStripeOrder } from '../../worker/db';
 import { capturePrivateDaily, maintainPrivateAlerts, PRIVATE_ALERT } from '../../worker/privateProjects/operations';
 import { readWeeklyBusiness, weeklyBusinessLines } from '../../worker/shares/businessReport';
+import { commitSnapshot, reserveSnapshot } from '../../worker/privateProjects/store';
 
 // Worker-runtime tests share the test D1 database. Each independent alert
 // scenario starts with an empty outbox and unused UTC-hour dispatch slot.
@@ -39,6 +40,29 @@ describe('R3-E1-B aggregate reporting and guarded debt release', () => {
     expect(text).not.toContain(owner);
     expect(text).not.toContain('sensitive@example.test');
     expect(text).not.toContain(order.stripe_session_id);
+  });
+
+  it('counts accounts over their own package storage, not one Creator limit', async () => {
+    const owner = 'ops-storage-' + crypto.randomUUID();
+    await ensureUser(env.DB, owner, 'storage@example.test');
+    const buy = async (packageId: string, amountPaidCents: number, creditsGranted: number) => {
+      const order = await createPendingStripeOrder(env.DB, {
+        userId: owner, stripeSessionId: 'cs_' + crypto.randomUUID(), packageId, amountPaidCents, currency: 'usd', creditsGranted,
+      });
+      await fulfillStripeOrder(env.DB, order.stripe_session_id, 'pi_' + crypto.randomUUID());
+      return order;
+    };
+    const plus = await buy('plus_112', 999, 112);
+    const project = { projectId: crypto.randomUUID(), baseRevision: 0, userId: owner, byteSize: 300_000_000,
+      objectId: crypto.randomUUID(), title: 'Ink', digest: 'test-digest', assetIndex: {} };
+    expect(await reserveSnapshot(env.DB, project)).toBe(true);
+    expect(await commitSnapshot(env.DB, project)).toBe(true);
+    const over = async () => (await readWeeklyBusiness(env.DB, '2026-11-30', '2026-12-07')).overPrivate;
+    const before = await over();
+    // 300 MB fits Plus (1 GB). With only a Starter purchase active (250 MB), it is over.
+    await env.DB.prepare("UPDATE orders SET fulfilled_at = datetime('now', '-13 months') WHERE id = ?").bind(plus.id).run();
+    await buy('starter_20', 199, 20);
+    expect(await over()).toBe(before + 1);
   });
 
   it('captures one daily snapshot and invalidates the physical baseline on ledger drift', async () => {

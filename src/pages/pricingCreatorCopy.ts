@@ -1,6 +1,6 @@
 import type { Language } from '../translations';
 
-export const pricingCreatorCopy: Record<Language, Record<"heading" | "free" | "creator" | "projects" | "privateBytes" | "links" | "publicBytes" | "templates" | "versions" | "lifetime" | "lifetimes" | "anonymous" | "unlock" | "expiry" | "rollout" | "exportFree" | "included" | "choose", string>> = {
+export const pricingCreatorCopy: Record<Language, Record<"heading" | "free" | "creator" | "projects" | "privateBytes" | "links" | "publicBytes" | "templates" | "versions" | "lifetime" | "lifetimes" | "anonymous" | "unlock" | "expiry" | "rollout" | "exportFree" | "included" | "choose" | "packageStorage" | "storageByPackage", string>> = {
   "en": {
     "heading": "A creative space, not just AI images",
     "free": "Free account",
@@ -19,7 +19,9 @@ export const pricingCreatorCopy: Record<Language, Record<"heading" | "free" | "c
     "rollout": "New public sharing limits are being rolled out; the app indicates whether enforcement is active.",
     "exportFree": "Download, copy and direct image sharing remain free.",
     "included": "Every package includes Creator for 12 months.",
-    "choose": "Choose a credit package"
+    "choose": "Choose a credit package",
+    "packageStorage": "{size} private cloud storage",
+    "storageByPackage": "Private cloud storage depends on the package. With several purchases in their 12 months, the largest applies."
   },
   "zh-CN": {
     "heading": "不止 AI 生图，更是你的云端创作空间",
@@ -39,7 +41,9 @@ export const pricingCreatorCopy: Record<Language, Record<"heading" | "free" | "c
     "rollout": "新的公开分享配额正在分阶段上线，应用内会显示当前是否已启用。",
     "exportFree": "下载、复制和直接分享图片始终免费。",
     "included": "每个积分套餐均包含 12 个月 Creator 权益。",
-    "choose": "选择积分套餐"
+    "choose": "选择积分套餐",
+    "packageStorage": "{size} 私人云端存储",
+    "storageByPackage": "私人云端存储空间取决于购买的套餐；12 个月内有多笔购买时，按其中最大的计算。"
   },
   "zh-TW": {
     "heading": "不只 AI 生成圖片，更是你的雲端創作空間",
@@ -59,7 +63,9 @@ export const pricingCreatorCopy: Record<Language, Record<"heading" | "free" | "c
     "rollout": "新的公開分享配額正在分階段推出，應用程式會顯示是否已啟用。",
     "exportFree": "下載、複製與直接分享圖片始終免費。",
     "included": "每個點數方案均包含 12 個月 Creator 權益。",
-    "choose": "選擇點數方案"
+    "choose": "選擇點數方案",
+    "packageStorage": "{size} 私人雲端儲存",
+    "storageByPackage": "私人雲端儲存空間取決於購買的方案；12 個月內有多筆購買時，以其中最大者計算。"
   },
   "ja": {
     "heading": "AI画像だけでなく、あなたの創作スペース",
@@ -79,7 +85,9 @@ export const pricingCreatorCopy: Record<Language, Record<"heading" | "free" | "c
     "rollout": "新しい公開共有の上限は段階的に導入され、アプリで適用状況を確認できます。",
     "exportFree": "ダウンロード、コピー、画像の直接共有は無料です。",
     "included": "すべてのクレジットパックに12か月の Creator 特典が含まれます。",
-    "choose": "クレジットパックを選択"
+    "choose": "クレジットパックを選択",
+    "packageStorage": "プライベートクラウド保存容量 {size}",
+    "storageByPackage": "プライベートクラウドの保存容量はパッケージによって異なります。12 か月以内に複数回購入した場合は、最も大きい容量が適用されます。"
   },
   "ko": {
     "heading": "AI 이미지뿐 아니라 나만의 창작 공간",
@@ -99,7 +107,9 @@ export const pricingCreatorCopy: Record<Language, Record<"heading" | "free" | "c
     "rollout": "새 공개 공유 한도는 단계적으로 적용되며 앱에서 활성화 여부를 확인할 수 있습니다.",
     "exportFree": "다운로드, 복사 및 이미지 직접 공유는 무료입니다.",
     "included": "모든 크레딧 패키지에는 12개월 Creator 혜택이 포함됩니다.",
-    "choose": "크레딧 패키지 선택"
+    "choose": "크레딧 패키지 선택",
+    "packageStorage": "비공개 클라우드 저장공간 {size}",
+    "storageByPackage": "비공개 클라우드 저장공간은 패키지에 따라 다릅니다. 12개월 안에 여러 번 구매한 경우 가장 큰 용량이 적용됩니다."
   },
   "es": {
     "heading": "Un espacio creativo, no solo imágenes de IA",
@@ -119,7 +129,9 @@ export const pricingCreatorCopy: Record<Language, Record<"heading" | "free" | "c
     "rollout": "Los nuevos límites de enlaces públicos se despliegan por fases; la aplicación indica si están activos.",
     "exportFree": "Descargar, copiar y compartir imágenes directamente sigue siendo gratis.",
     "included": "Cada paquete incluye 12 meses de Creator.",
-    "choose": "Elige un paquete de créditos"
+    "choose": "Elige un paquete de créditos",
+    "packageStorage": "{size} de almacenamiento privado en la nube",
+    "storageByPackage": "El almacenamiento privado en la nube depende del paquete. Si tienes varias compras dentro de sus 12 meses, se aplica la mayor."
   },
   "fr": {
     "heading": "Un espace de création, pas seulement des images IA",
@@ -139,7 +151,9 @@ export const pricingCreatorCopy: Record<Language, Record<"heading" | "free" | "c
     "rollout": "Les nouveaux quotas de partage public sont déployés par étapes ; l’application indique leur activation.",
     "exportFree": "Télécharger, copier et partager directement les images reste gratuit.",
     "included": "Chaque forfait comprend 12 mois de Creator.",
-    "choose": "Choisir un forfait de crédits"
+    "choose": "Choisir un forfait de crédits",
+    "packageStorage": "{size} de stockage cloud privé",
+    "storageByPackage": "Le stockage cloud privé dépend du pack. Si plusieurs achats sont dans leurs 12 mois, le plus grand s'applique."
   },
   "de": {
     "heading": "Ein kreativer Arbeitsbereich, nicht nur KI-Bilder",
@@ -159,6 +173,8 @@ export const pricingCreatorCopy: Record<Language, Record<"heading" | "free" | "c
     "rollout": "Die neuen öffentlichen Freigabegrenzen werden schrittweise eingeführt; die App zeigt an, ob sie aktiv sind.",
     "exportFree": "Download, Kopieren und direktes Teilen von Bildern bleiben kostenlos.",
     "included": "Jedes Guthabenpaket enthält 12 Monate Creator.",
-    "choose": "Guthabenpaket auswählen"
+    "choose": "Guthabenpaket auswählen",
+    "packageStorage": "{size} privater Cloud-Speicher",
+    "storageByPackage": "Der private Cloud-Speicher hängt vom Paket ab. Bei mehreren Käufen innerhalb ihrer 12 Monate gilt der größte."
   }
 };

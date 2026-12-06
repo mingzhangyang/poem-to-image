@@ -1,5 +1,5 @@
-import { CREATOR_EXPIRY_SQL, CREATOR_TEMPLATE_LIMIT, FREE_TEMPLATE_LIMIT } from '../db/creatorEntitlements';
-import { CREATOR_PROJECT_BYTES, CREATOR_PROJECT_LIMIT, FREE_PROJECT_BYTES, FREE_PROJECT_LIMIT } from '../privateProjects/store';
+import { CREATOR_EXPIRY_SQL, CREATOR_PRIVATE_BYTES_SQL, CREATOR_TEMPLATE_LIMIT, FREE_TEMPLATE_LIMIT } from '../db/creatorEntitlements';
+import { CREATOR_PROJECT_LIMIT, FREE_PROJECT_BYTES, FREE_PROJECT_LIMIT } from '../privateProjects/store';
 import { CREATOR_SHARE_BYTES, CREATOR_SHARE_LIMIT, FREE_SHARE_BYTES, FREE_SHARE_LIMIT } from './quotas';
 import { readPrivateBudgets, readPrivateBudgetUsage, type PrivateBudgets } from '../privateProjects/budgets';
 import type { PrivateDailySnapshot } from '../privateProjects/operations';
@@ -22,6 +22,7 @@ export async function readWeeklyBusiness(db: D1Database, start: string, end: str
   const row = await db.prepare(`
     WITH tiers AS (
       SELECT u.id, (${CREATOR_EXPIRY_SQL.replace('?', 'u.id')}) AS expires_at,
+        (${CREATOR_PRIVATE_BYTES_SQL.replace('?', 'u.id')}) AS private_bytes,
         EXISTS (SELECT 1 FROM account_closure_requests c WHERE c.user_id = u.id) AS frozen
       FROM users u
     ), projects AS (
@@ -38,7 +39,7 @@ export async function readWeeklyBusiness(db: D1Database, start: string, end: str
     ), flags AS (
       SELECT t.expires_at, t.frozen,
         COALESCE(p.n, 0) > CASE WHEN t.expires_at > CURRENT_TIMESTAMP THEN ${CREATOR_PROJECT_LIMIT} ELSE ${FREE_PROJECT_LIMIT} END
-          OR COALESCE(a.bytes, 0) > CASE WHEN t.expires_at > CURRENT_TIMESTAMP THEN ${CREATOR_PROJECT_BYTES} ELSE ${FREE_PROJECT_BYTES} END AS overPrivate,
+          OR COALESCE(a.bytes, 0) > CASE WHEN t.expires_at > CURRENT_TIMESTAMP THEN COALESCE(t.private_bytes, ${FREE_PROJECT_BYTES}) ELSE ${FREE_PROJECT_BYTES} END AS overPrivate,
         COALESCE(s.n, 0) > CASE WHEN t.expires_at > CURRENT_TIMESTAMP THEN ${CREATOR_SHARE_LIMIT} ELSE ${FREE_SHARE_LIMIT} END
           OR COALESCE(s.bytes, 0) > CASE WHEN t.expires_at > CURRENT_TIMESTAMP THEN ${CREATOR_SHARE_BYTES} ELSE ${FREE_SHARE_BYTES} END AS overShare,
         COALESCE(c.n, 0) > CASE WHEN t.expires_at > CURRENT_TIMESTAMP THEN ${CREATOR_TEMPLATE_LIMIT} ELSE ${FREE_TEMPLATE_LIMIT} END AS overTemplates,

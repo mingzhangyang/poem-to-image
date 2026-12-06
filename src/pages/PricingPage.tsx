@@ -9,6 +9,14 @@ import { SUPPORT_EMAIL, SUPPORT_MAILTO } from '../support';
 import { useBillingPackages } from '../hooks/useBillingPackages';
 import { formatBillingPackagePrice } from '../billingPackages';
 import { CREDIT_COST } from '../types/billing';
+import {
+  FREE_PRIVATE_STORAGE_BYTES, PACKAGE_PRIVATE_STORAGE_BYTES, formatStorageAmount, privateStorageBytesForPackage,
+} from '../creatorStorage';
+
+const paidStorage = Object.values(PACKAGE_PRIVATE_STORAGE_BYTES);
+// Non-breaking spaces keep "1 GB" together when the narrow column wraps.
+const keepTogether = (text: string) => text.replace(/ /g, '\u00a0');
+const PAID_STORAGE_RANGE = `${keepTogether(formatStorageAmount(Math.min(...paidStorage)))} – ${keepTogether(formatStorageAmount(Math.max(...paidStorage)))}`;
 
 export function PricingPage() {
   const { t, language } = useLang();
@@ -53,7 +61,7 @@ export function PricingPage() {
               <th scope="col" className="w-[32%] px-1 py-3 align-bottom text-(--app-accent-800) font-semibold break-words">{creator.creator}</th>
             </tr></thead>
             <tbody>{([
-              [creator.privateBytes, '50 MB', '500 MB'], [creator.projects, '5', '50'],
+              [creator.privateBytes, formatStorageAmount(FREE_PRIVATE_STORAGE_BYTES), PAID_STORAGE_RANGE], [creator.projects, '5', '50'],
               [creator.publicBytes, '25 MB', '250 MB'], [creator.links, '10', '100'],
               [creator.templates, '50', '200'], [creator.versions, '1', '5'],
             ] as const).map(([label, free, paid]) => <tr key={label} className="border-b border-(--app-line)">
@@ -63,6 +71,7 @@ export function PricingPage() {
             <tr className="border-b border-(--app-line)"><th scope="row" className="py-3 pr-2 font-normal break-words">{creator.lifetime}</th>
               <td colSpan={2} className="px-1 py-3 leading-snug">{creator.lifetimes}</td></tr></tbody>
           </table>
+          <p className="text-xs leading-relaxed text-(--app-muted)">{creator.storageByPackage}</p>
           <p className="text-xs leading-relaxed text-(--app-muted)">{creator.anonymous}</p>
           {!enforced && <p className="text-xs leading-relaxed text-(--app-muted)">{creator.rollout}</p>}
           <p className="text-xs leading-relaxed text-(--app-muted)">{creator.expiry}</p>
@@ -113,6 +122,9 @@ export function PricingPage() {
                   <p className="text-2xl font-semibold tabular-nums text-(--app-ink)">{formatBillingPackagePrice(pkg)}</p>
                   <p className="text-sm font-medium text-(--app-accent-700)">{pkg.credits} {t('creditPackageDesc')}</p>
                   <p className="text-xs leading-relaxed text-(--app-muted)">{creator.included}</p>
+                  <p className="text-sm font-medium text-(--app-ink)" data-testid="package-storage">
+                    {creator.packageStorage.replace('{size}', formatStorageAmount(privateStorageBytesForPackage(pkg.id)))}
+                  </p>
                   <dl className="space-y-1 border-t border-(--app-line) pt-2 text-xs text-(--app-muted)">
                     {(['openai', 'gemini'] as const).map(provider => (
                       <div key={provider} className="flex flex-wrap justify-between gap-1">
