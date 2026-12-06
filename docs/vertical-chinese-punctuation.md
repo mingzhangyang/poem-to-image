@@ -26,10 +26,16 @@ an opening bracket.
   an opening mark. When there are too few safe boundaries, use fewer columns
   rather than invent blank columns or delete text. **Manual newlines remain
   authoritative** even if the user intentionally starts a line with punctuation.
-- The first logical column is the rightmost. Neither hanging punctuation nor
-  text clipping is introduced. Full-cell advances are retained in layout
-  width/height, so author attribution alignment from PR #25 remains based on
-  the same body boundary.
+- Height-limited columns (a vertical box with `boxHeight`, see
+  [Vertical column length](vertical-column-length.md)) fill each column up
+  to the limit at the same safe boundaries. When the first character that no
+  longer fits is a single pause/closing mark, it **hangs** at the column end
+  (the column exceeds the limit by that mark); otherwise the last fitting
+  safe boundary is used. Latin/number runs are never split.
+- The first logical column is the rightmost. Without a height limit, neither
+  hanging punctuation nor text clipping is introduced. Full-cell advances are
+  retained in layout width/height, so author attribution alignment from PR #25
+  remains based on the same body boundary.
 
 ## One layout, two painters
 `src/textLayout.ts` computes actual glyph text, rotation, ink-origin offsets

@@ -47,14 +47,11 @@ export function getVerticalGlyphPresentation(character: string, supportsVertical
 }
 
 /**
- * Evenly distribute one logical line across right-to-left columns without
- * splitting before closing/pause punctuation or after opening punctuation.
- * If there are too few legal boundaries, use fewer columns, never empty ones.
- * A manually supplied newline remains an explicit column boundary.
+ * Boundaries where a column may end: never inside a horizontal-in-vertical
+ * Latin/number run or a six-dot ellipsis pair, never after opening
+ * punctuation and never before pause or closing punctuation.
  */
-export function splitVerticalColumns(line: string, requestedColumns: number): string[] {
-  const characters = Array.from(line);
-  if (!characters.length) return [line];
+function getVerticalLegalCuts(characters: string[]): number[] {
   const legalCuts: number[] = [];
   let ellipsisRunLength = 0;
   for (let index = 1; index < characters.length; index += 1) {
@@ -68,6 +65,19 @@ export function splitVerticalColumns(line: string, requestedColumns: number): st
     if (nextClass === 'pause' || nextClass === 'closing') continue;
     legalCuts.push(index);
   }
+  return legalCuts;
+}
+
+/**
+ * Evenly distribute one logical line across right-to-left columns without
+ * splitting before closing/pause punctuation or after opening punctuation.
+ * If there are too few legal boundaries, use fewer columns, never empty ones.
+ * A manually supplied newline remains an explicit column boundary.
+ */
+export function splitVerticalColumns(line: string, requestedColumns: number): string[] {
+  const characters = Array.from(line);
+  if (!characters.length) return [line];
+  const legalCuts = getVerticalLegalCuts(characters);
   const requested = Number.isFinite(requestedColumns) ? Math.max(1, Math.floor(requestedColumns)) : 1;
   const columnCount = Math.min(requested, characters.length, legalCuts.length + 1);
   if (columnCount === 1) return [line];
@@ -88,4 +98,57 @@ export function splitVerticalColumns(line: string, requestedColumns: number): st
 
   const boundaries = [0, ...cuts, characters.length];
   return boundaries.slice(1).map((end, index) => characters.slice(boundaries[index], end).join(''));
+}
+
+/**
+ * Fold one logical line into consecutive columns no longer than `maxLength`,
+ * filling each column before starting the next. `measure` returns a column's
+ * length (character count by default; layout passes the painted height). It
+ * must grow with the text. Breaks use the same legal boundaries as
+ * `splitVerticalColumns`. When the first character that no longer fits is a
+ * pause or closing mark, it hangs at the column end, so a column may exceed
+ * the limit by that one mark. Otherwise the column ends at the last legal
+ * boundary that fits. A column holds at least one character, and an
+ * unbreakable run longer than the limit stays whole.
+ */
+export function splitVerticalColumnsByLength(
+  line: string,
+  maxLength: number,
+  measure: (text: string) => number = (text) => Array.from(text).length,
+): string[] {
+  const characters = Array.from(line);
+  if (!characters.length) return [line];
+  const legalCuts = new Set(getVerticalLegalCuts(characters));
+  const sortedCuts = [...legalCuts];
+  const limit = Number.isFinite(maxLength) ? maxLength : Number.POSITIVE_INFINITY;
+  const text = (start: number, end: number) => characters.slice(start, end).join('');
+  const columns: string[] = [];
+  let start = 0;
+  while (start < characters.length) {
+    // Longest prefix that fits, with at least one character per column.
+    let fitEnd = start + 1;
+    while (fitEnd < characters.length && measure(text(start, fitEnd + 1)) <= limit) fitEnd += 1;
+    let end: number;
+    if (fitEnd === characters.length || legalCuts.has(fitEnd)) {
+      end = fitEnd;
+    } else {
+      const nextClass = classifyVerticalPunctuation(characters[fitEnd]);
+      const hangs = (nextClass === 'pause' || nextClass === 'closing')
+        && (fitEnd + 1 === characters.length || legalCuts.has(fitEnd + 1));
+      if (hangs) {
+        end = fitEnd + 1;
+      } else {
+        let lastFitting = -1;
+        for (const cut of sortedCuts) {
+          if (cut > start && cut <= fitEnd) lastFitting = cut;
+        }
+        end = lastFitting !== -1
+          ? lastFitting
+          : sortedCuts.find((cut) => cut > fitEnd) ?? characters.length;
+      }
+    }
+    columns.push(text(start, end));
+    start = end;
+  }
+  return columns;
 }

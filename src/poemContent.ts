@@ -34,6 +34,12 @@ interface CreateStructuredPoemLayoutParams {
   columns: number;
   columnGap: number;
   wrapWidth?: number;
+  /**
+   * Vertical-only column length limit in px, applied to every section (title,
+   * body, author, source). When set, `wrapWidth` no longer decides vertical
+   * columns.
+   */
+  wrapHeight?: number;
   measurerFactory?: (fontFamily: string, fontSize: number, fontWeight: FontWeight) => TextLayoutMeasurer;
 }
 
@@ -352,8 +358,10 @@ export function createStructuredPoemLayout({
   columns,
   columnGap,
   wrapWidth,
+  wrapHeight,
   measurerFactory,
 }: CreateStructuredPoemLayoutParams): StructuredPoemLayout {
+  const verticalWrapHeight = writingMode === 'vertical-rl' ? wrapHeight : undefined;
   const specs = getStructuredPoemSectionSpecs({
     poem, poemStyle, placeholder, writingMode, fontFamily, fontSize, fontWeight,
   });
@@ -380,6 +388,7 @@ export function createStructuredPoemLayout({
           : writingMode === 'horizontal-tb'
             ? wrapWidth
             : undefined,
+        wrapHeight: verticalWrapHeight,
       },
       measurerFactory
         ? measurerFactory(section.fontFamily, section.fontSize, section.fontWeight)

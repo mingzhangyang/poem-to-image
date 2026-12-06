@@ -29,6 +29,12 @@ export interface TextLayoutInput {
   verticalBlockGap?: number;
   textAlign?: TextAlign;
   wrapWidth?: number;
+  /**
+   * Vertical-only: maximum column length in px. Each paragraph folds into
+   * columns no longer than this and `wrapWidth` is ignored. Undefined keeps
+   * the legacy rule, where `wrapWidth` decides the number of columns.
+   */
+  wrapHeight?: number;
 }
 
 export interface HorizontalTextLayoutItem {

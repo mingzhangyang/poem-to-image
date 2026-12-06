@@ -1,6 +1,8 @@
 import { normalizeVerticalBlockCount, normalizeVerticalBlockGap } from '../poemStyle';
 import { boundedSpacing, VERTICAL_CHARACTER_GAP_RANGE } from '../typographySpacing';
-import { getVerticalGlyphPresentation, isVerticalPausePunctuation, splitVerticalColumns } from '../verticalPunctuation';
+import {
+  getVerticalGlyphPresentation, isVerticalPausePunctuation, splitVerticalColumns, splitVerticalColumnsByLength,
+} from '../verticalPunctuation';
 import type { TextLayoutInput, TextLayoutMeasurer, TextLayoutResult, VerticalTextLayoutItem } from './contracts';
 import { distributeEvenly, splitLines } from './lineGroups';
 import { measureTextWidth } from './measure';
@@ -12,6 +14,20 @@ function normalizeVerticalLines(text: string, columns: number) {
     return sourceLines;
   }
   return splitVerticalColumns(sourceLines[0] || ' ', columns);
+}
+
+/** Rounding slack, so a height read back from the DOM keeps the columns it measured. */
+const WRAP_HEIGHT_TOLERANCE = 0.5;
+
+/**
+ * Height-limited columns: every paragraph (user line) starts a new column and
+ * folds into further columns when it is longer than the limit. Blank lines
+ * stay as blank columns, as in the legacy manual-newline layout.
+ */
+function foldVerticalLinesByHeight(text: string, wrapHeight: number, columnHeight: (line: string) => number) {
+  return splitLines(text || ' ').flatMap((line) => (line.trim()
+    ? splitVerticalColumnsByLength(line, wrapHeight + WRAP_HEIGHT_TOLERANCE, columnHeight)
+    : [line]));
 }
 
 /** Balance contiguous columns without giving stanza whitespace its own block. */
@@ -42,25 +58,13 @@ function distributeVerticalBlocks(lines: string[], requestedBlocks: number): str
 export function createVerticalTextLayout(input: TextLayoutInput, measurer: TextLayoutMeasurer): TextLayoutResult {
   const actualColumns = Math.max(1, input.columns ?? 1);
   const columnGap = input.columnGap ?? 0;
-  const wrapWidth = input.wrapWidth !== undefined ? Math.max(1, input.wrapWidth) : undefined;
+  const wrapHeight = input.wrapHeight !== undefined ? Math.max(1, input.wrapHeight) : undefined;
+  const wrapWidth = wrapHeight === undefined && input.wrapWidth !== undefined ? Math.max(1, input.wrapWidth) : undefined;
   const maxVisibleLines = wrapWidth !== undefined
     ? Math.max(1, Math.floor((wrapWidth + columnGap) / (input.fontSize + columnGap)))
     : actualColumns;
   const blockCount = normalizeVerticalBlockCount(input.verticalBlocks);
   const blockGap = normalizeVerticalBlockGap(input.verticalBlockGap);
-  // For unbroken text, use the existing punctuation-safe splitter. With a
-  // width constraint, the number of available vertical lines is per block.
-  const splitCount = blockCount === 1
-    ? maxVisibleLines
-    : wrapWidth !== undefined
-      ? maxVisibleLines * blockCount
-      : Math.max(maxVisibleLines, blockCount);
-  const normalizedLines = normalizeVerticalLines(input.text || ' ', splitCount);
-  const columnGroups = blockCount > 1
-    ? distributeVerticalBlocks(normalizedLines, blockCount)
-    : distributeEvenly(normalizedLines, actualColumns).filter((group) => group.length > 0);
-  const stacked = blockCount > 1 && columnGroups.length > 1;
-  const items: VerticalTextLayoutItem[] = [];
   const explicitGap = boundedSpacing(input.verticalCharacterGap, VERTICAL_CHARACTER_GAP_RANGE);
   type Segment = ReturnType<typeof splitVerticalLineSegments>[number];
   const advanceFor = (segment: Segment) => {
@@ -72,15 +76,38 @@ export function createVerticalTextLayout(input: TextLayoutInput, measurer: TextL
   };
   const extraAfter = (advance: number, last: boolean) =>
     explicitGap !== undefined || last ? 0 : Math.max(input.letterSpacing, -advance * 0.5);
+  const segmentsHeight = (segments: Segment[]) => segments.reduce((total, segment, index) => {
+    const advance = advanceFor(segment);
+    return total + advance + extraAfter(advance, index === segments.length - 1);
+  }, 0);
+
+  let normalizedLines: string[];
+  if (wrapHeight !== undefined) {
+    // The height limit folds each column; column groups and blocks then
+    // arrange the folded columns exactly as they arrange manual lines.
+    normalizedLines = foldVerticalLinesByHeight(
+      input.text, wrapHeight, (line) => segmentsHeight(splitVerticalLineSegments(line)),
+    );
+  } else {
+    // For unbroken text, use the existing punctuation-safe splitter. With a
+    // width constraint, the number of available vertical lines is per block.
+    const splitCount = blockCount === 1
+      ? maxVisibleLines
+      : wrapWidth !== undefined
+        ? maxVisibleLines * blockCount
+        : Math.max(maxVisibleLines, blockCount);
+    normalizedLines = normalizeVerticalLines(input.text || ' ', splitCount);
+  }
+  const columnGroups = blockCount > 1
+    ? distributeVerticalBlocks(normalizedLines, blockCount)
+    : distributeEvenly(normalizedLines, actualColumns).filter((group) => group.length > 0);
+  const stacked = blockCount > 1 && columnGroups.length > 1;
+  const items: VerticalTextLayoutItem[] = [];
 
   const groupMeasurements = columnGroups.map((group) => {
     const lineLayouts = group.map((line) => {
       const segments = splitVerticalLineSegments(line);
-      const height = segments.reduce((total, segment, index) => {
-        const advance = advanceFor(segment);
-        return total + advance + extraAfter(advance, index === segments.length - 1);
-      }, 0);
-      return { segments, height: Math.max(input.fontSize, height) };
+      return { segments, height: Math.max(input.fontSize, segmentsHeight(segments)) };
     });
     return {
       lineLayouts,
