@@ -236,8 +236,12 @@ for (const compact of [false, true]) {
     await expect(publicStorage.getByRole('link', { name: 'Manage shares' })).toHaveAttribute('href', '/library');
     const credits = panels.filter({ has: page.getByRole('heading', { name: 'Credits', level: 2, exact: true }) });
     await expect(credits.getByText(/^47\b/)).toBeVisible();
-    const packages = credits.locator('.app-soft-surface');
+    // Plans are bought from the Creator panel; Credits shows only the balance.
+    await expect(credits.locator('.app-soft-surface')).toHaveCount(0);
+    await expect(creator.getByRole('heading', { name: 'Get or renew Creator (USD)', level: 3 })).toBeVisible();
+    const packages = creator.locator('.app-soft-surface');
     await expect(packages).toHaveCount(3);
+    await expect(packages.first()).toContainText('12 months of InkPoem Creator');
     for (const [name, price] of [['Starter pack', '$2.99'], ['Studio pack', '$9.99'], ['Collector pack', '$24.99']]) {
       const card = packages.filter({ hasText: name });
       await expect(card.getByText(name, { exact: true })).toBeVisible();

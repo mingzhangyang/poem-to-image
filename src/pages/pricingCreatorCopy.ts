@@ -1,6 +1,6 @@
 import type { Language } from '../translations';
 
-export const pricingCreatorCopy: Record<Language, Record<"heading" | "free" | "creator" | "projects" | "privateBytes" | "links" | "publicBytes" | "templates" | "versions" | "lifetime" | "lifetimes" | "anonymous" | "unlock" | "expiry" | "rollout" | "exportFree" | "included" | "choose" | "packageStorage" | "storageByPackage", string>> = {
+export const pricingCreatorCopy: Record<Language, Record<"heading" | "free" | "creator" | "projects" | "privateBytes" | "links" | "publicBytes" | "templates" | "versions" | "lifetime" | "lifetimes" | "anonymous" | "unlock" | "expiry" | "rollout" | "exportFree" | "included" | "choose" | "packageStorage" | "storageByPackage" | "aiIncluded" | "aiSection" | "aiOptional", string>> = {
   "en": {
     "heading": "A creative space, not just AI images",
     "free": "Free account",
@@ -14,14 +14,17 @@ export const pricingCreatorCopy: Record<Language, Record<"heading" | "free" | "c
     "lifetime": "Share link lifetime",
     "lifetimes": "7 days, 30 days or permanent",
     "anonymous": "7-day links without an account. Sign in for longer links.",
-    "unlock": "Any eligible one-time credit purchase unlocks or renews 12 months of Creator. Credits are included for AI backgrounds; no subscription or automatic renewal.",
+    "unlock": "Buy any plan once to unlock or renew 12 months of Creator. Each plan also includes AI background credits. No subscription or automatic renewal.",
     "expiry": "Existing works and links are kept when Creator expires. Free limits then apply to new additions. Private and public storage are separate.",
     "rollout": "New public sharing limits are being rolled out; the app indicates whether enforcement is active.",
     "exportFree": "Download, copy and direct image sharing remain free.",
-    "included": "Every package includes Creator for 12 months.",
-    "choose": "Choose a credit package",
+    "included": "12 months of InkPoem Creator",
+    "choose": "Choose a Creator plan",
     "packageStorage": "{size} private cloud storage",
-    "storageByPackage": "Private cloud storage depends on the package. With several purchases in their 12 months, the largest applies."
+    "storageByPackage": "Private cloud storage depends on the package. With several purchases in their 12 months, the largest applies.",
+    "aiIncluded": "Includes {count} AI background credits",
+    "aiSection": "Included AI background credits",
+    "aiOptional": "AI backgrounds are optional. Credits are spent only when you generate one, and remaining credits stay usable after Creator ends."
   },
   "zh-CN": {
     "heading": "不止 AI 生图，更是你的云端创作空间",
@@ -36,14 +39,17 @@ export const pricingCreatorCopy: Record<Language, Record<"heading" | "free" | "c
     "lifetime": "分享链接有效期",
     "lifetimes": "7 天、30 天或永久",
     "anonymous": "无需账户即可创建 7 天链接，登录后可选择更长有效期。",
-    "unlock": "任意符合条件的一次性积分充值均可解锁或续期 12 个月 Creator 权益，同时获得 AI 背景生成积分。无需订阅，不自动续费。",
+    "unlock": "一次性购买任一套餐，即可解锁或续期 12 个月 Creator 权益；每个套餐还附赠 AI 背景生成积分。无需订阅，不自动续费。",
     "expiry": "Creator 到期后保留已有作品和链接，新增内容适用免费额度。私人存储与公开分享存储独立计量。",
     "rollout": "新的公开分享配额正在分阶段上线，应用内会显示当前是否已启用。",
     "exportFree": "下载、复制和直接分享图片始终免费。",
-    "included": "每个积分套餐均包含 12 个月 Creator 权益。",
-    "choose": "选择积分套餐",
+    "included": "12 个月 InkPoem Creator",
+    "choose": "选择 Creator 套餐",
     "packageStorage": "{size} 私人云端存储",
-    "storageByPackage": "私人云端存储空间取决于购买的套餐；12 个月内有多笔购买时，按其中最大的计算。"
+    "storageByPackage": "私人云端存储空间取决于购买的套餐；12 个月内有多笔购买时，按其中最大的计算。",
+    "aiIncluded": "附赠 {count} AI 背景积分",
+    "aiSection": "附赠的 AI 背景生成积分",
+    "aiOptional": "AI 背景是可选功能：只有生成时才扣积分，Creator 到期后剩余积分仍可使用。"
   },
   "zh-TW": {
     "heading": "不只 AI 生成圖片，更是你的雲端創作空間",
@@ -58,14 +64,17 @@ export const pricingCreatorCopy: Record<Language, Record<"heading" | "free" | "c
     "lifetime": "分享連結有效期限",
     "lifetimes": "7 天、30 天或永久",
     "anonymous": "無需帳戶即可建立 7 天連結，登入後可選更長期限。",
-    "unlock": "任何符合條件的一次性點數儲值均可解鎖或續期 12 個月 Creator 權益，同時取得 AI 背景生成點數。無需訂閱，不自動續約。",
+    "unlock": "一次性購買任一方案，即可解鎖或續期 12 個月 Creator 權益；每個方案還附贈 AI 背景生成點數。無需訂閱，不會自動續訂。",
     "expiry": "Creator 到期後保留既有作品與連結，新增內容適用免費額度。私人儲存與公開分享儲存獨立計量。",
     "rollout": "新的公開分享配額正在分階段推出，應用程式會顯示是否已啟用。",
     "exportFree": "下載、複製與直接分享圖片始終免費。",
-    "included": "每個點數方案均包含 12 個月 Creator 權益。",
-    "choose": "選擇點數方案",
+    "included": "12 個月 InkPoem Creator",
+    "choose": "選擇 Creator 方案",
     "packageStorage": "{size} 私人雲端儲存",
-    "storageByPackage": "私人雲端儲存空間取決於購買的方案；12 個月內有多筆購買時，以其中最大者計算。"
+    "storageByPackage": "私人雲端儲存空間取決於購買的方案；12 個月內有多筆購買時，以其中最大者計算。",
+    "aiIncluded": "附贈 {count} AI 背景點數",
+    "aiSection": "附贈的 AI 背景生成點數",
+    "aiOptional": "AI 背景是選用功能：只有生成時才扣點數，Creator 到期後剩餘點數仍可使用。"
   },
   "ja": {
     "heading": "AI画像だけでなく、あなたの創作スペース",
@@ -80,14 +89,17 @@ export const pricingCreatorCopy: Record<Language, Record<"heading" | "free" | "c
     "lifetime": "共有リンクの有効期限",
     "lifetimes": "7日間、30日間、無期限",
     "anonymous": "アカウントなしで7日間のリンクを作成。長期共有にはログインしてください。",
-    "unlock": "対象のクレジット購入で Creator 特典が12か月有効または更新され、AI背景生成用のクレジットも付与されます。定期購入・自動更新なし。",
+    "unlock": "いずれかのプランを一度購入すると、Creator を12か月利用・延長できます。各プランには AI 背景生成クレジットも付いています。サブスクリプションや自動更新はありません。",
     "expiry": "Creator の期限後も既存の作品やリンクは保持され、新規追加には無料枠が適用されます。非公開と公開の容量は別々です。",
     "rollout": "新しい公開共有の上限は段階的に導入され、アプリで適用状況を確認できます。",
     "exportFree": "ダウンロード、コピー、画像の直接共有は無料です。",
-    "included": "すべてのクレジットパックに12か月の Creator 特典が含まれます。",
-    "choose": "クレジットパックを選択",
+    "included": "InkPoem Creator 12か月",
+    "choose": "Creator プランを選ぶ",
     "packageStorage": "プライベートクラウド保存容量 {size}",
-    "storageByPackage": "プライベートクラウドの保存容量はパッケージによって異なります。12 か月以内に複数回購入した場合は、最も大きい容量が適用されます。"
+    "storageByPackage": "プライベートクラウドの保存容量はパッケージによって異なります。12 か月以内に複数回購入した場合は、最も大きい容量が適用されます。",
+    "aiIncluded": "AI 背景クレジット {count} 付き",
+    "aiSection": "付属の AI 背景生成クレジット",
+    "aiOptional": "AI 背景は任意の機能です。生成したときだけクレジットを使い、Creator の期限後も残りのクレジットは使えます。"
   },
   "ko": {
     "heading": "AI 이미지뿐 아니라 나만의 창작 공간",
@@ -102,14 +114,17 @@ export const pricingCreatorCopy: Record<Language, Record<"heading" | "free" | "c
     "lifetime": "공유 링크 기간",
     "lifetimes": "7일, 30일 또는 영구",
     "anonymous": "계정 없이 7일 링크를 만들고, 로그인하여 더 오래 공유하세요.",
-    "unlock": "해당 일회성 크레딧 구매 시 12개월 Creator 혜택이 활성화 또는 갱신되며 AI 배경 생성용 크레딧도 포함됩니다. 구독이나 자동 갱신은 없습니다.",
+    "unlock": "아무 플랜이나 한 번 구매하면 Creator를 12개월 이용하거나 연장할 수 있습니다. 각 플랜에는 AI 배경 생성 크레딧도 포함됩니다. 구독이나 자동 갱신은 없습니다.",
     "expiry": "Creator 만료 후에도 기존 작품과 링크는 유지됩니다. 새 추가에는 무료 한도가 적용되며 비공개 및 공개 저장 공간은 별도입니다.",
     "rollout": "새 공개 공유 한도는 단계적으로 적용되며 앱에서 활성화 여부를 확인할 수 있습니다.",
     "exportFree": "다운로드, 복사 및 이미지 직접 공유는 무료입니다.",
-    "included": "모든 크레딧 패키지에는 12개월 Creator 혜택이 포함됩니다.",
-    "choose": "크레딧 패키지 선택",
+    "included": "InkPoem Creator 12개월",
+    "choose": "Creator 플랜 선택",
     "packageStorage": "비공개 클라우드 저장공간 {size}",
-    "storageByPackage": "비공개 클라우드 저장공간은 패키지에 따라 다릅니다. 12개월 안에 여러 번 구매한 경우 가장 큰 용량이 적용됩니다."
+    "storageByPackage": "비공개 클라우드 저장공간은 패키지에 따라 다릅니다. 12개월 안에 여러 번 구매한 경우 가장 큰 용량이 적용됩니다.",
+    "aiIncluded": "AI 배경 크레딧 {count} 포함",
+    "aiSection": "포함된 AI 배경 생성 크레딧",
+    "aiOptional": "AI 배경은 선택 기능입니다. 생성할 때만 크레딧이 차감되며, Creator가 끝난 뒤에도 남은 크레딧은 계속 쓸 수 있습니다."
   },
   "es": {
     "heading": "Un espacio creativo, no solo imágenes de IA",
@@ -124,14 +139,17 @@ export const pricingCreatorCopy: Record<Language, Record<"heading" | "free" | "c
     "lifetime": "Duración de enlaces",
     "lifetimes": "7 días, 30 días o permanente",
     "anonymous": "Enlaces de 7 días sin cuenta. Inicia sesión para enlaces más largos.",
-    "unlock": "Cualquier compra elegible de créditos activa o renueva 12 meses de Creator e incluye créditos para fondos de IA. Sin suscripción ni renovación automática.",
+    "unlock": "Compra cualquier plan una vez para activar o renovar 12 meses de Creator. Cada plan incluye además créditos para fondos con IA. Sin suscripción ni renovación automática.",
     "expiry": "Las obras y enlaces existentes se conservan cuando Creator caduca. Los nuevos elementos usan los límites gratuitos. Los dos espacios son independientes.",
     "rollout": "Los nuevos límites de enlaces públicos se despliegan por fases; la aplicación indica si están activos.",
     "exportFree": "Descargar, copiar y compartir imágenes directamente sigue siendo gratis.",
-    "included": "Cada paquete incluye 12 meses de Creator.",
-    "choose": "Elige un paquete de créditos",
+    "included": "12 meses de InkPoem Creator",
+    "choose": "Elige un plan Creator",
     "packageStorage": "{size} de almacenamiento privado en la nube",
-    "storageByPackage": "El almacenamiento privado en la nube depende del paquete. Si tienes varias compras dentro de sus 12 meses, se aplica la mayor."
+    "storageByPackage": "El almacenamiento privado en la nube depende del paquete. Si tienes varias compras dentro de sus 12 meses, se aplica la mayor.",
+    "aiIncluded": "Incluye {count} créditos para fondos con IA",
+    "aiSection": "Créditos incluidos para fondos con IA",
+    "aiOptional": "Los fondos con IA son opcionales. Solo se gastan créditos al generar uno, y los créditos restantes siguen disponibles cuando termina Creator."
   },
   "fr": {
     "heading": "Un espace de création, pas seulement des images IA",
@@ -146,14 +164,17 @@ export const pricingCreatorCopy: Record<Language, Record<"heading" | "free" | "c
     "lifetime": "Durée des liens",
     "lifetimes": "7 jours, 30 jours ou permanent",
     "anonymous": "Liens de 7 jours sans compte. Connectez-vous pour des liens plus longs.",
-    "unlock": "Tout achat ponctuel de crédits éligible active ou renouvelle 12 mois de Creator, avec des crédits pour les arrière-plans IA. Sans abonnement ni renouvellement automatique.",
+    "unlock": "Achetez une offre une seule fois pour débloquer ou renouveler 12 mois de Creator. Chaque offre inclut aussi des crédits de fonds IA. Sans abonnement ni renouvellement automatique.",
     "expiry": "Les œuvres et liens existants sont conservés après expiration de Creator. Les nouvelles créations utilisent les limites gratuites. Les deux espaces sont distincts.",
     "rollout": "Les nouveaux quotas de partage public sont déployés par étapes ; l’application indique leur activation.",
     "exportFree": "Télécharger, copier et partager directement les images reste gratuit.",
-    "included": "Chaque forfait comprend 12 mois de Creator.",
-    "choose": "Choisir un forfait de crédits",
+    "included": "12 mois d’InkPoem Creator",
+    "choose": "Choisir une offre Creator",
     "packageStorage": "{size} de stockage cloud privé",
-    "storageByPackage": "Le stockage cloud privé dépend du pack. Si plusieurs achats sont dans leurs 12 mois, le plus grand s'applique."
+    "storageByPackage": "Le stockage cloud privé dépend du pack. Si plusieurs achats sont dans leurs 12 mois, le plus grand s'applique.",
+    "aiIncluded": "Inclut {count} crédits de fonds IA",
+    "aiSection": "Crédits de fonds IA inclus",
+    "aiOptional": "Les fonds IA sont facultatifs. Les crédits ne sont utilisés qu’à la génération, et les crédits restants restent utilisables après la fin de Creator."
   },
   "de": {
     "heading": "Ein kreativer Arbeitsbereich, nicht nur KI-Bilder",
@@ -168,13 +189,16 @@ export const pricingCreatorCopy: Record<Language, Record<"heading" | "free" | "c
     "lifetime": "Gültigkeit der Links",
     "lifetimes": "7 Tage, 30 Tage oder dauerhaft",
     "anonymous": "7-Tage-Links ohne Konto. Melde dich für längere Links an.",
-    "unlock": "Jeder berechtigte einmalige Guthabenkauf aktiviert oder verlängert Creator um 12 Monate und enthält Guthaben für KI-Hintergründe. Kein Abonnement, keine automatische Verlängerung.",
+    "unlock": "Kaufe einmalig einen beliebigen Plan, um 12 Monate Creator freizuschalten oder zu verlängern. Jeder Plan enthält zusätzlich KI-Hintergrund-Credits. Kein Abonnement und keine automatische Verlängerung.",
     "expiry": "Bestehende Werke und Links bleiben nach Ablauf von Creator erhalten. Für neue Inhalte gelten die kostenlosen Grenzen. Privater und öffentlicher Speicher sind getrennt.",
     "rollout": "Die neuen öffentlichen Freigabegrenzen werden schrittweise eingeführt; die App zeigt an, ob sie aktiv sind.",
     "exportFree": "Download, Kopieren und direktes Teilen von Bildern bleiben kostenlos.",
-    "included": "Jedes Guthabenpaket enthält 12 Monate Creator.",
-    "choose": "Guthabenpaket auswählen",
+    "included": "12 Monate InkPoem Creator",
+    "choose": "Creator-Plan wählen",
     "packageStorage": "{size} privater Cloud-Speicher",
-    "storageByPackage": "Der private Cloud-Speicher hängt vom Paket ab. Bei mehreren Käufen innerhalb ihrer 12 Monate gilt der größte."
+    "storageByPackage": "Der private Cloud-Speicher hängt vom Paket ab. Bei mehreren Käufen innerhalb ihrer 12 Monate gilt der größte.",
+    "aiIncluded": "Inklusive {count} KI-Hintergrund-Credits",
+    "aiSection": "Enthaltene KI-Hintergrund-Credits",
+    "aiOptional": "KI-Hintergründe sind optional. Credits werden nur beim Erzeugen verbraucht, und übrige Credits bleiben nach Ende von Creator nutzbar."
   }
 };

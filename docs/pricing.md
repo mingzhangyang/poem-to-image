@@ -75,3 +75,20 @@ same for all packages.
   readable, but a save is admitted only if it frees at least as many bytes
   as it adds (for example, replacing the oldest of five retained versions)
   until usage is back under 250 MB.
+
+## Creator first, credits second
+
+Purchases are presented as Creator plans; AI credits are an included extra.
+The billing model is unchanged (one-time Stripe payment per package; Creator
+for 12 months; credits granted as before and usable after Creator ends).
+
+- Pricing page: plan cards show price, "12 months of InkPoem Creator" and the
+  plan's private storage first, then the included AI credits. AI per-generation
+  costs sit in a separate section below the plans.
+- Account page: plans are bought from the Creator benefits panel; the Credits
+  panel shows only the balance and AI costs.
+- Stripe Checkout and receipts name the item
+  `InkPoem Creator <plan> — 12 months, <n> AI credits included`.
+- Copy in all eight locales (`pricingCreatorCopy.ts`, `creatorCopy.ts`, and the
+  `pricingIntro`, `pricingOneTime`, `pricingAccountAction` keys) and the static
+  pricing page description follow this framing.
