@@ -12,15 +12,17 @@ interface CanvasDimensionInputProps {
  * size is clamped to MIN..MAX, so committing every keystroke would snap a
  * half-typed "12" to 100. Instead the text is kept as a draft and applied
  * live only while it is in range; out-of-range or empty text is clamped (or
- * dropped) when the field is left or Enter is pressed.
+ * dropped) when the field is left or Enter is pressed. Escape restores the
+ * size the field had before the edit, undoing any live commits.
  */
 export function CanvasDimensionInput({ label, value, onCommit }: CanvasDimensionInputProps) {
-  const [draft, setDraft] = useState<string | null>(null);
+  // `original` is the committed size when this edit started.
+  const [draft, setDraft] = useState<{ text: string; original: number } | null>(null);
 
   const commitDraft = () => {
     if (draft === null) return;
-    const parsed = Number(draft);
-    if (draft.trim() !== '' && Number.isFinite(parsed)) onCommit(parsed);
+    const parsed = Number(draft.text);
+    if (draft.text.trim() !== '' && Number.isFinite(parsed)) onCommit(parsed);
     setDraft(null);
   };
 
@@ -29,6 +31,7 @@ export function CanvasDimensionInput({ label, value, onCommit }: CanvasDimension
       event.currentTarget.blur();
     } else if (event.key === 'Escape' && draft !== null) {
       event.stopPropagation();
+      if (value !== draft.original) onCommit(draft.original);
       setDraft(null);
     }
   };
@@ -43,10 +46,10 @@ export function CanvasDimensionInput({ label, value, onCommit }: CanvasDimension
       min={MIN_CANVAS_SIZE}
       max={MAX_CANVAS_SIZE}
       step={1}
-      value={draft ?? String(value)}
+      value={draft?.text ?? String(value)}
       onChange={(event) => {
         const text = event.target.value;
-        setDraft(text);
+        setDraft({ text, original: draft?.original ?? value });
         const parsed = Number(text);
         if (text.trim() !== '' && parsed >= MIN_CANVAS_SIZE && parsed <= MAX_CANVAS_SIZE) onCommit(parsed);
       }}

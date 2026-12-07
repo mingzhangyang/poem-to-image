@@ -45,3 +45,26 @@ test('canvas dimensions can be retyped without snapping to the minimum mid-entry
   await width.blur();
   await expect(width).toHaveValue('100');
 });
+
+test('Escape restores the canvas size from before the edit, undoing live commits', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await openPanel(page, 'Size');
+  await page.getByRole('combobox', { name: 'Preset Sizes' }).selectOption('custom');
+  const width = page.getByRole('spinbutton', { name: 'Width (px)' });
+  const canvas = page.locator('[data-artwork-canvas]');
+  const original = await width.inputValue();
+  await expect(canvas).toHaveCSS('width', `${original}px`);
+
+  // 120 and 1200 are in range, so both apply to the canvas while typing.
+  await width.fill('');
+  await width.pressSequentially('1200');
+  await expect(canvas).toHaveCSS('width', '1200px');
+  await width.press('Escape');
+  await expect(width).toHaveValue(original);
+  await expect(canvas).toHaveCSS('width', `${original}px`);
+
+  // Leaving the field after cancelling does not re-apply the cancelled draft.
+  await width.blur();
+  await expect(width).toHaveValue(original);
+  await expect(canvas).toHaveCSS('width', `${original}px`);
+});
