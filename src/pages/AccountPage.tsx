@@ -17,6 +17,8 @@ import { AccountShareList } from '../sharing/AccountShareList';
 import { galleryCopy } from '../sharing/galleryCopy';
 import { useCreatorEntitlements } from '../hooks/useCreatorEntitlements';
 import { creatorCopy } from './creatorCopy';
+import { pricingCreatorCopy } from './pricingCreatorCopy';
+import { formatStorageAmount, privateStorageBytesForPackage } from '../creatorStorage';
 import { getCloudProjectUsage } from '../cloudProjects/api';
 import { useCloudOwner, useCloudQuery } from '../cloudProjects/useCloudQueries';
 import { CloudStorageUsage } from '../cloudProjects/CloudStorageUsage';
@@ -52,6 +54,7 @@ function AccountPageContent({ accountId }: { accountId: string | null }) {
   const { t, language } = useLang();
   const { data: entitlements, isLoading: loadingEntitlements, hasError: entitlementsError, refetch: refetchEntitlements } = useCreatorEntitlements(accountId, getToken);
   const benefits = creatorCopy[language];
+  const planCopy = pricingCreatorCopy[language];
   const closure = accountClosureCopy[language];
   const privateCopy = privateLibraryCopy[language];
   const makeCloudOwner = useCloudOwner(accountId);
@@ -169,6 +172,44 @@ function AccountPageContent({ accountId }: { accountId: string | null }) {
                     <p className="text-xs leading-relaxed text-(--app-muted)">{benefits.upgrade}</p>
                   </div>
                 )}
+                <div className="mt-6 space-y-3 border-t border-(--app-line) pt-5">
+                  <h3 className="text-sm font-semibold text-(--app-ink)">{benefits.plans} (USD)</h3>
+                  <p className="text-xs leading-relaxed text-(--app-muted)">{t('pricingOneTime')}</p>
+                  <p data-testid="storage-renewal-rule" className="text-xs leading-relaxed text-(--app-muted)">{planCopy.storageByPackage}</p>
+                  {isLoadingPackages ? (
+                    <div className="flex justify-center py-4"><Loader2 className="w-5 h-5 animate-spin text-(--app-muted)" /></div>
+                  ) : packagesError || packages.length === 0 ? (
+                    <div className="space-y-2">
+                      <p role="status" className="text-sm text-(--app-muted)">{t('pricingUnavailable')}</p>
+                      <button type="button" onClick={retryPackages} className="app-button-secondary min-h-11 px-4 text-sm">{t('pricingRetry')}</button>
+                    </div>
+                  ) : (
+                    <div className="grid sm:grid-cols-3 gap-3">
+                      {packages.map((pkg) => (
+                        <div key={pkg.id} className="app-soft-surface flex flex-col gap-3 p-4 hover:border-(--app-accent-200) hover:bg-[rgba(237,244,243,0.5)] transition-colors">
+                          {/* Creator first; AI credits are a secondary inclusion. */}
+                          <div className="space-y-1">
+                            <p className="font-semibold text-(--app-ink)">{pkg.name}</p>
+                            <p className="text-sm font-medium text-(--app-accent-800)">{planCopy.included}</p>
+                            <p className="text-sm text-(--app-ink)">{planCopy.packageStorage.replace('{size}', formatStorageAmount(privateStorageBytesForPackage(pkg.id)))}</p>
+                            <p className="text-xs text-(--app-muted)">{planCopy.aiIncluded.replace('{count}', String(pkg.credits))}</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handlePurchase(pkg.id)}
+                            disabled={isPurchasing}
+                            className="app-button-primary mt-auto w-full py-2 rounded-lg text-sm font-medium disabled:opacity-60 disabled:cursor-not-allowed"
+                          >
+                            {isPurchasing ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : formatBillingPackagePrice(pkg)}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {purchaseError && (
+                    <p className="app-status-warning inline-flex rounded-full px-3 py-1 text-xs">{purchaseError}</p>
+                  )}
+                </div>
               </section>
             )}
 
@@ -209,38 +250,6 @@ function AccountPageContent({ accountId }: { accountId: string | null }) {
                 </div>
               </div>
 
-              <p className="text-xs font-medium text-(--app-muted) mb-2">{t('purchaseCredits')} (USD)</p>
-              <p className="mb-3 text-xs leading-relaxed text-(--app-muted)">{t('pricingOneTime')}</p>
-              {isLoadingPackages ? (
-                <div className="flex justify-center py-4"><Loader2 className="w-5 h-5 animate-spin text-(--app-muted)" /></div>
-              ) : packagesError || packages.length === 0 ? (
-                <div className="space-y-2">
-                  <p role="status" className="text-sm text-(--app-muted)">{t('pricingUnavailable')}</p>
-                  <button type="button" onClick={retryPackages} className="app-button-secondary min-h-11 px-4 text-sm">{t('pricingRetry')}</button>
-                </div>
-              ) : (
-                <div className="grid sm:grid-cols-3 gap-3">
-                  {packages.map((pkg) => (
-                    <div key={pkg.id} className="app-soft-surface flex flex-col gap-3 p-4 hover:border-(--app-accent-200) hover:bg-[rgba(237,244,243,0.5)] transition-colors">
-                      <div>
-                        <p className="font-semibold text-(--app-ink)">{pkg.name}</p>
-                        <p className="text-sm text-(--app-muted) mt-0.5">{pkg.credits} {t('creditPackageDesc')}</p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handlePurchase(pkg.id)}
-                        disabled={isPurchasing}
-                        className="app-button-primary mt-auto w-full py-2 rounded-lg text-sm font-medium disabled:opacity-60 disabled:cursor-not-allowed"
-                      >
-                        {isPurchasing ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : formatBillingPackagePrice(pkg)}
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {purchaseError && (
-                <p className="app-status-warning inline-flex rounded-full px-3 py-1 text-xs mt-3">{purchaseError}</p>
-              )}
               <p className="text-xs text-(--app-muted) mt-3">
                 {t('creditCostInfo')}
               </p>

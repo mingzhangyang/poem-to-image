@@ -173,7 +173,8 @@ export async function handleCreateCheckoutSession(
   const stripeBody = new URLSearchParams({
     'payment_method_types[]': 'card',
     'line_items[0][price_data][currency]': pkg.currency,
-    'line_items[0][price_data][product_data][name]': `${pkg.name} — ${pkg.credits} Credits`,
+    // Shown on Stripe Checkout and the receipt: Creator first, credits second.
+    'line_items[0][price_data][product_data][name]': `InkPoem Creator ${pkg.name} — 12 months, ${pkg.credits} AI credits included`,
     'line_items[0][price_data][unit_amount]': String(pkg.priceCents),
     'line_items[0][quantity]': '1',
     mode: 'payment',

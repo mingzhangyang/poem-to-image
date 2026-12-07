@@ -1,11 +1,12 @@
-import { CREATOR_EXPIRY_SQL } from '../db/creatorEntitlements';
+import { CREATOR_EXPIRY_SQL, CREATOR_PRIVATE_BYTES_SQL } from '../db/creatorEntitlements';
+import { FREE_PRIVATE_STORAGE_BYTES } from '../../src/creatorStorage';
 import type { ProjectAssetRange } from '../../src/cloudProjectBundle';
 import { privateBudgetAdmission, readPrivateBudgets, type PrivateBudgets } from './budgets';
 
 export const FREE_PROJECT_LIMIT = 5;
 export const CREATOR_PROJECT_LIMIT = 50;
-export const FREE_PROJECT_BYTES = 50_000_000;
-export const CREATOR_PROJECT_BYTES = 500_000_000;
+export const FREE_PROJECT_BYTES = FREE_PRIVATE_STORAGE_BYTES;
+// Creator storage depends on the purchased package: see src/creatorStorage.ts.
 export const FREE_VERSION_LIMIT = 1;
 export const CREATOR_VERSION_LIMIT = 5;
 export const SNAPSHOT_PREFIX = 'snapshots/';
@@ -89,8 +90,8 @@ export async function listProjectVersions(db: D1Database, userId: string, projec
 const LIMITS = String.raw`
   SELECT CASE WHEN expires_at > CURRENT_TIMESTAMP THEN 'creator' ELSE 'free' END AS tier,
     CASE WHEN expires_at > CURRENT_TIMESTAMP THEN ${CREATOR_PROJECT_LIMIT} ELSE ${FREE_PROJECT_LIMIT} END AS project_limit,
-    CASE WHEN expires_at > CURRENT_TIMESTAMP THEN ${CREATOR_PROJECT_BYTES} ELSE ${FREE_PROJECT_BYTES} END AS byte_limit
-  FROM (${CREATOR_EXPIRY_SQL.replace('?', '?1')})
+    CASE WHEN expires_at > CURRENT_TIMESTAMP THEN COALESCE(private_bytes, ${FREE_PROJECT_BYTES}) ELSE ${FREE_PROJECT_BYTES} END AS byte_limit
+  FROM (${CREATOR_EXPIRY_SQL.replace('?', '?1')}), (${CREATOR_PRIVATE_BYTES_SQL.replace('?', '?1')})
 `;
 const USAGE = "SELECT (SELECT COUNT(*) FROM private_projects WHERE user_id = ?1 AND deleted_at IS NULL) AS n,"
   + " COALESCE(SUM(byte_size), 0) AS used, COUNT(*) AS versions FROM private_project_objects"

@@ -183,6 +183,43 @@ async function mockSignedInAccount(page: Page) {
   }));
 }
 
+test('mixed-plan renewal explains storage fallback while Creator stays active', async ({ page }) => {
+  await mockSignedInAccount(page);
+  // Simulate authoritative usage before and after Plus expires while a later
+  // Starter purchase keeps Creator active. Existing saved bytes do not change.
+  let byteLimit = 1_000_000_000;
+  await page.route('**/api/me/projects/usage', route => route.fulfill({ json: {
+    usage: { tier: 'creator', projectCount: 12, projectLimit: 50,
+      usedBytes: 300_000_000, byteLimit, reservedBytes: 0, cleanupBytes: 0 },
+  } }));
+  await page.route('**/api/billing/packages', route => route.fulfill({ json: { packages: [
+    { id: 'starter_20', name: 'Starter', credits: 20, priceCents: 199, currency: 'usd' },
+    { id: 'pro_54', name: 'Pro', credits: 54, priceCents: 499, currency: 'usd' },
+    { id: 'plus_112', name: 'Plus', credits: 112, priceCents: 999, currency: 'usd' },
+  ] } }));
+  await page.goto('/account', { waitUntil: 'domcontentloaded' });
+  const creator = page.getByRole('region', { name: 'Creator benefits', exact: true });
+  const rule = creator.getByTestId('storage-renewal-rule');
+  const storage = page.getByRole('region', { name: 'Private cloud storage', exact: true });
+  await expect(rule).toBeVisible();
+  await expect(rule).toContainText('Each purchase grants private cloud storage for its own 12 months.');
+  await expect(rule).toContainText('Of the unexpired grants, the largest applies (or the free limit if none remain).');
+  await expect(rule).toContainText('Your quota can drop while Creator is still active; existing works are kept.');
+  await expect(creator.locator('time')).toHaveAttribute('datetime', creatorExpiry);
+  await expect(creator.getByText('250 MB private cloud storage', { exact: true })).toBeVisible();
+  await expect(creator.getByText('1 GB private cloud storage', { exact: true })).toBeVisible();
+  await expect(storage.getByText('300 MB / 1,000 MB', { exact: true })).toBeVisible();
+  await expect(storage.getByRole('status')).toHaveCount(0);
+
+  byteLimit = 250_000_000;
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(creator.getByText('InkPoem Creator', { exact: true })).toBeVisible();
+  await expect(creator.locator('time')).toHaveAttribute('datetime', creatorExpiry);
+  await expect(rule).toBeVisible();
+  await expect(storage.getByText('300 MB / 250 MB', { exact: true })).toBeVisible();
+  await expect(storage.getByRole('status')).toContainText('Existing projects remain available.');
+});
+
 // Exercise both configured viewports and a real 320 CSS-pixel viewport in
 // each project. Keep the signed-out/empty route coverage above unchanged.
 for (const compact of [false, true]) {
@@ -236,8 +273,12 @@ for (const compact of [false, true]) {
     await expect(publicStorage.getByRole('link', { name: 'Manage shares' })).toHaveAttribute('href', '/library');
     const credits = panels.filter({ has: page.getByRole('heading', { name: 'Credits', level: 2, exact: true }) });
     await expect(credits.getByText(/^47\b/)).toBeVisible();
-    const packages = credits.locator('.app-soft-surface');
+    // Plans are bought from the Creator panel; Credits shows only the balance.
+    await expect(credits.locator('.app-soft-surface')).toHaveCount(0);
+    await expect(creator.getByRole('heading', { name: 'Get or renew Creator (USD)', level: 3 })).toBeVisible();
+    const packages = creator.locator('.app-soft-surface');
     await expect(packages).toHaveCount(3);
+    await expect(packages.first()).toContainText('12 months of InkPoem Creator');
     for (const [name, price] of [['Starter pack', '$2.99'], ['Studio pack', '$9.99'], ['Collector pack', '$24.99']]) {
       const card = packages.filter({ hasText: name });
       await expect(card.getByText(name, { exact: true })).toBeVisible();

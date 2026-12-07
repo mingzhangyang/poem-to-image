@@ -15,7 +15,7 @@ try {
   assert.match(html, /<link rel="canonical" href="https:\/\/inkpoem\.com\/pricing"/);
   assert.match(html, /<meta property="og:url" content="https:\/\/inkpoem\.com\/pricing"/);
   for (const attribute of ['name="description"', 'property="og:description"', 'name="twitter:description"']) {
-    assert.ok(html.includes(`<meta ${attribute} content="Create freely. A one-time credit purchase unlocks 12 months of Creator, with more private storage, sharing space and cloud templates."`));
+    assert.ok(html.includes(`<meta ${attribute} content="Create freely. A one-time purchase unlocks 12 months of InkPoem Creator: private cloud storage, editable cloud projects, public sharing and cloud templates. AI background credits are included."`));
   }
   for (const attribute of ['property="og:title"', 'name="twitter:title"']) {
     assert.ok(html.includes(`<meta ${attribute} content="Pricing – InkPoem"`));

@@ -1,4 +1,5 @@
 import type { CreatorEntitlements } from '../../src/creatorEntitlements';
+import { privateStorageBytesSqlCase } from '../../src/creatorStorage';
 
 export const FREE_TEMPLATE_LIMIT = 50;
 export const CREATOR_TEMPLATE_LIMIT = 200;
@@ -22,6 +23,22 @@ export const CREATOR_EXPIRY_SQL = `
   WHERE o.user_id = ? AND o.status = 'completed'
     AND o.amount_paid_cents > 0 AND o.credits_granted > 0
     AND datetime(COALESCE(o.fulfilled_at, t.created_at)) <= CURRENT_TIMESTAMP
+`;
+
+/**
+ * Private storage of the largest package among eligible purchases still in
+ * their 12 months, or NULL when none is. Same eligibility as
+ * CREATOR_EXPIRY_SQL, so a non-NULL value implies an active Creator tier.
+ */
+export const CREATOR_PRIVATE_BYTES_SQL = `
+  SELECT MAX(${privateStorageBytesSqlCase('o.package_id')}) AS private_bytes
+  FROM orders o
+  JOIN credit_transactions t ON t.related_order_id = o.id AND t.type = 'topup'
+    AND t.user_id = o.user_id AND t.status = 'succeeded' AND t.amount = o.credits_granted
+  WHERE o.user_id = ? AND o.status = 'completed'
+    AND o.amount_paid_cents > 0 AND o.credits_granted > 0
+    AND datetime(COALESCE(o.fulfilled_at, t.created_at)) <= CURRENT_TIMESTAMP
+    AND datetime(COALESCE(o.fulfilled_at, t.created_at), '+12 months') > CURRENT_TIMESTAMP
 `;
 
 export async function getCreatorEntitlements(db: D1Database, userId: string): Promise<CreatorEntitlements> {

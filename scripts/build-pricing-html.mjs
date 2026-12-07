@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 // Keep this English fallback aligned with the pricing page's localized
 // metadata. Do not embed package prices: the billing API is authoritative.
 const title = 'Pricing – InkPoem';
-const description = 'Create freely. A one-time credit purchase unlocks 12 months of Creator, with more private storage, sharing space and cloud templates.';
+const description = 'Create freely. A one-time purchase unlocks 12 months of InkPoem Creator: private cloud storage, editable cloud projects, public sharing and cloud templates. AI background credits are included.';
 const canonical = 'https://inkpoem.com/pricing';
 
 function replaceOne(html, pattern, replacement, label) {

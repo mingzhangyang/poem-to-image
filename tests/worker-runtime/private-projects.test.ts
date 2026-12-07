@@ -100,12 +100,19 @@ async function seed(c: ProjectCandidate) {
   expect(await commitSnapshot(env.DB, c)).toBe(true);
 }
 
-async function upgrade() {
+const PURCHASES = {
+  starter_20: { amountPaidCents: 199, creditsGranted: 20 },
+  pro_54: { amountPaidCents: 499, creditsGranted: 54 },
+  plus_112: { amountPaidCents: 999, creditsGranted: 112 },
+} as const;
+
+/** Pro by default: 500 MB, the storage these version tests were written for. */
+async function upgrade(packageId: keyof typeof PURCHASES = 'pro_54') {
   const order = await createPendingStripeOrder(env.DB, {
-    userId: A, stripeSessionId: 'cs_private_creator', packageId: 'starter_20',
-    amountPaidCents: 199, currency: 'usd', creditsGranted: 20,
+    userId: A, stripeSessionId: 'cs_private_creator_' + crypto.randomUUID(), packageId,
+    currency: 'usd', ...PURCHASES[packageId],
   });
-  await fulfillStripeOrder(env.DB, order.stripe_session_id, 'pi_private_creator');
+  await fulfillStripeOrder(env.DB, order.stripe_session_id, 'pi_' + crypto.randomUUID());
   return order;
 }
 
@@ -209,6 +216,27 @@ describe('private projects against D1 and R2', () => {
     const response = await req('/' + PROJECT, 'PUT', bundle(), 0);
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({ code: 'PROJECT_QUOTA_EXCEEDED', usage: { projectCount: 5, reservedBytes: 0, cleanupBytes: 0 } });
+  });
+
+  it('grants private storage by package; the largest active purchase applies', async () => {
+    expect(await getProjectUsage(env.DB, A)).toMatchObject({ tier: 'free', byteLimit: 50_000_000 });
+    const starter = await upgrade('starter_20');
+    expect(await getProjectUsage(env.DB, A)).toMatchObject({ tier: 'creator', projectLimit: 50, byteLimit: 250_000_000 });
+    // 250 MB is enforced at admission.
+    await seed(candidate(PROJECT, 250_000_000));
+    expect(await reserveSnapshot(env.DB, candidate(crypto.randomUUID(), 1))).toBe(false);
+
+    const plus = await upgrade('plus_112');
+    expect(await getProjectUsage(env.DB, A)).toMatchObject({ byteLimit: 1_000_000_000 });
+    expect(await reserveSnapshot(env.DB, candidate(crypto.randomUUID(), 1))).toBe(true);
+    // A later, smaller purchase does not lower the active Plus storage.
+    await upgrade('pro_54');
+    expect(await getProjectUsage(env.DB, A)).toMatchObject({ byteLimit: 1_000_000_000 });
+
+    // When Plus passes its 12 months, the still-active Pro purchase applies.
+    await env.DB.prepare("UPDATE orders SET fulfilled_at = datetime('now', '-13 months') WHERE id IN (?, ?)")
+      .bind(plus.id, starter.id).run();
+    expect(await getProjectUsage(env.DB, A)).toMatchObject({ tier: 'creator', byteLimit: 500_000_000 });
   });
 
   it('uses Creator limits at reserve and commit; expiry retains projects and only permits non-growth', async () => {
