@@ -1,5 +1,6 @@
 import { Trash2 } from 'lucide-react';
 import { SIGNATURE_FONTS } from '../../signatureRendering';
+import { handleTemplateNameKey } from '../../templateNameKeyboard';
 import type { DecorationsSectionProps, SignatureFlourish, TranslateFn } from '../../types';
 
 interface SignatureListProps {
@@ -21,7 +22,11 @@ export function SignatureList({ t, decorations }: SignatureListProps) {
               type="text"
               defaultValue={sig.text}
               key={sig.id + '-text'}
+              aria-label={t('signatureText')}
+              autoComplete="off"
+              enterKeyHint="done"
               onBlur={(e) => decorations.onSignatureChange(sig.id, { text: e.target.value })}
+              onKeyDown={(e) => { const input = e.currentTarget; handleTemplateNameKey(e, () => input.blur(), () => {}); }}
               className="app-input flex-1 p-1.5 text-sm"
               placeholder={t('signatureText')}
             />

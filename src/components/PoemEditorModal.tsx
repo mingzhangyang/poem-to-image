@@ -82,6 +82,7 @@ export function PoemEditorModal({ isOpen, onClose, t, content }: PoemEditorModal
                       id="poem-editor-title-input"
                       className="app-input text-sm"
                       value={content.poem.title}
+                      autoComplete="off"
                       onChange={(event) => content.onTitleChange(event.target.value)}
                       placeholder={t('poemTitle')}
                     />
@@ -93,6 +94,7 @@ export function PoemEditorModal({ isOpen, onClose, t, content }: PoemEditorModal
                       id="poem-editor-author-input"
                       className="app-input text-sm"
                       value={content.poem.author}
+                      autoComplete="off"
                       onChange={(event) => content.onAuthorChange(event.target.value)}
                       placeholder={t('poemAuthor')}
                     />
@@ -116,6 +118,7 @@ export function PoemEditorModal({ isOpen, onClose, t, content }: PoemEditorModal
                     id="poem-editor-source-input"
                     className="app-input text-sm"
                     value={content.poem.sourceNote}
+                    autoComplete="off"
                     onChange={(event) => content.onSourceNoteChange(event.target.value)}
                     placeholder={t('poemSource')}
                   />

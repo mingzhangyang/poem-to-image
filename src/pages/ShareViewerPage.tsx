@@ -150,7 +150,7 @@ export default function ShareViewerPage() {
                   </summary>
                   <label className="mt-3 block text-xs text-(--app-muted)">
                     {copy.recoveryKey}
-                    <input type="password" value={manualToken} autoComplete="off" spellCheck={false}
+                    <input type="password" value={manualToken} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false}
                       onChange={(event) => setManualToken(event.target.value)}
                       placeholder={copy.recoveryPastePlaceholder}
                       className="app-input mt-2 font-mono text-xs" />

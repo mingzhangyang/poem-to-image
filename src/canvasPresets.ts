@@ -65,6 +65,10 @@ export const CANVAS_SIZE_PRESETS: CanvasSizePreset[] = [
   },
 ];
 
+/** Custom canvas dimensions are clamped to this range, in pixels. */
+export const MIN_CANVAS_SIZE = 100;
+export const MAX_CANVAS_SIZE = 4000;
+
 export const DEFAULT_CANVAS_PRESET_ID = 'instagram-portrait';
 export const MULTI_EXPORT_PRESET_IDS = [
   'xiaohongshu-cover',

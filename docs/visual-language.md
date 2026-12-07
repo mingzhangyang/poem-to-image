@@ -61,6 +61,17 @@ geometry and interaction states; `tokens.css` holds the values.
   `.app-checkbox` for forms; keep native appearance and semantics. Native
   slider track and thumb geometry remains browser-controlled. Warm seal
   sliders preserve their distinct accent.
+- On coarse pointers every text field, select and textarea (Clerk's sign-in
+  fields included) renders at 16px, so Mobile Safari does not zoom the page
+  on focus; desktop keeps the compact `text-sm` size. Do not fix focus zoom
+  with `maximum-scale` or `user-scalable=no`, which block pinch zoom. The
+  viewport uses `interactive-widget=resizes-content` so the mobile drawer
+  shrinks above the on-screen keyboard instead of being covered by it.
+- Give text fields the keyboard hints that fit them: `inputMode` for numbers,
+  `enterKeyHint` (`done`, `search`), and `autoComplete="off"` /
+  `autoCorrect="off"` / `spellCheck={false}` for names, seal text and keys.
+  Fields that commit on blur also commit on Enter, leaving IME composition
+  keystrokes alone (`handleTemplateNameKey`).
 - Focus uses a visible 2px outline, including in forced-colors mode; disabled
   controls have muted appearance, no hover treatment, and retain their native
   disabled semantics. State transitions use 160ms and honor reduced motion.

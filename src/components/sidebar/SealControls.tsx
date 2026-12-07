@@ -113,6 +113,11 @@ export function SealControls({ t, decorations }: SealControlsProps) {
               <input
                 type="text"
                 aria-label={t('stampText')}
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                enterKeyHint="done"
                 value={stampInputText}
                 onChange={(event) => {
                   const newValue = isComposingRef.current

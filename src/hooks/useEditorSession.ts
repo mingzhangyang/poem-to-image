@@ -4,7 +4,7 @@ import { useAppAuth } from '../context/auth';
 import { getPlainPoemText, isSamePoemContent } from '../poemContent';
 import { normalizePoemLayerStyle } from '../poemStyle';
 import type { Language } from '../translations';
-import { DEFAULT_CANVAS_PRESET_ID, getCanvasSizePresetById } from '../canvasPresets';
+import { DEFAULT_CANVAS_PRESET_ID, MAX_CANVAS_SIZE, MIN_CANVAS_SIZE, getCanvasSizePresetById } from '../canvasPresets';
 import { createEditorDocument, createEditorExportScene, type EditorDocument } from '../editorDocument';
 import type { LocalEditorDraftState } from '../editorDraftStore';
 import { checkCurrentDraftWorkDeletion, readDraftWorkBinding, type DraftProjectTarget } from '../editorDraft/workBinding';
@@ -28,9 +28,6 @@ import type { ShowPanel } from './useSidebarNavigation';
 import { isDeepEqual, useStructuralMemo } from './useStructuralMemo';
 import { useTemplateManager } from './useTemplateManager';
 import { useTypographyConfig } from './useTypographyConfig';
-
-const MIN_CANVAS_SIZE = 100;
-const MAX_CANVAS_SIZE = 4000;
 
 function clampNumber(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);

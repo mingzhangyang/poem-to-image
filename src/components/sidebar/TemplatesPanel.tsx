@@ -267,6 +267,10 @@ export function TemplatesPanel({ t, templates, background, session }: TemplatesP
                   <input
                     type="search"
                     aria-label={t('backgroundSearch')}
+                    autoComplete="off"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    enterKeyHint="search"
                     placeholder={t('backgroundSearch')}
                     value={librarySearch}
                     onChange={(event) => {
