@@ -61,6 +61,7 @@ export function ContentPanel({ t, content }: ContentPanelProps) {
                   id={`${fieldId}-title`}
                   className="app-input text-sm"
                   value={content.poem.title}
+                  autoComplete="off"
                   onChange={(event) => content.onTitleChange(event.target.value)}
                 />
               </div>
@@ -70,6 +71,7 @@ export function ContentPanel({ t, content }: ContentPanelProps) {
                   id={`${fieldId}-author`}
                   className="app-input text-sm"
                   value={content.poem.author}
+                  autoComplete="off"
                   onChange={(event) => content.onAuthorChange(event.target.value)}
                 />
               </div>
@@ -93,6 +95,7 @@ export function ContentPanel({ t, content }: ContentPanelProps) {
                 id={`${fieldId}-source`}
                 className="app-input text-sm"
                 value={content.poem.sourceNote}
+                autoComplete="off"
                 onChange={(event) => content.onSourceNoteChange(event.target.value)}
               />
             </div>

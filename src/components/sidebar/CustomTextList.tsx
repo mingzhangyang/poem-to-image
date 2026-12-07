@@ -3,6 +3,7 @@ import { BAKUDAI_FONT, MASA_FONT, getAllFontOptions, getUnlistedFontOption } fro
 import type { DecorationsSectionProps, TranslateFn } from '../../types';
 import { TraditionalFontHint } from '../TraditionalFontHint';
 import { TextSpacingControls } from '../TextSpacingControls';
+import { handleTemplateNameKey } from '../../templateNameKeyboard';
 import { resolveCustomTextSpacing } from '../../typographySpacing';
 
 interface CustomTextListProps {
@@ -25,6 +26,10 @@ export function CustomTextList({ t, decorations, cardFontFamily, legacySpacing }
             <input
               type="text"
               value={customText.text}
+              aria-label={t('textContent')}
+              autoComplete="off"
+              enterKeyHint="done"
+              onKeyDown={(event) => { const input = event.currentTarget; handleTemplateNameKey(event, () => input.blur(), () => {}); }}
               onChange={(event) => decorations.onCustomTextChange(customText.id, { text: event.target.value })}
               className="app-input flex-1 p-1.5 text-sm"
               placeholder={t('textContent')}

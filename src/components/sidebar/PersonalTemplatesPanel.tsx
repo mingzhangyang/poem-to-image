@@ -66,6 +66,9 @@ export function PersonalTemplatesPanel({ t, language, templates, background, ses
                   <input
                     autoFocus
                     type="text"
+                    autoComplete="off"
+                    enterKeyHint="done"
+                    aria-label={t('templateNamePlaceholder')}
                     value={saveForm.name}
                     onChange={(event) => saveForm.onNameChange(event.target.value)}
                     onKeyDown={handleKeyDown}
@@ -169,6 +172,9 @@ export function PersonalTemplatesPanel({ t, language, templates, background, ses
                             <input
                               ref={renameInputRef}
                               type="text"
+                              aria-label={t('renameTemplate')}
+                              autoComplete="off"
+                              enterKeyHint="done"
                               value={renameValue}
                               onChange={(e) => setRenameValue(e.target.value)}
                               onBlur={commitRename}

@@ -5,6 +5,7 @@ import type { TranslationKey } from '../../translations';
 import { ControlSection } from '../ControlSection';
 
 import { BorderControls } from './BorderControls';
+import { CanvasDimensionInput } from './CanvasDimensionInput';
 
 const BORDER_STYLE_LABELS: Record<
   BorderStyle,
@@ -167,26 +168,18 @@ export function CanvasSizePanel({ t, canvas, decorations }: CanvasSizePanelProps
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs text-(--app-accent-500) mb-1">{t('width')} (px)</label>
-              <input
-                type="number"
-                aria-label={`${t('width')} (px)`}
-                min="100"
-                max="4000"
+              <CanvasDimensionInput
+                label={`${t('width')} (px)`}
                 value={canvas.canvasWidth}
-                onChange={(event) => canvas.onCanvasWidthChange(Number(event.target.value))}
-                className="app-input text-sm"
+                onCommit={canvas.onCanvasWidthChange}
               />
             </div>
             <div>
               <label className="block text-xs text-(--app-accent-500) mb-1">{t('height')} (px)</label>
-              <input
-                type="number"
-                aria-label={`${t('height')} (px)`}
-                min="100"
-                max="4000"
+              <CanvasDimensionInput
+                label={`${t('height')} (px)`}
                 value={canvas.canvasHeight}
-                onChange={(event) => canvas.onCanvasHeightChange(Number(event.target.value))}
-                className="app-input text-sm"
+                onCommit={canvas.onCanvasHeightChange}
               />
             </div>
           </div>

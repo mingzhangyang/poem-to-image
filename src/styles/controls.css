@@ -190,6 +190,22 @@ label.app-action-button:focus-within {
 		.library-primary, .library-secondary) {
 		touch-action: manipulation;
 	}
+
+	/* Mobile Safari zooms the page when a text field or select under 16px is
+	   focused. Touch devices get 16px fields instead of disabling user zoom.
+	   This rule is unlayered, so it wins over Tailwind's text-sm/text-xs
+	   utilities on these elements without !important. */
+	:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"],
+		[type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="hidden"]),
+		select, textarea) {
+		font-size: 16px;
+	}
+
+	/* Clerk's sign-in fields are styled by its own runtime CSS with higher
+	   specificity than any app class. */
+	.cl-formFieldInput {
+		font-size: 16px !important;
+	}
 }
 
 @media (forced-colors: active) {
