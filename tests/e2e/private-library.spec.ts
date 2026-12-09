@@ -512,7 +512,7 @@ for (const action of ['restore', 'delete', 'conflict'] as const) {
     else server.failNextHistoryAcknowledgement();
     await page.goto('/library?tab=private');
     const storage = page.getByRole('region', { name: 'Private cloud storage' });
-    const saved = storage.getByRole('progressbar', { name: 'Saved storage' });
+    const saved = storage.getByRole('progressbar', { name: 'Private storage used' });
     await expect(saved).toBeVisible();
     const oldUsage = await saved.getAttribute('aria-valuetext');
     expect(oldUsage).not.toBeNull();
