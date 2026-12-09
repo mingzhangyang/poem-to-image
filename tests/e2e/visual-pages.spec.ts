@@ -265,11 +265,17 @@ for (const compact of [false, true]) {
     await expect(storage).toHaveAttribute('aria-busy', 'false');
     await expect(storage.getByText('12 / 50', { exact: true })).toBeVisible();
     await expect(storage.getByText('128.5 MB / 500 MB', { exact: true })).toBeVisible();
+    await expect(storage.getByRole('progressbar', { name: 'Private storage used' })).toBeVisible();
+    await expect(storage.getByText(/Editable works, including their images and retained versions/)).toBeVisible();
+    await expect(storage.getByText(/Delete a private work or an old version to free quota/)).toBeVisible();
     await expect(storage.getByRole('link', { name: 'Manage private projects' })).toHaveAttribute('href', '/library?tab=private');
     const publicStorage = main.getByRole('region', { name: 'Public sharing space', exact: true });
     await expect(publicStorage).toHaveAttribute('aria-busy', 'false');
     await expect(publicStorage.getByTestId('public-share-usage')).toContainText('1 / 100');
     await expect(publicStorage.getByTestId('public-share-usage')).toContainText('12.5 MB / 250 MB');
+    await expect(publicStorage.getByRole('progressbar', { name: 'Share storage used' })).toBeVisible();
+    await expect(publicStorage.getByText(/Active links store rendered artwork images, social previews and any thumbnails/)).toBeVisible();
+    await expect(publicStorage.getByText(/Revoking a link or letting it expire frees its quota/)).toBeVisible();
     await expect(publicStorage.getByRole('link', { name: 'Manage shares' })).toHaveAttribute('href', '/library');
     const credits = panels.filter({ has: page.getByRole('heading', { name: 'Credits', level: 2, exact: true }) });
     await expect(credits.getByText(/^47\b/)).toBeVisible();
