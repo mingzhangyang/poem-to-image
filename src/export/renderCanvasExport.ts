@@ -7,7 +7,7 @@ import { getVerifiedSealFont } from '../sealFontSources';
 import { getStampCharacters } from '../stampRendering';
 import { isSealMotifId } from '../sealMotifs';
 import { getCanvasPositioningRect, getCanvasTextOrigin, positionToCanvasPoint } from '../positioningRect';
-import { createCanvasTextMeasurer, createTextBoxLayout } from '../textLayout';
+import { createCanvasTextMeasurer, createTextBoxLayout, type TextLayoutResult } from '../textLayout';
 import { resolveTextBoxBounds } from '../textBoxGeometry';
 import { drawSignatureToCanvas, ensureSignatureFontsLoaded, getSignatureCanvasSize } from '../signatureRendering';
 import type {
@@ -162,7 +162,7 @@ function drawHorizontalLine(
 
 function drawTextLayout(
   ctx: CanvasRenderingContext2D,
-  layout: ReturnType<typeof createTextLayout>,
+  layout: TextLayoutResult,
   letterSpacing: number,
   offsetX: number,
   offsetY: number,
