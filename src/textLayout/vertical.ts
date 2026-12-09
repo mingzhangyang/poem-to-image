@@ -1,6 +1,6 @@
 import { normalizeVerticalBlockCount, normalizeVerticalBlockGap } from '../poemStyle';
 import { boundedSpacing, VERTICAL_CHARACTER_GAP_RANGE } from '../typographySpacing';
-import { getVerticalGlyphPresentation, isVerticalPausePunctuation, splitVerticalColumns } from '../verticalPunctuation';
+import { classifyVerticalPunctuation, getVerticalGlyphPresentation, isVerticalPausePunctuation, splitVerticalColumns } from '../verticalPunctuation';
 import type { TextLayoutInput, TextLayoutMeasurer, TextLayoutResult, VerticalTextLayoutItem } from './contracts';
 import { distributeEvenly, splitLines } from './lineGroups';
 import { measureTextWidth } from './measure';
@@ -14,9 +14,54 @@ function normalizeVerticalLines(text: string, columns: number) {
   return splitVerticalColumns(sourceLines[0] || ' ', columns);
 }
 
+type Segment = ReturnType<typeof splitVerticalLineSegments>[number];
+type LineExtent = { advance: number; inkTop: number; inkBottom: number; lastAdvance?: number };
+type ExtendLine = (segments: Segment[], previous?: LineExtent) => LineExtent;
+const extentHeight = (extent: LineExtent) => Math.max(extent.advance, extent.inkBottom) - extent.inkTop;
+
+/** Wrap at legal column boundaries; a mixed-script run or punctuation cluster
+ * may exceed the target rather than being split, clipped, or shrunk. */
+function wrapVerticalSegments(
+  segments: Segment[], limit: number,
+  extendLine: ExtendLine,
+): Segment[][] {
+  const atoms: Segment[][] = [];
+  let atom: Segment[] = [];
+  let ellipsisRun = 0;
+  for (const segment of segments) {
+    const previous = atom.at(-1);
+    if (previous) {
+      ellipsisRun = previous.text === '…' ? ellipsisRun + 1 : 0;
+      const nextClass = classifyVerticalPunctuation(segment.text);
+      const legal = classifyVerticalPunctuation(previous.text) !== 'opening'
+        && nextClass !== 'closing' && nextClass !== 'pause'
+        && !(segment.text === '…' && ellipsisRun % 2 === 1);
+      if (legal) { atoms.push(atom); atom = []; }
+    }
+    atom.push(segment);
+  }
+  if (atom.length) atoms.push(atom);
+  const lines: Segment[][] = [];
+  let line: Segment[] = [];
+  let extent: LineExtent | undefined;
+  for (const group of atoms) {
+    const candidate = extendLine(group, extent);
+    if (line.length && extentHeight(candidate) > limit) {
+      lines.push(line);
+      line = [];
+      extent = extendLine(group);
+    } else {
+      extent = candidate;
+    }
+    line.push(...group);
+  }
+  if (line.length) lines.push(line);
+  return lines;
+}
+
 /** Balance contiguous columns without giving stanza whitespace its own block. */
-function distributeVerticalBlocks(lines: string[], requestedBlocks: number): string[][] {
-  const visibleLineIndices = lines.flatMap((line, index) => line.trim() ? [index] : []);
+function distributeVerticalBlocks(lines: Segment[][], requestedBlocks: number): Segment[][][] {
+  const visibleLineIndices = lines.flatMap((line, index) => line.some(segment => segment.text.trim()) ? [index] : []);
   const blockCount = Math.max(1, Math.min(requestedBlocks, visibleLineIndices.length));
   let offset = 0;
   let firstVisible = 0;
@@ -55,14 +100,8 @@ export function createVerticalTextLayout(input: TextLayoutInput, measurer: TextL
     : wrapWidth !== undefined
       ? maxVisibleLines * blockCount
       : Math.max(maxVisibleLines, blockCount);
-  const normalizedLines = normalizeVerticalLines(input.text || ' ', splitCount);
-  const columnGroups = blockCount > 1
-    ? distributeVerticalBlocks(normalizedLines, blockCount)
-    : distributeEvenly(normalizedLines, actualColumns).filter((group) => group.length > 0);
-  const stacked = blockCount > 1 && columnGroups.length > 1;
   const items: VerticalTextLayoutItem[] = [];
   const explicitGap = boundedSpacing(input.verticalCharacterGap, VERTICAL_CHARACTER_GAP_RANGE);
-  type Segment = ReturnType<typeof splitVerticalLineSegments>[number];
   const advanceFor = (segment: Segment) => {
     const runWidth = segment.sideways
       ? Math.max(input.fontSize, measureTextWidth(measurer, segment.text, input.letterSpacing))
@@ -73,14 +112,70 @@ export function createVerticalTextLayout(input: TextLayoutInput, measurer: TextL
   const extraAfter = (advance: number, last: boolean) =>
     explicitGap !== undefined || last ? 0 : Math.max(input.letterSpacing, -advance * 0.5);
 
+  const getSegmentGeometry = (segment: Segment) => {
+    const candidate = segment.sideways
+      ? { renderText: segment.text, rotation: 90 as const }
+      : getVerticalGlyphPresentation(segment.text);
+    const supportsVariant = candidate.renderText === segment.text
+      || measurer.supportsGlyph?.(candidate.renderText) !== false;
+    const presentation = supportsVariant
+      ? candidate
+      : getVerticalGlyphPresentation(segment.text, false);
+    const combinedMetrics = segment.combined
+      ? getCombinedRunDrawOffset(measurer, presentation.renderText, input.fontSize)
+      : undefined;
+    const metrics = combinedMetrics ?? (presentation.rotation === 90
+      ? getRotatedRunDrawOffset(measurer, presentation.renderText, input.letterSpacing)
+      : getUprightGlyphDrawOffset(
+        measurer, presentation.renderText, input.fontSize,
+        isVerticalPausePunctuation(segment.text),
+      ));
+    return { advance: advanceFor(segment), presentation, combinedMetrics, metrics };
+  };
+  const segmentGeometry = new Map<Segment, ReturnType<typeof getSegmentGeometry>>();
+  const measureSegment = (segment: Segment) => {
+    let geometry = segmentGeometry.get(segment);
+    if (!geometry) {
+      geometry = getSegmentGeometry(segment);
+      segmentGeometry.set(segment, geometry);
+    }
+    return geometry;
+  };
+  // Accumulate ink and logical advance separately: negative spacing may make
+  // the painted extent larger than the nominal pitch. Appending an atom is
+  // linear in that atom's size, not in the entire column.
+  const extendLine: ExtendLine = (segments, previous) => {
+    let { advance, inkTop, inkBottom, lastAdvance } = previous ?? {
+      advance: 0, inkTop: 0, inkBottom: 0, lastAdvance: undefined,
+    };
+    for (const segment of segments) {
+      if (lastAdvance !== undefined) advance += extraAfter(lastAdvance, false);
+      const geometry = measureSegment(segment);
+      const center = advance + geometry.advance / 2;
+      inkTop = Math.min(inkTop, center + geometry.metrics.inkTopY);
+      inkBottom = Math.max(inkBottom, center + geometry.metrics.inkBottomY);
+      advance += geometry.advance;
+      lastAdvance = geometry.advance;
+    }
+    return { advance, inkTop, inkBottom, lastAdvance };
+  };
+
+  const normalizedLines = normalizeVerticalLines(input.text || ' ', splitCount)
+    .map(splitVerticalLineSegments);
+  const availableHeight = input.wrapHeight === undefined
+    ? undefined
+    : Math.max(1, (input.wrapHeight - (blockCount - 1) * blockGap) / blockCount);
+  const lines = availableHeight === undefined ? normalizedLines
+    : normalizedLines.flatMap(segments => wrapVerticalSegments(segments, availableHeight, extendLine));
+  const columnGroups = blockCount > 1
+    ? distributeVerticalBlocks(lines, blockCount)
+    : distributeEvenly(lines, actualColumns).filter((group) => group.length > 0);
+  const stacked = blockCount > 1 && columnGroups.length > 1;
+
   const groupMeasurements = columnGroups.map((group) => {
-    const lineLayouts = group.map((line) => {
-      const segments = splitVerticalLineSegments(line);
-      const height = segments.reduce((total, segment, index) => {
-        const advance = advanceFor(segment);
-        return total + advance + extraAfter(advance, index === segments.length - 1);
-      }, 0);
-      return { segments, height: Math.max(input.fontSize, height) };
+    const lineLayouts = group.map((segments) => {
+      const extent = extendLine(segments);
+      return { segments, extent, offsetY: 0, height: Math.max(input.fontSize, extent.advance) };
     });
     return {
       lineLayouts,
@@ -88,6 +183,24 @@ export function createVerticalTextLayout(input: TextLayoutInput, measurer: TextL
       height: Math.max(input.fontSize, ...lineLayouts.map((layout) => layout.height)),
     };
   });
+
+  if (availableHeight !== undefined) {
+    const commonTop = Math.min(0, ...groupMeasurements.flatMap(group => group.lineLayouts.map(line => line.extent.inkTop)));
+    for (const measurement of groupMeasurements) {
+      const top = stacked ? Math.min(0, ...measurement.lineLayouts.map(line => line.extent.inkTop)) : commonTop;
+      for (const line of measurement.lineLayouts) {
+        const { extent } = line;
+        const bottom = Math.max(extent.advance, extent.inkBottom);
+        // Preserve a shared column origin when it fits. If a different glyph's
+        // overhang would push this column beyond the budget, shift only as
+        // much as needed. Indivisible atoms retain their full painted height.
+        const budget = Math.max(input.fontSize, availableHeight, extentHeight(extent));
+        line.offsetY = Math.min(-top, budget - bottom);
+        line.height = Math.max(input.fontSize, bottom + line.offsetY);
+      }
+      measurement.height = Math.max(input.fontSize, ...measurement.lineLayouts.map(line => line.height));
+    }
+  }
 
   const width = stacked
     ? Math.max(input.fontSize, ...groupMeasurements.map((measurement) => measurement.width))
@@ -108,28 +221,11 @@ export function createVerticalTextLayout(input: TextLayoutInput, measurer: TextL
     group.forEach((_, lineIndex) => {
       const lineLayout = measurement.lineLayouts[lineIndex];
       const columnX = lineOriginX - lineIndex * (input.fontSize + columnGap);
-      let cursorY = 0;
+      let cursorY = lineLayout.offsetY;
 
       lineLayout.segments.forEach((segment, segmentIndex) => {
-        const advance = advanceFor(segment);
+        const { advance, presentation, combinedMetrics, metrics } = measureSegment(segment);
         const centerY = cursorY + advance / 2;
-        const candidate = segment.sideways
-          ? { renderText: segment.text, rotation: 90 as const }
-          : getVerticalGlyphPresentation(segment.text);
-        const supportsVariant = candidate.renderText === segment.text
-          || measurer.supportsGlyph?.(candidate.renderText) !== false;
-        const presentation = supportsVariant
-          ? candidate
-          : getVerticalGlyphPresentation(segment.text, false);
-        const combinedMetrics = segment.combined
-          ? getCombinedRunDrawOffset(measurer, presentation.renderText, input.fontSize)
-          : undefined;
-        const metrics = combinedMetrics ?? (presentation.rotation === 90
-          ? getRotatedRunDrawOffset(measurer, presentation.renderText, input.letterSpacing)
-          : getUprightGlyphDrawOffset(
-            measurer, presentation.renderText, input.fontSize,
-            isVerticalPausePunctuation(segment.text),
-          ));
 
         items.push({
           kind: 'vertical-segment',
@@ -174,7 +270,7 @@ export function createVerticalTextLayout(input: TextLayoutInput, measurer: TextL
 
   // Side-by-side groups share one top origin. Normalize their ink together,
   // not independently, so explicit tight pitches preserve column alignment.
-  if (!stacked && explicitGap !== undefined) {
+  if (!stacked && (explicitGap !== undefined || input.wrapHeight !== undefined)) {
     let inkTop = 0;
     let inkBottom = height;
     for (const item of items) {

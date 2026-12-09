@@ -43,6 +43,8 @@ export interface CustomText {
   exportTop?: number;
   /** Text box width as a percentage of the container width. undefined = max-content (auto). */
   boxWidth?: number;
+  /** Text box height as a percentage of the container height. undefined = auto. */
+  boxHeight?: number;
 }
 
 export interface LogoConfig {
@@ -68,6 +70,8 @@ export interface PositionedElement {
   exportTop?: number;
   /** Text box width as a percentage of the container width. undefined = max-content (auto). */
   boxWidth?: number;
+  /** Text box height as a percentage of the container height. undefined = auto. */
+  boxHeight?: number;
 }
 
 export interface SignatureConfig {

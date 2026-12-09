@@ -29,6 +29,14 @@ export interface TextLayoutInput {
   verticalBlockGap?: number;
   textAlign?: TextAlign;
   wrapWidth?: number;
+  /** Available column height for vertical reflow, in layout pixels. */
+  wrapHeight?: number;
+}
+
+/** Physical text-box constraints in unscaled layout pixels. */
+export interface TextBoxBounds {
+  width?: number;
+  height?: number;
 }
 
 export interface HorizontalTextLayoutItem {

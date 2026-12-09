@@ -17,13 +17,14 @@ interface SavedPoemPosition {
   positionX: number;
   positionY: number;
   boxWidth?: number;
+  boxHeight?: number;
   exportLeft?: number;
   exportTop?: number;
 }
 
 interface SavedDecorations {
   poemPosition: SavedPoemPosition;
-  customTexts: Array<{ boxWidth?: number }>;
+  customTexts: Array<{ boxWidth?: number; boxHeight?: number }>;
 }
 
 // IndexedDB is the authoritative Phase 3 document store. The legacy
@@ -221,4 +222,40 @@ test('dragging poem position at enlarged zoom preserves normalized coordinates',
     expect(position!.positionY).toBeCloseTo(dragged.positionY, 3);
     expect(position!.boxWidth).toBe(dragged.boxWidth);
   }).toPass({ timeout: 5000 });
+});
+
+test('poem and custom text have four resize edges and independent persisted sizes', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  const poem = page.locator('[aria-label="Body"][tabindex="0"]');
+  await expect(poem).toBeVisible();
+  await poem.focus();
+  await expect(poem.locator('[data-textbox-resize-side]')).toHaveCount(4);
+  await poem.press('Alt+ArrowDown');
+  await expect.poll(async () => (await readSavedPoemPosition(page))?.boxHeight ?? 0).toBeGreaterThan(0);
+  const poemHeight = (await readSavedPoemPosition(page))?.boxHeight;
+  await poem.press('Alt+ArrowLeft');
+  await expect.poll(async () => (await readSavedPoemPosition(page))?.boxWidth ?? 100).toBeLessThan(100);
+  expect((await readSavedPoemPosition(page))?.boxHeight).toBe(poemHeight);
+
+  await openPanel(page, 'Decor');
+  await page.getByRole('button', { name: 'Add Text Box' }).click();
+  const custom = page.locator('[aria-label="Custom text element"][tabindex="0"]');
+  await expect(custom).toBeVisible();
+  await custom.focus();
+  await expect(custom.locator('[data-textbox-resize-side]')).toHaveCount(4);
+  await custom.press('Alt+ArrowRight');
+  await expect.poll(async () => (await readSavedDecorations(page))?.customTexts[0]?.boxWidth ?? 0).toBeGreaterThan(0);
+  const width = (await readSavedDecorations(page))?.customTexts[0]?.boxWidth;
+  const bottom = custom.locator('[data-textbox-resize-side="bottom"]');
+  const rect = await bottom.boundingBox();
+  expect(rect).not.toBeNull();
+  await page.mouse.move(rect!.x + rect!.width / 2, rect!.y + rect!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(rect!.x + rect!.width / 2, rect!.y + rect!.height / 2 + 30, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await readSavedDecorations(page))?.customTexts[0]?.boxHeight ?? 0).toBeGreaterThan(0);
+  expect((await readSavedDecorations(page))?.customTexts[0]?.boxWidth).toBe(width);
+  await custom.locator('[data-textbox-resize-side="top"]').dblclick();
+  await expect.poll(async () => (await readSavedDecorations(page))?.customTexts[0]?.boxHeight).toBeUndefined();
+  expect((await readSavedDecorations(page))?.customTexts[0]?.boxWidth).toBe(width);
 });
