@@ -32,6 +32,7 @@ export function ShareStorageUsage({ language, data, loading, error, retry, compa
         </div>}
       </div>
     ))}
+    {!compact && <p className="text-xs leading-relaxed text-(--app-muted)">{copy.usageHint}</p>}
     {(data.reservedBytes > 0 || data.reservedCount > 0) && <p className="text-xs text-(--app-muted)">{copy.reserved}: {data.reservedCount.toLocaleString(language)} · {formatShareBytes(data.reservedBytes, language)}</p>}
     {!data.enforced && <p className="text-xs text-(--app-muted)">{copy.rollout}</p>}
     {shareQuotaUnknown(data) && <p role="status" className="text-xs leading-relaxed text-(--app-muted)">{copy.unknown}</p>}

@@ -156,7 +156,8 @@ test('handled history nonce is removed without mutating unrelated state', () => 
 test('private library and usage have all eight localized interfaces', () => {
   for (const language of LANGUAGES) {
     const copy = privateLibraryCopy[language];
-    assert.ok(copy.private && copy.shared && copy.edit && copy.confirmDelete && copy.overLimit && copy.usageFailed);
+    assert.deepEqual(Object.keys(copy).sort(), Object.keys(privateLibraryCopy.en).sort());
+    assert.ok(Object.values(copy).every(value => typeof value === 'string' && value.trim().length > 0));
   }
 });
 
