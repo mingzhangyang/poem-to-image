@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createTextBoxLayout, type TextLayoutMeasurer } from '../../src/textLayout';
-import { mergePositionUpdate, resizePreviewTextBoxByKeyboard } from '../../src/positioningRect';
+import { getCanvasTextOrigin, mergePositionUpdate, positionToCanvasPoint, resizePreviewTextBoxByKeyboard } from '../../src/positioningRect';
 import { resizeTextBoxFromPointer, resolveTextBoxBounds } from '../../src/textBoxGeometry';
 
 const measurer: TextLayoutMeasurer = {
@@ -98,4 +98,110 @@ test('height is persisted independently and invalidates measured export anchors'
   assert.equal(next.boxHeight, undefined);
   assert.equal(next.exportLeft, undefined);
   assert.equal(next.exportTop, undefined);
+});
+
+test('tight vertical spacing wraps by painted ink instead of logical pitch', () => {
+  const input = { ...typography, text: '甲乙', writingMode: 'vertical-rl' as const, verticalCharacterGap: -50 };
+  const layout = createTextBoxLayout(input, measurer, { height: 10 });
+  assert.equal(layout.width, 20);
+  assert.equal(layout.height, 10);
+  assert.deepEqual(layout.items.map(item => item.text), ['甲', '乙']);
+  assert.notEqual(layout.items[0].x, layout.items[1].x);
+  for (const item of layout.items) {
+    assert.equal(item.kind, 'vertical-segment');
+    if (item.kind !== 'vertical-segment') continue;
+    assert.equal(item.y + item.inkTopY, 0);
+    assert.equal(item.y + item.inkBottomY, 10);
+  }
+  const widerHeight = createTextBoxLayout(input, measurer, { height: 15 });
+  assert.equal(widerHeight.width, 10);
+  assert.equal(widerHeight.height, 15);
+});
+
+test('wrapped columns with different ink extents fit without changing legal breaks', () => {
+  const varied: TextLayoutMeasurer = {
+    measureText(text) {
+      const metrics = measurer.measureText(text);
+      return text === '甲' ? metrics : { ...metrics, actualBoundingBoxAscent: 4, actualBoundingBoxDescent: 1 };
+    },
+  };
+  const layout = createTextBoxLayout({ ...typography, text: '甲\n乙丙', writingMode: 'vertical-rl', verticalCharacterGap: -50 },
+    varied, { height: 10 });
+  assert.equal(layout.width, 20);
+  assert.equal(layout.height, 10);
+  assert.deepEqual(layout.items.map(item => item.text), ['甲', '乙', '丙']);
+  for (const item of layout.items) {
+    assert.equal(item.kind, 'vertical-segment');
+    if (item.kind !== 'vertical-segment') continue;
+    assert.ok(item.y + item.inkTopY >= 0);
+    assert.ok(item.y + item.inkBottomY <= 10);
+  }
+});
+
+test('tight stacked blocks fit the height budget; oversized atoms remain intact', () => {
+  const input = { ...typography, text: '甲乙\n丙丁', writingMode: 'vertical-rl' as const,
+    verticalCharacterGap: -50, verticalBlocks: 2, verticalBlockGap: 3 };
+  const layout = createTextBoxLayout(input, measurer, { height: 23 });
+  assert.equal(layout.width, 20);
+  assert.equal(layout.height, 23);
+  assert.deepEqual(layout.items.map(item => item.text), ['甲', '乙', '丙', '丁']);
+  assert.deepEqual(layout.items.map(item => item.y), [5, 5, 18, 18]);
+  const oversized = createTextBoxLayout({ ...input, text: '甲ABC乙', verticalBlocks: 1 }, measurer, { height: 10 });
+  assert.deepEqual(oversized.items.map(item => item.text), ['甲', 'ABC', '乙']);
+  assert.equal(oversized.width, 30);
+  assert.equal(oversized.height, 30);
+  const punctuation = createTextBoxLayout({ ...input, text: '甲，乙', verticalBlocks: 1 }, measurer, { height: 10 });
+  assert.equal(punctuation.items[0].x, punctuation.items[1].x);
+  assert.notEqual(punctuation.items[1].x, punctuation.items[2].x);
+  assert.equal(punctuation.height, 15);
+});
+
+for (const zoom of [0.7, 1, 2]) {
+  test(`vertical pointer reflow near right edge stays in preview and export at zoom ${zoom}`, () => {
+    const square = { width: 400, height: 400 };
+    const input = { ...typography, fontSize: 20, text: '甲'.repeat(20), writingMode: 'vertical-rl' as const };
+    const metrics: TextLayoutMeasurer = { measureText: text => ({ width: 20 * Array.from(text).length,
+      actualBoundingBoxLeft: 0, actualBoundingBoxRight: 20 * Array.from(text).length,
+      actualBoundingBoxAscent: 16, actualBoundingBoxDescent: 4 }) };
+    const layoutAt = (boxWidth: number | undefined, boxHeight: number | undefined) => createTextBoxLayout(input, metrics,
+      resolveTextBoxBounds({ boxWidth, boxHeight }, square));
+    const original = layoutAt(undefined, undefined);
+    assert.equal(original.width, 20);
+    assert.equal(original.height, 400);
+    const next = resizeTextBoxFromPointer('bottom', { left: 10, top: 20, width: 400 * zoom, height: 400 * zoom },
+      { left: 10 + 350 * zoom, right: 10 + 370 * zoom, top: 20, bottom: 20 + 400 * zoom },
+      -360 * zoom, {}, { positionX: 90, positionY: 50 }, square, layoutAt);
+    assert.ok(Math.abs(next.positionX - 75) < 1e-9);
+    assert.ok(Math.abs(next.positionY - 5) < 1e-9);
+    const layout = layoutAt(next.boxWidth, next.boxHeight);
+    assert.equal(layout.width, 200);
+    assert.ok(Math.abs(layout.height - 40) < 1e-9);
+    const exportCenter = positionToCanvasPoint({ x: 12, y: 18, ...square }, next);
+    // Custom text export translates to the saved center, then paints its box.
+    assert.ok(Math.abs(exportCenter.x + layout.width / 2 - 412) < 1e-9);
+    assert.ok(Math.abs(exportCenter.y - layout.height / 2 - 18) < 1e-9);
+  });
+}
+
+test('horizontal reflow clamps the vertical center and preserves the left anchor', () => {
+  const square = { width: 400, height: 400 };
+  const input = { ...typography, text: '甲'.repeat(40), writingMode: 'horizontal-tb' as const };
+  const layoutAt = (boxWidth: number | undefined, boxHeight: number | undefined) => createTextBoxLayout(input, measurer,
+    resolveTextBoxBounds({ boxWidth, boxHeight }, square));
+  const next = resizeTextBoxFromPointer('right', { left: 0, top: 0, ...square },
+    { left: 0, right: 400, top: 355, bottom: 365 }, -380, { boxWidth: 100 },
+    { positionX: 50, positionY: 90 }, square, layoutAt);
+  const layout = layoutAt(next.boxWidth, next.boxHeight);
+  assert.equal(layout.height, 200);
+  assert.equal(next.positionY, 75);
+  assert.deepEqual(getCanvasTextOrigin({ x: 0, y: 0, ...square }, next, layout), { x: 0, y: 200 });
+});
+
+test('an unavoidable oversized orthogonal extent is centered without changing the dragged anchor', () => {
+  const next = resizeTextBoxFromPointer('left', { left: 0, top: 0, ...frame },
+    { left: 150, right: 350, top: 10, bottom: 110 }, 50, dimensions,
+    { positionX: 50, positionY: 15 }, frame, () => ({ width: 150, height: 500 }));
+  assert.equal(next.positionX, 55);
+  assert.equal(next.positionY, 50);
+  assert.equal(next.boxHeight, 25);
 });

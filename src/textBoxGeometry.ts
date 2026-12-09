@@ -58,9 +58,14 @@ export function resizeTextBoxFromPointer(
   const layoutExtent = Math.max(1, horizontal ? layoutFrame.width : layoutFrame.height);
   const actualPercent = (horizontal ? layout.width : layout.height) * 100 / layoutExtent;
   const center = clamp(anchor + direction * actualPercent / 2, 0, 100);
+  // Keep the other axis inside the frame after reflow. If the actual box
+  // exceeds that axis, center it (the same policy as ordinary dragging).
+  const crossExtent = Math.max(1, horizontal ? layoutFrame.height : layoutFrame.width);
+  const halfCross = Math.min(50, (horizontal ? layout.height : layout.width) * 50 / crossExtent);
+  const crossCenter = clamp(horizontal ? position.positionY : position.positionX, halfCross, 100 - halfCross);
   return {
-    ...position,
     ...next,
-    ...(horizontal ? { positionX: center } : { positionY: center }),
+    positionX: horizontal ? center : crossCenter,
+    positionY: horizontal ? crossCenter : center,
   };
 }

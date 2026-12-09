@@ -32,9 +32,11 @@ for the existing font-aware structured layout and frame-relative bounds.
 custom text. `textBoxGeometry.ts` converts normalized dimensions to layout
 pixels for both preview and Canvas and anchors the opposite edge to the
 actual reflowed size. Horizontal width wraps text; vertical height wraps
-columns at legal measured boundaries. The cross-axis constraint reserves
-space, never compresses glyphs, and grows when indivisible content requires
-more room. Double-click resets only the selected dimension; Alt+arrows
+columns at legal boundaries using both logical advance and painted ink extents.
+The cross-axis constraint reserves space, never compresses glyphs, and grows
+when indivisible content requires more room. Pointer reflow clamps the
+orthogonal center to the actual box bounds, or centers an oversized box on
+that axis when fitting is impossible. Double-click resets only the selected dimension; Alt+arrows
 adjust width or height. Pointer cancellation restores both dimensions.
 `PoemBox.tsx` renders the original box and shared handles, without
 adding DOM wrappers. The selection context, existing pointer cancellation
