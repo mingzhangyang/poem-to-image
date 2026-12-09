@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
+import { resolveTextBoxBounds } from '../../textBoxGeometry';
 import { useFontLayoutRevision } from '../../hooks/useFontLayoutRevision';
 import { createStructuredPoemLayout, getStructuredPoemSectionSpecs } from '../../poemContent';
 import type { FontWeight, PoemContentData, PoemLayerStyle, TranslateFn, WritingMode } from '../../types';
@@ -14,25 +15,16 @@ interface PoemPreviewLayoutOptions {
   columnCount: number;
   columnGap: number;
   liveBoxWidth: number | undefined;
+  liveBoxHeight: number | undefined;
   frameSize: { width: number; height: number };
 }
 
 /** Preview uses the same structured layout as canvas export, including font readiness. */
 export function usePoemPreviewLayout({
   poem, poemStyle, t, writingMode, fontFamily, fontSize, fontWeight,
-  columnCount, columnGap, liveBoxWidth, frameSize,
+  columnCount, columnGap, liveBoxWidth, liveBoxHeight, frameSize,
 }: PoemPreviewLayoutOptions) {
-  const poemWrapWidth = useMemo(() => {
-    if (writingMode === 'horizontal-tb') {
-      return Math.max(1, liveBoxWidth !== undefined ? (frameSize.width * liveBoxWidth) / 100 : frameSize.width || 1);
-    }
-
-    if (liveBoxWidth !== undefined) {
-      return Math.max(1, (frameSize.width * liveBoxWidth) / 100);
-    }
-
-    return undefined;
-  }, [writingMode, liveBoxWidth, frameSize.width]);
+  const { width: frameWidth, height: frameHeight } = frameSize;
   const poemPlaceholder = t('poemPlaceholder');
   const sectionSpecs = getStructuredPoemSectionSpecs({
     poem, poemStyle, placeholder: poemPlaceholder, writingMode, fontFamily, fontSize, fontWeight,
@@ -45,8 +37,8 @@ export function usePoemPreviewLayout({
   const bodyFontRevision = useFontLayoutRevision(body?.fontFamily ?? '', body?.text ?? '', [body?.fontWeight ?? 400]);
   const authorFontRevision = useFontLayoutRevision(author?.fontFamily ?? '', author?.text ?? '', [author?.fontWeight ?? 400]);
   const sourceFontRevision = useFontLayoutRevision(source?.fontFamily ?? '', source?.text ?? '', [source?.fontWeight ?? 400]);
-  const poemLayout = useMemo(
-    () => createStructuredPoemLayout({
+  const layoutForSize = useCallback(
+    (boxWidth: number | undefined, boxHeight: number | undefined) => createStructuredPoemLayout({
       poem,
       poemStyle,
       placeholder: poemPlaceholder,
@@ -56,7 +48,7 @@ export function usePoemPreviewLayout({
       fontWeight,
       columns: columnCount,
       columnGap,
-      wrapWidth: poemWrapWidth,
+      bounds: resolveTextBoxBounds({ boxWidth, boxHeight }, { width: frameWidth, height: frameHeight }, writingMode === 'horizontal-tb'),
     }),
     [
       poem,
@@ -68,9 +60,12 @@ export function usePoemPreviewLayout({
       fontWeight,
       columnCount,
       columnGap,
-      poemWrapWidth,
-      titleFontRevision, bodyFontRevision, authorFontRevision, sourceFontRevision,
+      frameWidth, frameHeight,
     ],
   );
-  return poemLayout;
+  const poemLayout = useMemo(
+    () => layoutForSize(liveBoxWidth, liveBoxHeight),
+    [layoutForSize, liveBoxWidth, liveBoxHeight, titleFontRevision, bodyFontRevision, authorFontRevision, sourceFontRevision],
+  );
+  return { poemLayout, layoutForSize };
 }

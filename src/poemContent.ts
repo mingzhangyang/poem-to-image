@@ -34,6 +34,8 @@ interface CreateStructuredPoemLayoutParams {
   columns: number;
   columnGap: number;
   wrapWidth?: number;
+  /** Physical text-box constraints in layout pixels; absent retains intrinsic layout. */
+  bounds?: { width?: number; height?: number };
   measurerFactory?: (fontFamily: string, fontSize: number, fontWeight: FontWeight) => TextLayoutMeasurer;
 }
 
@@ -352,8 +354,10 @@ export function createStructuredPoemLayout({
   columns,
   columnGap,
   wrapWidth,
+  bounds,
   measurerFactory,
 }: CreateStructuredPoemLayoutParams): StructuredPoemLayout {
+  const inlineWidth = bounds ? (writingMode === 'horizontal-tb' ? bounds.width : undefined) : wrapWidth;
   const specs = getStructuredPoemSectionSpecs({
     poem, poemStyle, placeholder, writingMode, fontFamily, fontSize, fontWeight,
   });
@@ -376,10 +380,11 @@ export function createStructuredPoemLayout({
         verticalBlockGap: section.key === 'body' ? poemStyle.bodyVerticalBlockGap : undefined,
         textAlign: section.textAlign,
         wrapWidth: section.key === 'body'
-          ? wrapWidth
+          ? inlineWidth
           : writingMode === 'horizontal-tb'
-            ? wrapWidth
+            ? inlineWidth
             : undefined,
+        wrapHeight: writingMode === 'vertical-rl' ? bounds?.height : undefined,
       },
       measurerFactory
         ? measurerFactory(section.fontFamily, section.fontSize, section.fontWeight)
@@ -412,7 +417,8 @@ export function createStructuredPoemLayout({
       (sum, section, index) => sum + getSectionGap(fontSize, writingMode, section.key, adjustedSections[index + 1]),
       0,
     );
-    const width = adjustedSections.reduce((sum, section) => sum + section.layout.width, 0) + totalGap;
+    const contentWidth = adjustedSections.reduce((sum, section) => sum + section.layout.width, 0) + totalGap;
+    const width = Math.max(contentWidth, bounds?.width ?? 0);
 
     // Align title/body/source by their first visible glyph, taking font-specific
     // internal top padding into account. An automatic attribution next to a
@@ -482,12 +488,12 @@ export function createStructuredPoemLayout({
     return {
       writingMode,
       width: Math.max(1, width),
-      height: Math.max(1, height),
+      height: Math.max(1, height, bounds?.height ?? 0),
       sections: normalizedSections,
     };
   }
 
-  const width = Math.max(...sections.map((section) => section.layout.width));
+  const width = Math.max(bounds?.width ?? 0, ...sections.map((section) => section.layout.width));
   let currentY = 0;
   const positionedSections = sections.map((section, index) => {
     const resolvedX = section.textAlign === 'center'
@@ -509,7 +515,7 @@ export function createStructuredPoemLayout({
   return {
     writingMode,
     width: Math.max(1, width),
-    height: Math.max(1, currentY),
+    height: Math.max(1, currentY, bounds?.height ?? 0),
     sections: positionedSections,
   };
 }

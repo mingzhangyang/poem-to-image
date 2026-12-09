@@ -5,9 +5,10 @@ import { useElementSize } from '../../hooks/useElementSize';
 import {
   didTextBoxDimensionsChange, getKeyboardDragBounds, getPreviewDragBounds, getPreviewPositioningRect,
   isArrowDirection, measurePreviewElement, movePreviewPosition,
-  nudgePreviewPosition, resizePreviewTextBox, resizePreviewTextBoxByKeyboard,
+  nudgePreviewPosition, resizePreviewTextBoxByKeyboard,
 } from '../../positioningRect';
 import type { FontWeight, PoemContentData, PoemLayerStyle, PositionedElement, TranslateFn, WritingMode } from '../../types';
+import { isHorizontalResize, resizeTextBoxFromPointer, type TextBoxResizeSide } from '../../textBoxGeometry';
 import { usePreviewPointerInteraction } from './previewInteraction';
 import { usePoemPreviewLayout } from './usePoemPreviewLayout';
 
@@ -42,10 +43,11 @@ export function usePoemBoxInteraction({
   const [isDragging, setIsDragging] = useState(false);
   const [isResizing, setIsResizing] = useState(false);
   const [liveBoxWidth, setLiveBoxWidth] = useState<number | undefined>(poemPosition.boxWidth);
+  const [liveBoxHeight, setLiveBoxHeight] = useState<number | undefined>(poemPosition.boxHeight);
   const frameSize = useElementSize(poemFrameRef);
-  const poemLayout = usePoemPreviewLayout({
+  const { poemLayout, layoutForSize } = usePoemPreviewLayout({
     poem, poemStyle, t, writingMode, fontFamily, fontSize, fontWeight,
-    columnCount, columnGap, liveBoxWidth, frameSize,
+    columnCount, columnGap, liveBoxWidth, liveBoxHeight, frameSize,
   });
 
   // A drag records DOM-measured top-left anchors. Any later reflow that changes
@@ -56,6 +58,7 @@ export function usePoemBoxInteraction({
     height: poemLayout.height,
   });
   useEffect(() => {
+    if (isResizingRef.current) return;
     const previous = previousTextBoxLayoutRef.current;
     const current = {
       width: poemLayout.width,
@@ -74,11 +77,12 @@ export function usePoemBoxInteraction({
   }, [poemLayout.width, poemLayout.height, poemPosition.exportLeft, poemPosition.exportTop, onPoemPositionChange]);
 
   useEffect(() => {
-    if (!isDraggingRef.current) {
+    if (!isDraggingRef.current && !isResizingRef.current) {
       setLivePosition(poemPosition);
     }
     if (!isResizingRef.current) {
       setLiveBoxWidth(poemPosition.boxWidth);
+      setLiveBoxHeight(poemPosition.boxHeight);
     }
   }, [poemPosition]);
 
@@ -110,7 +114,7 @@ export function usePoemBoxInteraction({
         setIsDragging(false);
         const poemRect = poemBoxRef.current?.getBoundingClientRect();
         onPoemPositionChange(poemRect
-          ? { ...measurePreviewElement(frameRect, poemRect), boxWidth: liveBoxWidth }
+          ? { ...measurePreviewElement(frameRect, poemRect), boxWidth: liveBoxWidth, boxHeight: liveBoxHeight }
           : { ...livePositionRef.current, exportLeft: undefined, exportTop: undefined });
       },
       onCancel: () => {
@@ -121,62 +125,57 @@ export function usePoemBoxInteraction({
     });
   };
 
-  const handleResizePointerDown = (side: 'left' | 'right', event: ReactPointerEvent<HTMLDivElement>) => {
+  const handleResizePointerDown = (side: TextBoxResizeSide, event: ReactPointerEvent<HTMLDivElement>) => {
     const frameRect = poemFrameRef.current ? getPreviewPositioningRect(poemFrameRef.current) : null;
     const boxRect = poemBoxRef.current?.getBoundingClientRect();
-    if (!frameRect || !boxRect || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    if (!frameRect || !boxRect || !frameSize.width || !frameSize.height || (event.pointerType === 'mouse' && event.button !== 0)) return;
 
     event.preventDefault();
     event.stopPropagation();
     select({ kind: 'poem', id: 'poem' });
-    const startX = event.clientX;
+    const start = isHorizontalResize(side) ? event.clientX : event.clientY;
     const startPosition = livePosition;
-    const startBoxWidth = liveBoxWidth;
-    const liveStateRef = { current: { ...startPosition, boxWidth: startBoxWidth } };
+    const startDimensions = { boxWidth: liveBoxWidth, boxHeight: liveBoxHeight };
+    const liveStateRef: { current: PositionedElement | null } = { current: null };
     isResizingRef.current = true;
     setIsResizing(true);
     beginPointerInteraction(event.pointerId, {
       onMove: (moveEvent) => {
-        const { positionX, boxWidth } = resizePreviewTextBox(side, frameRect, boxRect, moveEvent.clientX - startX);
-        liveStateRef.current = { ...startPosition, positionX, boxWidth };
-        setLivePosition((current) => ({ ...current, positionX }));
-        setLiveBoxWidth(boxWidth);
+        const coordinate = isHorizontalResize(side) ? moveEvent.clientX : moveEvent.clientY;
+        const next = resizeTextBoxFromPointer(side, frameRect, boxRect, coordinate - start,
+          startDimensions, startPosition, frameSize, layoutForSize);
+        liveStateRef.current = next;
+        setLivePosition(next);
+        setLiveBoxWidth(next.boxWidth);
+        setLiveBoxHeight(next.boxHeight);
       },
       onCommit: () => {
         isResizingRef.current = false;
         setIsResizing(false);
-        const poemRect = poemBoxRef.current?.getBoundingClientRect();
-        onPoemPositionChange(poemRect
-          ? { ...measurePreviewElement(frameRect, poemRect), boxWidth: liveStateRef.current.boxWidth }
-          : { ...liveStateRef.current, exportLeft: undefined, exportTop: undefined });
+        if (liveStateRef.current) {
+          onPoemPositionChange({ ...liveStateRef.current, exportLeft: undefined, exportTop: undefined });
+        }
       },
       onCancel: () => {
         isResizingRef.current = false;
         setIsResizing(false);
         setLivePosition(startPosition);
-        setLiveBoxWidth(startBoxWidth);
+        setLiveBoxWidth(startDimensions.boxWidth);
+        setLiveBoxHeight(startDimensions.boxHeight);
       },
     });
   };
 
-  const handleResizeDoubleClick = (event: ReactMouseEvent) => {
+  const handleResizeDoubleClick = (side: TextBoxResizeSide, event: ReactMouseEvent) => {
     event.preventDefault();
     event.stopPropagation();
     select({ kind: 'poem', id: 'poem' });
-    setLiveBoxWidth(undefined);
-    window.requestAnimationFrame(() => {
-      const positioningRect = poemFrameRef.current ? getPreviewPositioningRect(poemFrameRef.current) : null;
-      const poemRect = poemBoxRef.current?.getBoundingClientRect();
-
-      if (!positioningRect || !poemRect) {
-        onPoemPositionChange({ boxWidth: undefined });
-        return;
-      }
-
-      onPoemPositionChange({
-        ...measurePreviewElement(positioningRect, poemRect),
-        boxWidth: undefined,
-      });
+    const horizontal = isHorizontalResize(side);
+    if (horizontal) setLiveBoxWidth(undefined);
+    else setLiveBoxHeight(undefined);
+    onPoemPositionChange({
+      ...(horizontal ? { boxWidth: undefined } : { boxHeight: undefined }),
+      exportLeft: undefined, exportTop: undefined,
     });
   };
 
@@ -191,25 +190,26 @@ export function usePoemBoxInteraction({
     const boxRect = poemBoxRef.current?.getBoundingClientRect();
     const bounds = getKeyboardDragBounds(frameRect, boxRect);
 
-    if (event.altKey && (key === 'ArrowLeft' || key === 'ArrowRight')) {
-      // Both measurements must be in the same coordinate system. DOM rects
-      // are already scaled by preview zoom; computed poemLayout.width is not.
-      // If either DOM rect is missing, use unscaled layout dimensions for both.
-      const nextWidth = resizePreviewTextBoxByKeyboard(
-        liveBoxWidth,
-        boxRect && frameRect ? boxRect.width : poemLayout.width,
-        boxRect && frameRect ? frameRect.width : frameSize.width,
+    if (event.altKey) {
+      const horizontal = key === 'ArrowLeft' || key === 'ArrowRight';
+      // Use matching visual measurements, or matching unscaled layout measurements.
+      const size = resizePreviewTextBoxByKeyboard(
+        horizontal ? liveBoxWidth : liveBoxHeight,
+        boxRect && frameRect ? (horizontal ? boxRect.width : boxRect.height) : (horizontal ? poemLayout.width : poemLayout.height),
+        boxRect && frameRect ? (horizontal ? frameRect.width : frameRect.height) : (horizontal ? frameSize.width : frameSize.height),
         key,
       );
-      setLiveBoxWidth(nextWidth);
-      onPoemPositionChange({ ...livePosition, boxWidth: nextWidth, exportLeft: undefined, exportTop: undefined });
+      const dimensions = horizontal ? { boxWidth: size, boxHeight: liveBoxHeight } : { boxWidth: liveBoxWidth, boxHeight: size };
+      setLiveBoxWidth(dimensions.boxWidth);
+      setLiveBoxHeight(dimensions.boxHeight);
+      onPoemPositionChange({ ...livePosition, ...dimensions, exportLeft: undefined, exportTop: undefined });
       return;
     }
 
     const nextPosition = nudgePreviewPosition(livePosition, key, event.shiftKey, bounds);
 
     setLivePosition(nextPosition);
-    onPoemPositionChange({ ...nextPosition, boxWidth: liveBoxWidth, exportLeft: undefined, exportTop: undefined });
+    onPoemPositionChange({ ...nextPosition, boxWidth: liveBoxWidth, boxHeight: liveBoxHeight, exportLeft: undefined, exportTop: undefined });
   };
 
   return {

@@ -253,18 +253,18 @@ export function resizePreviewTextBoxByKeyboard(
   boxWidth: number | undefined,
   measuredBoxWidth: number,
   measuredFrameWidth: number | undefined,
-  key: 'ArrowLeft' | 'ArrowRight',
+  key: ArrowDirection,
 ): number {
   const fallback = measuredFrameWidth
     ? clampPosition((measuredBoxWidth / measuredFrameWidth) * 100, 5, 100)
     : 100;
   const current = boxWidth ?? fallback;
-  return clampPosition(current + (key === 'ArrowRight' ? KEYBOARD_RESIZE_STEP : -KEYBOARD_RESIZE_STEP), 5, 100);
+  return clampPosition(current + (key === 'ArrowRight' || key === 'ArrowDown' ? KEYBOARD_RESIZE_STEP : -KEYBOARD_RESIZE_STEP), 5, 100);
 }
 
 /**
- * A measured DOM top-left belongs to a specific position and text width.
- * Position or width edits invalidate that anchor unless the caller supplies
+ * A measured DOM top-left belongs to a specific position and text-box size.
+ * Position or size edits invalidate that anchor unless the caller supplies
  * a *newly measured* exportLeft/exportTop in the same operation.
  */
 export function mergePositionUpdate(
@@ -272,7 +272,7 @@ export function mergePositionUpdate(
   updates: Partial<PositionedElement>,
 ): PositionedElement {
   const geometryChanged = updates.positionX !== undefined
-    || updates.positionY !== undefined || 'boxWidth' in updates;
+    || updates.positionY !== undefined || 'boxWidth' in updates || 'boxHeight' in updates;
   return {
     ...current,
     ...(geometryChanged ? { exportLeft: undefined, exportTop: undefined } : {}),

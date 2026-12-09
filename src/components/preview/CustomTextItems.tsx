@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   FC,
   KeyboardEvent as ReactKeyboardEvent,
@@ -11,12 +11,14 @@ import { useFontLayoutRevision } from '../../hooks/useFontLayoutRevision';
 import {
   getKeyboardDragBounds, getPreviewDragBounds, getPreviewPositioningRect,
   isArrowDirection, measurePreviewElement, movePreviewPosition,
-  nudgePreviewPosition, resizePreviewTextBox, resizePreviewTextBoxByKeyboard,
+  nudgePreviewPosition, resizePreviewTextBoxByKeyboard,
 } from '../../positioningRect';
-import { createCanvasTextMeasurer, createTextLayout } from '../../textLayout';
+import { createCanvasTextMeasurer, createTextBoxLayout } from '../../textLayout';
+import { isHorizontalResize, resizeTextBoxFromPointer, resolveTextBoxBounds, type TextBoxDimensions, type TextBoxResizeSide } from '../../textBoxGeometry';
 import { resolveCustomTextSpacing } from '../../typographySpacing';
 import type { CustomText } from '../../types';
 import { TextLayoutBlock } from './TextLayoutBlock';
+import { TextBoxResizeHandles } from './TextBoxResizeHandles';
 import { usePreviewPointerInteraction } from './previewInteraction';
 
 interface CustomTextItemsProps {
@@ -39,6 +41,7 @@ interface DraggableCustomTextItemProps {
   ariaLabel: string;
   frameRef: RefObject<HTMLDivElement | null>;
   frameWidth: number;
+  frameHeight: number;
   customText: CustomText;
   isSelected: boolean;
   fontFamily: string;
@@ -55,6 +58,7 @@ const DraggableCustomTextItem: FC<DraggableCustomTextItemProps> = ({
   ariaLabel,
   frameRef,
   frameWidth,
+  frameHeight,
   customText,
   isSelected,
   fontFamily,
@@ -70,6 +74,7 @@ const DraggableCustomTextItem: FC<DraggableCustomTextItemProps> = ({
   const beginPointerInteraction = usePreviewPointerInteraction(onInteractionStart, onInteractionEnd);
   const [livePosition, setLivePosition] = useState({ positionX: customText.positionX, positionY: customText.positionY });
   const [liveBoxWidth, setLiveBoxWidth] = useState<number | undefined>(customText.boxWidth);
+  const [liveBoxHeight, setLiveBoxHeight] = useState<number | undefined>(customText.boxHeight);
   const isDraggingRef = useRef(false);
   const isResizingRef = useRef(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -78,7 +83,7 @@ const DraggableCustomTextItem: FC<DraggableCustomTextItemProps> = ({
   const fontRevision = useFontLayoutRevision(effectiveFont, customText.text);
   const spacing = resolveCustomTextSpacing(customText, { lineHeight, letterSpacing });
   const { lineHeight: effectiveLineHeight, letterSpacing: effectiveLetterSpacing, verticalCharacterGap, columnGap } = spacing;
-  const textLayout = useMemo(() => createTextLayout(
+  const layoutForSize = useCallback((boxWidth: number | undefined, boxHeight: number | undefined) => createTextBoxLayout(
     {
       text: customText.text || ' ',
       writingMode: customText.writingMode,
@@ -89,18 +94,18 @@ const DraggableCustomTextItem: FC<DraggableCustomTextItemProps> = ({
       columns: 1,
       columnGap,
       textAlign: 'left',
-      wrapWidth: liveBoxWidth !== undefined
-        ? Math.max(1, (frameWidth * liveBoxWidth) / 100)
-        : undefined,
     },
     createCanvasTextMeasurer(effectiveFont, customText.fontSize),
+    resolveTextBoxBounds({ boxWidth, boxHeight }, { width: frameWidth, height: frameHeight }),
   ), [
     customText.text, customText.writingMode, customText.fontSize,
-    effectiveLineHeight, effectiveLetterSpacing, verticalCharacterGap, columnGap, liveBoxWidth, frameWidth, effectiveFont, fontRevision,
+    effectiveLineHeight, effectiveLetterSpacing, verticalCharacterGap, columnGap, frameWidth, frameHeight, effectiveFont,
   ]);
+  const textLayout = useMemo(() => layoutForSize(liveBoxWidth, liveBoxHeight),
+    [layoutForSize, liveBoxWidth, liveBoxHeight, fontRevision]);
 
   useEffect(() => {
-    if (!isDraggingRef.current) {
+    if (!isDraggingRef.current && !isResizingRef.current) {
       setLivePosition({ positionX: customText.positionX, positionY: customText.positionY });
     }
   }, [customText.positionX, customText.positionY]);
@@ -108,8 +113,9 @@ const DraggableCustomTextItem: FC<DraggableCustomTextItemProps> = ({
   useEffect(() => {
     if (!isResizingRef.current) {
       setLiveBoxWidth(customText.boxWidth);
+      setLiveBoxHeight(customText.boxHeight);
     }
-  }, [customText.boxWidth]);
+  }, [customText.boxWidth, customText.boxHeight]);
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     const frameRect = frameRef.current ? getPreviewPositioningRect(frameRef.current) : null;
@@ -139,7 +145,7 @@ const DraggableCustomTextItem: FC<DraggableCustomTextItemProps> = ({
         setIsDragging(false);
         const textRect = textBoxRef.current?.getBoundingClientRect();
         onCustomTextChange(customText.id, textRect
-          ? { ...measurePreviewElement(frameRect, textRect), boxWidth: liveBoxWidth }
+          ? { ...measurePreviewElement(frameRect, textRect), boxWidth: liveBoxWidth, boxHeight: liveBoxHeight }
           : livePositionRef.current);
       },
       onCancel: () => {
@@ -150,63 +156,57 @@ const DraggableCustomTextItem: FC<DraggableCustomTextItemProps> = ({
     });
   };
 
-  const handleResizePointerDown = (side: 'left' | 'right', event: ReactPointerEvent<HTMLDivElement>) => {
+  const handleResizePointerDown = (side: TextBoxResizeSide, event: ReactPointerEvent<HTMLDivElement>) => {
     const frameRect = frameRef.current ? getPreviewPositioningRect(frameRef.current) : null;
     const boxRect = textBoxRef.current?.getBoundingClientRect();
-    if (!frameRect || !boxRect || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    if (!frameRect || !boxRect || !frameWidth || !frameHeight || (event.pointerType === 'mouse' && event.button !== 0)) return;
 
     event.preventDefault();
     event.stopPropagation();
     onCustomTextSelect(customText.id);
-    const startX = event.clientX;
+    const start = isHorizontalResize(side) ? event.clientX : event.clientY;
     const startPosition = livePosition;
-    const startBoxWidth = liveBoxWidth;
-    const liveStateRef = { current: { ...startPosition, boxWidth: startBoxWidth } };
+    const startDimensions = { boxWidth: liveBoxWidth, boxHeight: liveBoxHeight };
+    const liveStateRef: { current: (typeof livePosition & TextBoxDimensions) | null } = { current: null };
     isResizingRef.current = true;
     setIsResizing(true);
     beginPointerInteraction(event.pointerId, {
       onMove: (moveEvent) => {
-        const { positionX, boxWidth } = resizePreviewTextBox(side, frameRect, boxRect, moveEvent.clientX - startX);
-        liveStateRef.current = { ...startPosition, positionX, boxWidth };
-        setLivePosition((current) => ({ ...current, positionX }));
-        setLiveBoxWidth(boxWidth);
+        const coordinate = isHorizontalResize(side) ? moveEvent.clientX : moveEvent.clientY;
+        const next = resizeTextBoxFromPointer(side, frameRect, boxRect, coordinate - start,
+          startDimensions, startPosition, { width: frameWidth, height: frameHeight }, layoutForSize);
+        liveStateRef.current = next;
+        setLivePosition(next);
+        setLiveBoxWidth(next.boxWidth);
+        setLiveBoxHeight(next.boxHeight);
       },
       onCommit: () => {
         isResizingRef.current = false;
         setIsResizing(false);
-        const textRect = textBoxRef.current?.getBoundingClientRect();
-        onCustomTextChange(customText.id, textRect
-          ? { ...measurePreviewElement(frameRect, textRect), boxWidth: liveStateRef.current.boxWidth }
-          : liveStateRef.current);
+        if (liveStateRef.current) {
+          onCustomTextChange(customText.id, { ...liveStateRef.current, exportLeft: undefined, exportTop: undefined });
+        }
       },
       onCancel: () => {
         isResizingRef.current = false;
         setIsResizing(false);
         setLivePosition(startPosition);
-        setLiveBoxWidth(startBoxWidth);
+        setLiveBoxWidth(startDimensions.boxWidth);
+        setLiveBoxHeight(startDimensions.boxHeight);
       },
     });
   };
 
-  const handleResizeDoubleClick = (event: ReactMouseEvent) => {
+  const handleResizeDoubleClick = (side: TextBoxResizeSide, event: ReactMouseEvent) => {
     event.preventDefault();
     event.stopPropagation();
     onCustomTextSelect(customText.id);
-    setLiveBoxWidth(undefined);
-
-    window.requestAnimationFrame(() => {
-      const positioningRect = frameRef.current ? getPreviewPositioningRect(frameRef.current) : null;
-      const textRect = textBoxRef.current?.getBoundingClientRect();
-
-      if (!positioningRect || !textRect) {
-        onCustomTextChange(customText.id, { boxWidth: undefined });
-        return;
-      }
-
-      onCustomTextChange(customText.id, {
-        ...measurePreviewElement(positioningRect, textRect),
-        boxWidth: undefined,
-      });
+    const horizontal = isHorizontalResize(side);
+    if (horizontal) setLiveBoxWidth(undefined);
+    else setLiveBoxHeight(undefined);
+    onCustomTextChange(customText.id, {
+      ...(horizontal ? { boxWidth: undefined } : { boxHeight: undefined }),
+      exportLeft: undefined, exportTop: undefined,
     });
   };
 
@@ -221,24 +221,25 @@ const DraggableCustomTextItem: FC<DraggableCustomTextItemProps> = ({
     const boxRect = textBoxRef.current?.getBoundingClientRect();
     const bounds = getKeyboardDragBounds(frameRect, boxRect);
 
-    if (event.altKey && (key === 'ArrowLeft' || key === 'ArrowRight')) {
-      // Match the zoomed text box to the zoomed content frame. Do not mix
-      // a logical text-layout width with a visual getBoundingClientRect width.
-      const nextWidth = resizePreviewTextBoxByKeyboard(
-        liveBoxWidth,
-        boxRect && frameRect ? boxRect.width : textLayout.width,
-        boxRect && frameRect ? frameRect.width : frameWidth,
+    if (event.altKey) {
+      const horizontal = key === 'ArrowLeft' || key === 'ArrowRight';
+      const size = resizePreviewTextBoxByKeyboard(
+        horizontal ? liveBoxWidth : liveBoxHeight,
+        boxRect && frameRect ? (horizontal ? boxRect.width : boxRect.height) : (horizontal ? textLayout.width : textLayout.height),
+        boxRect && frameRect ? (horizontal ? frameRect.width : frameRect.height) : (horizontal ? frameWidth : frameHeight),
         key,
       );
-      setLiveBoxWidth(nextWidth);
-      onCustomTextChange(customText.id, { ...livePosition, boxWidth: nextWidth });
+      const dimensions = horizontal ? { boxWidth: size, boxHeight: liveBoxHeight } : { boxWidth: liveBoxWidth, boxHeight: size };
+      setLiveBoxWidth(dimensions.boxWidth);
+      setLiveBoxHeight(dimensions.boxHeight);
+      onCustomTextChange(customText.id, { ...livePosition, ...dimensions, exportLeft: undefined, exportTop: undefined });
       return;
     }
 
     const nextPosition = nudgePreviewPosition(livePosition, key, event.shiftKey, bounds);
 
     setLivePosition(nextPosition);
-    onCustomTextChange(customText.id, { ...nextPosition, boxWidth: liveBoxWidth });
+    onCustomTextChange(customText.id, { ...nextPosition, boxWidth: liveBoxWidth, boxHeight: liveBoxHeight });
   };
 
   return (
@@ -281,58 +282,7 @@ const DraggableCustomTextItem: FC<DraggableCustomTextItemProps> = ({
               transition: 'border 0.12s ease, box-shadow 0.12s ease',
             }}
           >
-            <div
-              className="pointer-events-auto absolute"
-              style={{
-                left: '-5px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                width: '10px',
-                height: '28px',
-                cursor: 'ew-resize',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-              onPointerDown={(resizeEvent) => handleResizePointerDown('left', resizeEvent)}
-              onDoubleClick={handleResizeDoubleClick}
-            >
-              <div
-                style={{
-                  width: '4px',
-                  height: '20px',
-                  borderRadius: '2px',
-                  background: 'rgba(255,255,255,0.9)',
-                  boxShadow: '0 0 0 1px rgba(0,0,0,0.5)',
-                }}
-              />
-            </div>
-            <div
-              className="pointer-events-auto absolute"
-              style={{
-                right: '-5px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                width: '10px',
-                height: '28px',
-                cursor: 'ew-resize',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-              onPointerDown={(resizeEvent) => handleResizePointerDown('right', resizeEvent)}
-              onDoubleClick={handleResizeDoubleClick}
-            >
-              <div
-                style={{
-                  width: '4px',
-                  height: '20px',
-                  borderRadius: '2px',
-                  background: 'rgba(255,255,255,0.9)',
-                  boxShadow: '0 0 0 1px rgba(0,0,0,0.5)',
-                }}
-              />
-            </div>
+            <TextBoxResizeHandles onPointerDown={handleResizePointerDown} onDoubleClick={handleResizeDoubleClick} />
           </div>
         ) : null}
 
@@ -383,6 +333,7 @@ export function CustomTextItems({
           key={customText.id}
           frameRef={frameRef}
           frameWidth={effectiveFrameWidth}
+          frameHeight={measuredFrameSize.height}
           customText={customText}
           isSelected={activeCustomTextId === customText.id}
           fontFamily={fontFamily}

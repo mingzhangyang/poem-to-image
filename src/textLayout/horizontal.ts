@@ -98,8 +98,10 @@ export function createHorizontalTextLayout(input: TextLayoutInput, measurer: Tex
     : paragraphs;
   const columnsData = distributeEvenly(wrappedLines, actualColumns);
   const columnContentWidths = columnsData.map((columnLines) => Math.max(0, ...columnLines.map((line) => measureTextWidth(measurer, line || ' ', input.letterSpacing))));
-  const columnRenderWidths = columnsData.map((_, index) => targetColumnWidth ?? columnContentWidths[index]);
-  const containerWidth = wrapWidth ?? columnRenderWidths.reduce((sum, value) => sum + value, 0) + Math.max(0, actualColumns - 1) * columnGap;
+  // An indivisible glyph may exceed a narrow requested width. Keep its ink
+  // inside the logical box rather than clipping or changing the font size.
+  const columnRenderWidths = columnContentWidths.map(width => Math.max(targetColumnWidth ?? 0, width));
+  const containerWidth = Math.max(wrapWidth ?? 0, columnRenderWidths.reduce((sum, value) => sum + value, 0) + Math.max(0, actualColumns - 1) * columnGap);
   const containerHeight = Math.max(lineAdvance, ...columnsData.map((columnLines) => Math.max(lineAdvance, columnLines.length * lineAdvance)));
   const items: HorizontalTextLayoutItem[] = [];
 

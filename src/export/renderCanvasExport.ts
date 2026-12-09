@@ -7,7 +7,8 @@ import { getVerifiedSealFont } from '../sealFontSources';
 import { getStampCharacters } from '../stampRendering';
 import { isSealMotifId } from '../sealMotifs';
 import { getCanvasPositioningRect, getCanvasTextOrigin, positionToCanvasPoint } from '../positioningRect';
-import { createCanvasTextMeasurer, createTextLayout } from '../textLayout';
+import { createCanvasTextMeasurer, createTextBoxLayout } from '../textLayout';
+import { resolveTextBoxBounds } from '../textBoxGeometry';
 import { drawSignatureToCanvas, ensureSignatureFontsLoaded, getSignatureCanvasSize } from '../signatureRendering';
 import type {
   BorderStyle,
@@ -196,12 +197,7 @@ function drawStructuredPoem(ctx: CanvasRenderingContext2D, scene: CanvasExportSc
     fontWeight: getFontWeight(typography.fontWeight),
     columns: typography.columns,
     columnGap: typography.columnGap,
-    wrapWidth:
-      typography.poemPosition.boxWidth !== undefined
-        ? Math.max(1, (frameRect.width * typography.poemPosition.boxWidth) / 100)
-        : typography.writingMode === 'horizontal-tb'
-          ? frameRect.width
-          : undefined,
+    bounds: resolveTextBoxBounds(typography.poemPosition, frameRect, typography.writingMode === 'horizontal-tb'),
     measurerFactory: (fontFamily, size, weight) => createCanvasTextMeasurer(fontFamily, size, ctx, weight),
   });
   const { x: startX, y: startY } =
@@ -232,7 +228,7 @@ function drawCustomText(
 ) {
   const spacing = resolveCustomTextSpacing(customText, scene.typography);
   const { x: translateX, y: translateY } = positionToCanvasPoint(frameRect, customText);
-  const layout = createTextLayout(
+  const layout = createTextBoxLayout(
     {
       text: customText.text || ' ',
       writingMode: customText.writingMode,
@@ -240,12 +236,9 @@ function drawCustomText(
       ...spacing,
       columns: 1,
       textAlign: 'left',
-      wrapWidth:
-        customText.boxWidth !== undefined
-          ? Math.max(1, (frameRect.width * customText.boxWidth) / 100)
-          : undefined,
     },
     createCanvasTextMeasurer(customText.fontFamily || scene.typography.fontFamily, customText.fontSize, ctx),
+    resolveTextBoxBounds(customText, frameRect),
   );
 
   ctx.save();

@@ -3,6 +3,7 @@ import type { ElementSelectionContextValue } from '../../elementSelection';
 import type { TranslateFn } from '../../types';
 import type { usePoemBoxInteraction } from './usePoemBoxInteraction';
 import { TextLayoutBlock } from './TextLayoutBlock';
+import { TextBoxResizeHandles } from './TextBoxResizeHandles';
 
 interface PoemBoxProps {
   interaction: ReturnType<typeof usePoemBoxInteraction>;
@@ -60,60 +61,7 @@ export function PoemBox({ interaction, poemTextRef, t, selection, select, textCo
               transition: 'border 0.12s ease, box-shadow 0.12s ease',
             }}
           >
-            {/* Left resize handle */}
-            <div
-              className="pointer-events-auto absolute"
-              style={{
-                left: '-5px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                width: '10px',
-                height: '28px',
-                cursor: 'ew-resize',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-              onPointerDown={(e) => handleResizePointerDown('left', e)}
-              onDoubleClick={handleResizeDoubleClick}
-            >
-              <div
-                style={{
-                  width: '4px',
-                  height: '20px',
-                  borderRadius: '2px',
-                  background: 'rgba(255,255,255,0.9)',
-                  boxShadow: '0 0 0 1px rgba(0,0,0,0.5)',
-                }}
-              />
-            </div>
-            {/* Right resize handle */}
-            <div
-              className="pointer-events-auto absolute"
-              style={{
-                right: '-5px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                width: '10px',
-                height: '28px',
-                cursor: 'ew-resize',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-              onPointerDown={(e) => handleResizePointerDown('right', e)}
-              onDoubleClick={handleResizeDoubleClick}
-            >
-              <div
-                style={{
-                  width: '4px',
-                  height: '20px',
-                  borderRadius: '2px',
-                  background: 'rgba(255,255,255,0.9)',
-                  boxShadow: '0 0 0 1px rgba(0,0,0,0.5)',
-                }}
-              />
-            </div>
+            <TextBoxResizeHandles onPointerDown={handleResizePointerDown} onDoubleClick={handleResizeDoubleClick} />
           </div>
         )}
         <div
