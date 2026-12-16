@@ -20,6 +20,7 @@ export interface StructuredPoemLayout {
   writingMode: WritingMode;
   width: number;
   height: number;
+  scale?: number;
   sections: StructuredPoemSectionLayout[];
 }
 
@@ -33,6 +34,7 @@ interface CreateStructuredPoemLayoutParams {
   fontWeight?: FontWeight;
   columns: number;
   columnGap: number;
+  frame?: { width: number; height: number };
   wrapWidth?: number;
   /** Physical text-box constraints in layout pixels; absent retains intrinsic layout. */
   bounds?: { width?: number; height?: number };
@@ -354,6 +356,7 @@ export function createStructuredPoemLayout({
   columns,
   columnGap,
   wrapWidth,
+  frame,
   bounds,
   measurerFactory,
 }: CreateStructuredPoemLayoutParams): StructuredPoemLayout {
@@ -384,7 +387,7 @@ export function createStructuredPoemLayout({
           : writingMode === 'horizontal-tb'
             ? inlineWidth
             : undefined,
-        wrapHeight: writingMode === 'vertical-rl' ? bounds?.height : undefined,
+        wrapHeight: writingMode === 'vertical-rl' ? bounds?.height ?? frame?.height : undefined,
       },
       measurerFactory
         ? measurerFactory(section.fontFamily, section.fontSize, section.fontWeight)
@@ -485,10 +488,16 @@ export function createStructuredPoemLayout({
       : positionedSections;
     const height = Math.max(...normalizedSections.map((s) => s.y + s.layout.height));
 
+    // Fit the whole composition, including credits and indivisible runs,
+    // only for automatically sized boxes. Keep manual resize geometry intact.
+    const scale = frame && frame.width > 0 && frame.height > 0 && !bounds?.width && !bounds?.height
+      ? Math.min(1, frame.width / width, frame.height / height)
+      : 1;
     return {
       writingMode,
-      width: Math.max(1, width),
-      height: Math.max(1, height, bounds?.height ?? 0),
+      ...(scale < 1 ? { scale } : {}),
+      width: Math.max(1, width * scale),
+      height: Math.max(1, height * scale, bounds?.height ?? 0),
       sections: normalizedSections,
     };
   }

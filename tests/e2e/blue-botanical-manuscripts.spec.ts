@@ -40,10 +40,10 @@ test('each blue manuscript can be applied and remains selected after reload', as
     await expect.poll(() => page.evaluate(() => {
       const draft = JSON.parse(localStorage.getItem('inkpoem.editor-state.v1') || 'null');
       return [draft?.background?.backgroundImage, draft?.background?.backgroundSize];
-    })).toEqual([`/template-backgrounds/${id}.webp`, 'stretch']);
+    })).toEqual([`/template-backgrounds/${id}.webp`, 'cover']);
     await page.reload({ waitUntil: 'domcontentloaded' });
     const layer = page.locator('[data-export-layer="background"]').first();
-    await expect(layer).toHaveCSS('background-size', '100% 100%');
+    await expect(layer).toHaveCSS('background-size', 'cover');
     await expect(layer).toHaveCSS('background-image', new RegExp(`${id}\\.webp`));
   }
 });

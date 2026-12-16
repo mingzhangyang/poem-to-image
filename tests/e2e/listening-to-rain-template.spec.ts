@@ -27,8 +27,8 @@ test('Listening to Rain thumbnail loads and selection survives reload', async ({
   await expect.poll(() => page.evaluate(() => {
     const draft = JSON.parse(localStorage.getItem('inkpoem.editor-state.v1') || 'null');
     return [draft?.background?.backgroundImage, draft?.background?.backgroundSize];
-  })).toEqual(['/template-backgrounds/listening-to-rain.svg', 'stretch']);
+  })).toEqual(['/template-backgrounds/listening-to-rain.svg', 'cover']);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('[data-export-layer="background"]').first())
-    .toHaveCSS('background-size', '100% 100%');
+    .toHaveCSS('background-size', 'cover');
 });

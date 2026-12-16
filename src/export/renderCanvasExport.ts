@@ -197,6 +197,7 @@ function drawStructuredPoem(ctx: CanvasRenderingContext2D, scene: CanvasExportSc
     fontWeight: getFontWeight(typography.fontWeight),
     columns: typography.columns,
     columnGap: typography.columnGap,
+    frame: frameRect,
     bounds: resolveTextBoxBounds(typography.poemPosition, frameRect, typography.writingMode === 'horizontal-tb'),
     measurerFactory: (fontFamily, size, weight) => createCanvasTextMeasurer(fontFamily, size, ctx, weight),
   });
@@ -205,6 +206,10 @@ function drawStructuredPoem(ctx: CanvasRenderingContext2D, scene: CanvasExportSc
 
   ctx.save();
   applyTextShadow(ctx, typography);
+  if (poemLayout.scale) {
+    ctx.translate(startX, startY);
+    ctx.scale(poemLayout.scale, poemLayout.scale);
+  }
   poemLayout.sections.forEach((section) => {
     ctx.save();
     ctx.globalAlpha = section.opacity;
@@ -214,7 +219,7 @@ function drawStructuredPoem(ctx: CanvasRenderingContext2D, scene: CanvasExportSc
       : `${section.fontWeight} ${section.fontSize}px ${section.fontFamily}`;
     ctx.textAlign = section.layout.writingMode === 'vertical-rl' ? 'center' : 'left';
     ctx.textBaseline = section.layout.writingMode === 'vertical-rl' ? 'middle' : 'top';
-    drawTextLayout(ctx, section.layout, section.letterSpacing, startX + section.x, startY + section.y);
+    drawTextLayout(ctx, section.layout, section.letterSpacing, (poemLayout.scale ? 0 : startX) + section.x, (poemLayout.scale ? 0 : startY) + section.y);
     ctx.restore();
   });
   ctx.restore();

@@ -48,6 +48,7 @@ export function usePoemPreviewLayout({
       fontWeight,
       columns: columnCount,
       columnGap,
+      frame: frameHeight > 0 ? { width: frameWidth, height: frameHeight } : undefined,
       bounds: resolveTextBoxBounds({ boxWidth, boxHeight }, { width: frameWidth, height: frameHeight }, writingMode === 'horizontal-tb'),
     }),
     [

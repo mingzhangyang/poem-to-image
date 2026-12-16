@@ -1,5 +1,5 @@
 import { Expand, Search, Sparkles, X } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import type { BackgroundSectionProps, TemplateSectionProps, TranslateFn } from '../../types';
@@ -8,7 +8,7 @@ import { BackgroundAdjustments } from './BackgroundAdjustments';
 import { useDialogA11y } from '../../hooks/useDialogA11y';
 import { getTemplatePreviewStyle } from '../../templates/preview-style';
 import { backgroundIdentity, groupGalleryTemplates, matchesGallerySearch, uniqueBackgroundTemplates } from '../../templates/gallery';
-import type { TranslationKey } from '../../translations';
+import { fallbackTranslations, loadTranslations, type TranslationKey } from '../../translations';
 import type { useTemplatePanelSession } from './useTemplatePanelSession';
 
 const BUILT_IN_PREVIEW_LIMIT = 4;
@@ -129,6 +129,10 @@ export function TemplatesPanel({ t, templates, background, session }: TemplatesP
   // The actual save operation and its form remain owned above navigation.
   const { libraryCategory, setLibraryCategory, librarySearch, setLibrarySearch } = session;
   const [isLibraryOpen, setIsLibraryOpen] = useState(false);
+  const [chinese, setChinese] = useState<typeof fallbackTranslations>();
+  useEffect(() => {
+    if (isLibraryOpen && !chinese) void loadTranslations('zh-CN').then(setChinese);
+  }, [isLibraryOpen, chinese]);
   const libraryDialogRef = useRef<HTMLDivElement>(null);
   const libraryResultsRef = useRef<HTMLDivElement>(null);
 
@@ -140,7 +144,8 @@ export function TemplatesPanel({ t, templates, background, session }: TemplatesP
   const matchingGroups = groupedTemplates.map(group => ({
     ...group,
     items: group.items.filter(template => matchesGallerySearch(librarySearch, [
-      t(template.nameKey), t(template.descriptionKey), t(template.seriesKey), t(group.key),
+      ...[template.nameKey, template.descriptionKey, template.seriesKey, group.key]
+        .flatMap(key => [t(key), fallbackTranslations[key], chinese?.[key] ?? '']),
     ])),
   }));
   const visibleGroups = matchingGroups.filter(group =>

@@ -13,6 +13,7 @@ test('Xunyang background preserves canvas size and independently edited vertical
   await openPanel(page, 'Templates');
   await page.getByRole('button', { name: /^Browse all backgrounds \(/ }).click();
   const library = page.getByRole('dialog', { name: 'Built-in backgrounds' });
+  await library.getByRole('searchbox').fill('月');
   const card = library.getByRole('button', { name: /Autumn Moon over Xunyang/ });
   await card.scrollIntoViewIfNeeded();
   const thumbnail = card.locator('img');
@@ -21,6 +22,7 @@ test('Xunyang background preserves canvas size and independently edited vertical
   await expect.poll(() => thumbnail.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
   await card.click();
   await expect(library).toBeHidden();
+  await expect(page.locator('[data-export-layer="background"]').first()).toHaveCSS('background-size', 'cover');
   await expect.poll(() => page.evaluate(() => {
     const draft = JSON.parse(localStorage.getItem('inkpoem.editor-state.v1') || 'null');
     return [draft?.background?.backgroundImage, draft?.canvasWidth, draft?.canvasHeight, draft?.decorations?.logos?.length];

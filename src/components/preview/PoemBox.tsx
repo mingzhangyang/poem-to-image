@@ -81,8 +81,10 @@ export function PoemBox({ interaction, poemTextRef, t, selection, select, textCo
                 data-poem-section={section.key}
                 className="absolute left-0 top-0"
                 style={{
-                  left: `${section.x}px`,
-                  top: `${section.y}px`,
+                  left: `${section.x * (poemLayout.scale ?? 1)}px`,
+                  top: `${section.y * (poemLayout.scale ?? 1)}px`,
+                  transformOrigin: 'top left',
+                  transform: poemLayout.scale ? `scale(${poemLayout.scale})` : undefined,
                   opacity: section.opacity,
                 }}
               >

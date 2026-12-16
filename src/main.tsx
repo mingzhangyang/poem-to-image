@@ -11,6 +11,7 @@ installStaleBundleRecovery();
 const loadApp = async () => ({ default: (await import('./App.tsx')).default });
 const loadClerkProvider = async () => ({ default: (await import('@clerk/react')).ClerkProvider });
 const loadClerkBridge = async () => ({ default: (await import('./components/auth/ClerkAuthBridge')).ClerkAuthBridge });
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 const App = lazy(loadApp);
 const ClerkProvider = lazy(loadClerkProvider);
 const ClerkAuthBridge = lazy(loadClerkBridge);
@@ -79,6 +80,7 @@ function AppRoutes() {
         {/* One route keeps loaded pages and collection scroll state across detail navigation. */}
         <Route path="/library/:id?" element={<LibraryPage />} />
         <Route path="/about" element={<AboutPage />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </Suspense>
   );

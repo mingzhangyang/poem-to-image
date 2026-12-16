@@ -21,8 +21,8 @@ available. Do not silently replace these in saved drafts.
 - Chinese artwork gallery category; Poetic Scenes series.
 - Public-domain simplified/traditional poem entries support the existing
   matching/autofill flow without automatically overwriting user text.
-- 4:5 is the intended composition; `stretch` preserves all three scenes at
-  different ratios, where minor geometric distortion is acceptable.
+- 4:5 is the intended composition. Selecting this background uses Fill to
+  preserve proportions. Use Fit to keep all three scenes at other ratios.
 - No runtime image API, credits, new service or rendering engine.
 
 ## Local-only verification

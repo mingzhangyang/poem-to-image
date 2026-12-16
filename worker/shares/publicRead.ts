@@ -66,14 +66,16 @@ export async function getShareHtml(request: Request, env: WorkerEnv, id: string)
   if (request.method !== 'GET' && request.method !== 'HEAD') return methodNotAllowed(['GET', 'HEAD']);
   if (!available(env)) return jsonResponse({ error: 'Sharing is not configured.' }, 503);
   const row = await lookupShare(env.DB, id);
-  if (!row) {
-    return applySecurityHeaders(new Response(
-      '<!doctype html><html><head><meta name="robots" content="noindex"><title>Artwork unavailable · InkPoem</title></head><body><main><h1>Artwork unavailable</h1><a href="/">InkPoem</a></main></body></html>',
-      { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } },
-    ));
-  }
   const shell = await env.ASSETS.fetch(new Request(new URL('/', request.url), { method: 'GET' }));
   if (!shell.ok) return applySecurityHeaders(new Response('App shell unavailable', { status: 503 }));
+  if (!row) {
+    // Serve the localized viewer's unavailable state even on a direct navigation.
+    const unavailable = upsertMeta(await shell.text(), 'name', 'robots', 'noindex')
+      .replace(/<title>[\s\S]*?<\/title>/i, '<title>Artwork unavailable · InkPoem</title>');
+    return applySecurityHeaders(new Response(request.method === 'HEAD' ? null : unavailable, {
+      status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+    }));
+  }
   const url = artworkUrl(request, id);
   const title = row.title + ' · InkPoem';
   const description = row.author ? row.title + ' — ' + row.author + ' · InkPoem' : row.title + ' · Made with InkPoem';

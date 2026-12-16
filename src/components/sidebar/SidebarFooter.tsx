@@ -78,7 +78,7 @@ export function SidebarFooter({
   const shouldShowSaveAction = actionMode === 'both' || actionMode === 'save';
   const shouldShowShareAction = actionMode === 'both' || actionMode === 'share';
   const containerClassName = surface === 'modal' ? 'p-0' : surface === 'work'
-    ? 'mx-4 mt-3 border-t border-(--app-line) pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:mx-6'
+    ? 'mx-4 border-b border-(--app-line) py-4 sm:mx-6'
     : 'px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-6 border-t border-[rgba(34,48,52,0.06)] bg-[linear-gradient(180deg,rgba(255,253,249,0.86),rgba(255,250,242,0.96))] md:sticky md:bottom-0';
   const lightAction = 'app-icon-button flex min-h-11 w-full items-center gap-3 px-2 text-left text-sm font-medium disabled:opacity-60';
   const actionGridClassName = surface !== 'work' && shouldShowSaveAction && shouldShowShareAction ? 'grid grid-cols-2 gap-3' : 'grid grid-cols-1 gap-1';
@@ -138,7 +138,7 @@ export function SidebarFooter({
             <button
               onClick={onDownload}
               disabled={isBusy}
-              className={surface === 'work' ? lightAction : 'app-button-primary w-full py-3 px-4 disabled:opacity-70 disabled:cursor-not-allowed rounded-xl font-medium transition-all flex items-center justify-center gap-2'}
+              className="app-button-primary w-full py-3 px-4 disabled:opacity-70 disabled:cursor-not-allowed rounded-xl font-medium transition-all flex items-center justify-center gap-2"
             >
               {isExporting ? (
                 <>

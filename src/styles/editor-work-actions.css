@@ -150,3 +150,26 @@
 		}
 	}
 }
+
+@media (max-width: 375px) {
+	.preview-toolbar {
+		left: 6px;
+		right: 6px;
+		gap: 4px;
+	}
+
+	.preview-toolbar .app-icon-button {
+		width: 30px;
+	}
+}
+
+@media (max-width: 1023px) {
+	body:has(#mobile-controls-drawer[data-show-preview]) .editor-stage {
+		padding-bottom: calc(50dvh + 12px);
+		padding-top: calc(12px + env(safe-area-inset-top));
+	}
+
+	body:has(#mobile-controls-drawer) .preview-toolbar {
+		visibility: hidden;
+	}
+}

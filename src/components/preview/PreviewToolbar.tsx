@@ -3,7 +3,7 @@ import type { CanvasPreviewProps } from '../../types';
 import { clamp, ZOOM_MIN, ZOOM_MAX, ZOOM_STEP } from './previewViewportMath';
 
 type PreviewToolbarProps = Pick<CanvasPreviewProps,
-  't' | 'previewZoom' | 'onPreviewZoomChange' | 'canUndo' | 'canRedo' | 'onUndo' | 'onRedo'
+  't' | 'onDownload' | 'previewZoom' | 'onPreviewZoomChange' | 'canUndo' | 'canRedo' | 'onUndo' | 'onRedo'
 > & {
   hasSelectedElement: boolean;
   onEditSelected: () => void;
@@ -14,7 +14,7 @@ type PreviewToolbarProps = Pick<CanvasPreviewProps,
 };
 
 export function PreviewToolbar({
-  t, previewZoom, onPreviewZoomChange, canUndo, canRedo, onUndo, onRedo,
+  t, onDownload, previewZoom, onPreviewZoomChange, canUndo, canRedo, onUndo, onRedo,
   hasSelectedElement, onEditSelected, onFitViewport, workActionsRef, onOpenExport, isOutputBusy,
 }: PreviewToolbarProps) {
   // The slider controls zoom relative to the fitted canvas, not its pixel-to-CSS scale.
@@ -49,6 +49,12 @@ export function PreviewToolbar({
           title={`${t('redo')} (Ctrl+Y)`}
         >
           <Redo2 size={16} />
+        </button>
+        <button type="button" onClick={onDownload} disabled={isOutputBusy}
+          className="app-button-primary flex min-h-10 min-w-10 items-center justify-center gap-1 px-2 disabled:opacity-50 lg:hidden"
+          aria-label={t('saveImage')} title={t('saveImage')}>
+          <Download size={17} aria-hidden="true" />
+          <span className="hidden min-[420px]:inline">{t('saveImage')}</span>
         </button>
       </div>
 

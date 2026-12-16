@@ -56,7 +56,9 @@ export function useTemplateManager({
     selectionIntentRef.current.invalidate();
     customTemplates.clearActiveCustomTemplate();
     applyEditorTemplate({
-      background: template.background,
+      background: template.background.backgroundSize === 'stretch'
+        ? { ...template.background, backgroundSize: 'cover' }
+        : template.background,
       typography: template.typography,
       decorations: template.decorations,
       poemStyle: template.poemStyle ?? { ...DEFAULT_POEM_STYLE },

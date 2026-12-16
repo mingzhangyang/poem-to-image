@@ -15,8 +15,8 @@ from the same image, and visitors can still add ornaments independently.
 `qingming-rain.webp` (a herd boy on an ox pointing to a blossoming village in
 spring rain) and `lake-pavilion-snow.webp` (a snowy lake pavilion and small
 boat) are user-provided 1672 × 941 landscape artworks defined in
-`src/templates/landscape-scenes.ts`. Like Xunyang, they are stretched over the
-canvas so nothing is cropped, and their 480 × 270 gallery thumbnails are shown
+`src/templates/landscape-scenes.ts`. Like Xunyang, they default to Fill on selection.
+Fit preserves the whole scene. Their 480 × 270 gallery thumbnails are shown
 uncropped (`src/templates/landscape-artwork-ids.ts`).
 
 1. `mountain-waterfall-generated.webp`

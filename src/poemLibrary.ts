@@ -313,3 +313,12 @@ export function isAppliedPoemSuggestion(poem: PoemContentData, suggestion: PoemA
     return normalized.length === 0 || credits.includes(normalized);
   });
 }
+
+/** Only offer fields that can be filled without overwriting the user's work. */
+export function hasMissingPoemMetadata(poem: PoemContentData, suggestion: PoemAutofillSuggestion): boolean {
+  if (!poem.title.trim() && suggestion.title.trim()) return true;
+  const credits = normalizeForMatching(`${poem.author} ${poem.sourceNote}`);
+  return (['author', 'sourceNote'] as const).some(key =>
+    !poem[key].trim() && !credits.includes(normalizeForMatching(suggestion[key])),
+  );
+}

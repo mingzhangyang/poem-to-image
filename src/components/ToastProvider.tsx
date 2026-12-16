@@ -37,7 +37,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
-      <div className="fixed z-50 left-1/2 top-6 -translate-x-1/2 flex flex-col gap-2 items-center pointer-events-none" aria-live="polite" aria-atomic="false">
+      <div className="fixed z-[200] w-max max-w-[92vw] left-1/2 top-[calc(1.5rem+env(safe-area-inset-top))] -translate-x-1/2 flex flex-col gap-2 items-center pointer-events-none" aria-live="polite" aria-atomic="false">
         <AnimatePresence>
           {toasts.map((toast) => (
             <motion.div
