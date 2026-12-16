@@ -169,7 +169,9 @@
 		padding-top: calc(12px + env(safe-area-inset-top));
 	}
 
-	body:has(#mobile-controls-drawer) .preview-toolbar {
+	/* Only the half-height Style and Typography panels keep the canvas in view;
+	   other panels leave the toolbar (Undo, Redo) in place under the scrim. */
+	body:has(#mobile-controls-drawer[data-show-preview]) .preview-toolbar {
 		visibility: hidden;
 	}
 }
