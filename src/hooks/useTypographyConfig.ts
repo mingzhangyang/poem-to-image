@@ -5,6 +5,7 @@ import type { Language } from '../translations';
 import type { TemplateTypographyConfig, TypographySectionProps } from '../types';
 
 type TypographyConfigResult = TypographySectionProps & {
+  detectBodyFont: (body: string) => void;
   applyTypographyTemplate: (template: TemplateTypographyConfig) => void;
 };
 
@@ -25,6 +26,12 @@ export function useTypographyConfig(language: Language, initialDraft?: TemplateT
   const [textShadowBlur, setTextShadowBlur] = useState(() => initialDraft?.textShadowBlur ?? 10);
   const [textShadowOffsetY, setTextShadowOffsetY] = useState(() => initialDraft?.textShadowOffsetY ?? 2);
   const [textShadowOffsetX, setTextShadowOffsetX] = useState(() => initialDraft?.textShadowOffsetX ?? 0);
+  const automaticFont = useRef(!initialDraft);
+  const detectBodyFont = (body: string) => {
+    if (!automaticFont.current || !['en', 'de', 'es', 'fr'].includes(language)) return;
+    const chinese = /\p{Script=Han}/u.test(body) && !/[ぁ-ヿ가-힣]/u.test(body);
+    setFontFamily(getDefaultFontForLanguage(chinese ? 'zh-CN' : language));
+  };
   const previousLanguageRef = useRef(language);
 
   useEffect(() => {
@@ -37,6 +44,7 @@ export function useTypographyConfig(language: Language, initialDraft?: TemplateT
   }, [language]);
 
   const applyTypographyTemplate = (template: TemplateTypographyConfig) => {
+    automaticFont.current = false;
     setFontFamily(template.fontFamily);
     setFontSize(template.fontSize);
     setFontWeight(getFontWeight(template.fontWeight));
@@ -72,7 +80,11 @@ export function useTypographyConfig(language: Language, initialDraft?: TemplateT
     textShadowBlur,
     textShadowOffsetY,
     textShadowOffsetX,
-    onFontFamilyChange: setFontFamily,
+    detectBodyFont,
+    onFontFamilyChange: (family) => {
+      automaticFont.current = false;
+      setFontFamily(family);
+    },
     onFontSizeChange: setFontSize,
     onFontWeightChange: setFontWeight,
     onTextColorChange: setTextColor,

@@ -237,7 +237,13 @@ describe('anonymous artwork sharing', () => {
     expect((await SELF.fetch(ORIGIN + publicJson.imageUrl)).status).toBe(404);
     const missingPage = await SELF.fetch(url);
     expect(missingPage.status).toBe(404);
-    expect(await missingPage.text()).toContain('noindex');
+    const unavailable = await missingPage.text();
+    expect(unavailable).toContain('noindex');
+    expect(unavailable).toContain('<div id="root">');
+    expect(unavailable).toContain('Artwork unavailable');
+    const head = await SELF.fetch(url, { method: 'HEAD' });
+    expect(head.status).toBe(404);
+    expect(await head.text()).toBe('');
     expect((await SELF.fetch(url)).headers.get('cache-control')).toBe('no-store');
 
     const row = await env.DB.prepare('SELECT revoked_at, title, author, delete_token_hash FROM shared_artworks WHERE id = ?')

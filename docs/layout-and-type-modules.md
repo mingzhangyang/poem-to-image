@@ -33,7 +33,9 @@ custom text. `textBoxGeometry.ts` converts normalized dimensions to layout
 pixels for both preview and Canvas and anchors the opposite edge to the
 actual reflowed size. Horizontal width wraps text; vertical height wraps
 columns at legal boundaries using both logical advance and painted ink extents.
-The cross-axis constraint reserves space, never compresses glyphs, and grows
+Without an explicit height, vertical poems wrap at the frame height. Automatically
+sized vertical poems scale uniformly when the full composition exceeds the frame.
+For manually sized boxes the cross-axis constraint reserves space and grows
 when indivisible content requires more room. Pointer reflow clamps the
 orthogonal center to the actual box bounds, or centers an oversized box on
 that axis when fitting is impossible. Double-click resets only the selected dimension; Alt+arrows

@@ -208,17 +208,20 @@ export function useEditorController(initial: EditorSessionInitialState) {
       isPoemAutofillMatching: poemAutofill.isMatching,
       onTitleChange: (value) => setPoem((prev) => ({ ...prev, title: value })),
       onAuthorChange: (value) => setPoem((prev) => ({ ...prev, author: value })),
-      onBodyChange: (value) => setPoem((prev) => ({ ...prev, body: value })),
+      onBodyChange: (value) => {
+        typography.detectBodyFont(value);
+        setPoem((prev) => ({ ...prev, body: value }));
+      },
       onSourceNoteChange: (value) => setPoem((prev) => ({ ...prev, sourceNote: value })),
       onApplyPoemAutofill: () => {
         const suggestion = poemAutofill.applySuggestionToPoem();
         if (!suggestion) return;
-        setPoem({
-          title: suggestion.title,
-          author: suggestion.author,
-          body: suggestion.body,
-          sourceNote: suggestion.sourceNote,
-        });
+        setPoem(prev => ({
+          ...prev,
+          title: prev.title.trim() ? prev.title : suggestion.title,
+          author: prev.author.trim() ? prev.author : suggestion.author,
+          sourceNote: prev.sourceNote.trim() ? prev.sourceNote : suggestion.sourceNote,
+        }));
       },
       onDismissPoemAutofill: poemAutofill.dismissSuggestion,
       onPoemStyleChange: (updates) => setPoemStyle((prev) => ({ ...prev, ...updates })),

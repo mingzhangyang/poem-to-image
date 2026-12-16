@@ -150,3 +150,28 @@
 		}
 	}
 }
+
+@media (max-width: 375px) {
+	.preview-toolbar {
+		left: 6px;
+		right: 6px;
+		gap: 4px;
+	}
+
+	.preview-toolbar .app-icon-button {
+		width: 30px;
+	}
+}
+
+@media (max-width: 1023px) {
+	body:has(#mobile-controls-drawer[data-show-preview]) .editor-stage {
+		padding-bottom: calc(50dvh + 12px);
+		padding-top: calc(12px + env(safe-area-inset-top));
+	}
+
+	/* Only the half-height Style and Typography panels keep the canvas in view;
+	   other panels leave the toolbar (Undo, Redo) in place under the scrim. */
+	body:has(#mobile-controls-drawer[data-show-preview]) .preview-toolbar {
+		visibility: hidden;
+	}
+}

@@ -99,7 +99,7 @@ test('postcard gallery artwork loads and the edited postcard survives reload and
   await expect.poll(() => page.evaluate(() => {
     const draft = JSON.parse(localStorage.getItem('inkpoem.editor-state.v1') || 'null');
     return [draft?.background?.backgroundImage, draft?.background?.backgroundSize];
-  })).toEqual([expected, 'stretch']);
+  })).toEqual([expected, 'cover']);
 
 
   if (isMobile) {
@@ -121,7 +121,7 @@ test('postcard gallery artwork loads and the edited postcard survives reload and
   })).toEqual(['', editedVerse, '', '']);
 
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect(page.locator('[data-export-layer="background"]').first()).toHaveCSS('background-size', '100% 100%');
+  await expect(page.locator('[data-export-layer="background"]').first()).toHaveCSS('background-size', 'cover');
   // The canvas poem layer, not the desktop Content panel's Body field.
   await expect(page.locator('div[aria-label="Body"]')).toContainText('A blue tide meets the page');
   await expect.poll(() => page.evaluate(() => {
@@ -131,7 +131,7 @@ test('postcard gallery artwork loads and the edited postcard survives reload and
   await expect.poll(() => page.evaluate(() => {
     const draft = JSON.parse(localStorage.getItem('inkpoem.editor-state.v1') || 'null');
     return [draft?.background?.backgroundImage, draft?.background?.backgroundSize];
-  })).toEqual([postcardBackground, 'stretch']);
+  })).toEqual([postcardBackground, 'cover']);
 
   await page.getByRole('button', { name: isMobile ? 'Works' : 'Export & Share', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: isMobile ? 'Works' : 'Export & Share' });

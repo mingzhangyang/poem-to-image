@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { findBestPoemMatch, isAppliedPoemSuggestion, type PoemMatcherRequestMessage, type PoemMatcherResponseMessage } from '../poemLibrary';
+import { findBestPoemMatch, hasMissingPoemMetadata, type PoemMatcherRequestMessage, type PoemMatcherResponseMessage } from '../poemLibrary';
 import type { PoemAutofillSuggestion, PoemContentData } from '../types';
 import type { Language } from '../translations';
 
@@ -109,7 +109,7 @@ export function usePoemAutofill({ poem, language }: UsePoemAutofillParams): UseP
   // Derived rather than cleared, so a match the poem already reflects comes
   // back as soon as an edit (say, clearing the author) makes it useful again.
   const visibleSuggestion = suggestion
-    && !isAppliedPoemSuggestion(poem, suggestion)
+    && hasMissingPoemMetadata(poem, suggestion)
     && getSuggestionKey(suggestion) !== dismissedSuggestionKey
     ? suggestion
     : null;

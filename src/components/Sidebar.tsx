@@ -79,6 +79,7 @@ export function Sidebar({
   const [activeMobilePanel, setActiveMobilePanel] = useState<MobilePanel | null>(null);
   const [isDesktop, setIsDesktop] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
   const templateSession = useTemplatePanelSession();
+  const showPreview = activeMobilePanel === 'typography' || activeMobilePanel === 'style';
   const isMobileControlsOpen = activeMobilePanel !== null;
   const mobileDialogRef = useRef<HTMLElement>(null);
   const closeMobilePanel = useCallback(() => setActiveMobilePanel(null), []);
@@ -235,14 +236,6 @@ export function Sidebar({
     if (activeMobilePanel === 'work') {
       return (
         <div className="app-sidebar-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          <section className="work-mobile-section px-4 pt-4 sm:px-6" aria-labelledby="current-work-heading">
-            <h4 id="current-work-heading" className="text-sm font-semibold text-(--app-ink)">{t('currentWork')}</h4>
-            <div ref={workActionsRef} className="work-mobile-actions" />
-            <EditorRouteLink to="/library" canLeaveEditor={canLeaveEditor}
-              className="work-mobile-library app-icon-button">
-              {t('myWorks')}
-            </EditorRouteLink>
-          </section>
           <SidebarFooter
             t={t}
             canvasWidth={canvasWidth}
@@ -265,6 +258,14 @@ export function Sidebar({
             title={t('exportAndShare')}
             surface="work"
           />
+          <section className="work-mobile-section px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-6" aria-labelledby="current-work-heading">
+            <h4 id="current-work-heading" className="text-sm font-semibold text-(--app-ink)">{t('currentWork')}</h4>
+            <div ref={workActionsRef} className="work-mobile-actions" />
+            <EditorRouteLink to="/library" canLeaveEditor={canLeaveEditor}
+              className="work-mobile-library app-icon-button">
+              {t('myWorks')}
+            </EditorRouteLink>
+          </section>
         </div>
       );
     }
@@ -335,7 +336,7 @@ export function Sidebar({
               className="app-scrim lg:hidden fixed inset-0 z-30"
               onClick={closeMobilePanel}
               initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
+              animate={{ opacity: showPreview ? 0.12 : 1 }}
               exit={{ opacity: 0 }}
               aria-label={t('closeControls')}
             />
@@ -343,7 +344,10 @@ export function Sidebar({
             <motion.aside
               ref={mobileDialogRef}
               id="mobile-controls-drawer"
-              className="app-drawer lg:hidden fixed inset-x-0 bottom-0 z-40 max-h-[85dvh] overflow-hidden flex flex-col"
+              data-show-preview={showPreview || undefined}
+              className={`app-drawer lg:hidden fixed inset-x-0 bottom-0 z-40 overflow-hidden flex flex-col ${
+                showPreview ? 'max-h-[50dvh]' : 'max-h-[85dvh]'
+              }`}
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}

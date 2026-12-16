@@ -274,7 +274,7 @@ export function CloudProjectDialog({
     // changed works; the mobile drawer has room for the more specific copy.
     const buttonLabel = !mobile && label === copy.update ? labels.save : label;
     return <button type="button" onClick={onClick} disabled={busy || clean || !authLoaded || Boolean(initialProject)}
-      className={mobile ? `work-mobile-save ${clean ? 'app-button-secondary is-saved' : 'app-button-primary'}` : `work-action work-action-save app-icon-button${clean ? ' is-saved' : ''}`}
+      className={mobile ? `work-mobile-save app-button-secondary${clean ? ' is-saved' : ''}` : `work-action work-action-save app-icon-button${clean ? ' is-saved' : ''}`}
       aria-label={buttonLabel}>
       <span className="work-save-icon" aria-hidden="true">
         {saving ? <Loader2 size={15} className="animate-spin" /> : clean ? <Check size={15} /> : null}
