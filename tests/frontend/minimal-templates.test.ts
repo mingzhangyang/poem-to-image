@@ -17,7 +17,8 @@ function luminance(hex: string): number {
 }
 
 test('new minimal templates have editable, readable backgrounds and localized names', async () => {
-  const minimal = groupGalleryTemplates(editorTemplates)[0];
+  const minimal = groupGalleryTemplates(editorTemplates).find((group) => group.key === 'templateCategoryMinimal');
+  assert.ok(minimal);
   const additions = minimal.items.filter(({ id }) => id.startsWith('minimal-'));
   assert.equal(additions.length, 7);
   assert.deepEqual(new Set(additions.map(({ background }) => background.paperId).filter(Boolean)),

@@ -1,6 +1,6 @@
 # Template gallery navigation
 
-The gallery's broad navigation categories are configured in `src/templates/gallery.ts`. They are separate from the existing `seriesKey`: the original series remains searchable but is no longer overlaid on the background image. The card retains its accessible name, title and selected-state indicator. Template IDs, definitions and saved drafts do not change when a template is recategorized.
+The gallery's broad navigation categories are configured in `src/templates/gallery.ts`, with curated illustrated subjects (Chinese Landscapes, Flowers & Birds, Manuscripts & Art) presented before minimal paper materials. Categories are separate from the existing `seriesKey`: the original series remains searchable without being overlaid on the background image. Each gallery card frames its thumbnail with a fine `--app-line` border (so light papers stay legible on the cream surface), displays a single-line localized title below the artwork, and retains its accessible name, `title` attribute, and selected-state indicator. Template IDs, definitions and saved drafts do not change when a template is recategorized.
 
 Postcards are one navigation category (three SVG and four premium WebP designs). Their original series metadata remains distinct for search.
 

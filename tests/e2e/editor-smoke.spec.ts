@@ -57,21 +57,25 @@ test('uses thumbnails until an image template is applied', async ({ page }) => {
   });
 
   await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => originalRequests).toEqual(['/template-backgrounds/song-floral.webp']);
   await openPanel(page, 'Templates');
 
   await page.getByRole('button', { name: /^Browse all backgrounds \(/ }).click();
   const library = page.getByRole('dialog', { name: 'Built-in backgrounds' });
   await expect(library).toBeVisible();
   await expect.poll(() => previewRequests.length).toBeGreaterThan(0);
-  expect(originalRequests).toEqual([]);
+  expect(originalRequests).toEqual(['/template-backgrounds/song-floral.webp']);
 
   const fullBackgroundRequest = page.waitForRequest((request) =>
-    new URL(request.url()).pathname === '/template-backgrounds/song-floral.webp',
+    new URL(request.url()).pathname === '/template-backgrounds/blue-green-landscape.webp',
   );
-  await library.getByRole('button', { name: /Song Floral/ }).click();
+  await library.getByRole('button', { name: /Blue-Green Mountains/ }).click();
   await fullBackgroundRequest;
 
-  expect(originalRequests).toEqual(['/template-backgrounds/song-floral.webp']);
+  expect(originalRequests).toEqual([
+    '/template-backgrounds/song-floral.webp',
+    '/template-backgrounds/blue-green-landscape.webp',
+  ]);
 });
 
 test('keeps drawer controls and a readable canvas at the tablet breakpoint', async ({ page }) => {
@@ -329,7 +333,7 @@ test('preserves a customized template font and solid background after reload', a
   await openPanel(page, 'Templates');
   await page.getByRole('button', { name: /^Browse all backgrounds \(/ }).click();
   const library = page.getByRole('dialog', { name: 'Built-in backgrounds' });
-  await library.getByRole('button', { name: /Song Floral/ }).click();
+  await library.getByRole('button', { name: /Blue-Green Mountains/ }).click();
 
   await openPanel(page, 'Background');
   const backgroundSection = panelSummary(page, 'Background');

@@ -84,32 +84,32 @@ test('a background selection undoes and redoes before the history debounce', asy
   // Freeze the 800ms debounce; polling cannot mask missing immediate-Undo support.
   // Native DOM click avoids Playwright actionability's animation-frame wait while paused.
   await page.clock.pauseAt(Date.now() + 5_000);
-  await library.getByRole('button', { name: /Song Floral/ }).evaluate((element) => (element as HTMLButtonElement).click());
+  await library.getByRole('button', { name: /Modern Minimal/ }).evaluate((element) => (element as HTMLButtonElement).click());
   // Applying a template shows the Templates panel; switch to Background
   // with a native click as well, since the clock is paused.
   await page.getByRole('tab', { name: 'Custom background', exact: true }).evaluate((element) => (element as HTMLButtonElement).click());
   const summary = panelSummary(page, 'Background');
-  await expect(summary).toContainText('Built-in backgrounds');
+  await expect(summary).toContainText('Gradient');
 
   // The pending scene is undoable immediately, even before the 800ms timer
   // would normally enable the button. One action restores all template fields.
   const undo = page.getByRole('button', { name: 'Undo' });
   await expect(undo).toBeEnabled();
   await undo.evaluate((element) => (element as HTMLButtonElement).click());
-  await expect(summary).toContainText('Solid');
+  await expect(summary).toContainText('Built-in backgrounds');
 
   const redo = page.getByRole('button', { name: 'Redo' });
   await expect(redo).toBeEnabled();
   await redo.evaluate((element) => (element as HTMLButtonElement).click());
-  await expect(summary).toContainText('Built-in backgrounds');
+  await expect(summary).toContainText('Gradient');
   await page.clock.resume();
   await expect.poll(() => page.evaluate(() => {
     const raw = localStorage.getItem('inkpoem.editor-state.v1');
     return raw ? JSON.parse(raw).background.backgroundType : null;
-  })).toBe('image');
+  })).toBe('gradient');
 
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect(panelSummary(page, 'Background')).toContainText('Built-in backgrounds');
+  await expect(panelSummary(page, 'Background')).toContainText('Gradient');
 });
 
 test('rapid undo of a preset restores its identity and dimensions in saved document', async ({ page }) => {
@@ -146,23 +146,25 @@ test('consecutive built-in background selections each have their own undo bounda
   await openPanel(page, 'Templates');
   const panel = page.getByRole('region', { name: 'Built-in backgrounds', exact: true });
   const song = panel.getByRole('button', { name: /Song Floral/ });
+  const graceful = panel.getByRole('button', { name: /Graceful Whitespace/ });
   const modern = panel.getByRole('button', { name: /Modern Minimal/ });
+  await expect(song).toHaveAttribute('aria-pressed', 'true');
   await page.clock.pauseAt(Date.now() + 5_000);
   const click = async (locator: ReturnType<typeof page.getByRole>) => {
     await locator.evaluate(element => (element as HTMLButtonElement).click());
   };
-  await click(song);
-  await expect(song).toHaveAttribute('aria-pressed', 'true');
+  await click(graceful);
+  await expect(graceful).toHaveAttribute('aria-pressed', 'true');
   await click(modern);
   await expect(modern).toHaveAttribute('aria-pressed', 'true');
   const undo = page.getByRole('button', { name: 'Undo' });
   const redo = page.getByRole('button', { name: 'Redo' });
   await click(undo);
-  await expect(song).toHaveAttribute('aria-pressed', 'true');
+  await expect(graceful).toHaveAttribute('aria-pressed', 'true');
   await click(undo);
-  await expect(panel.locator('button[aria-pressed="true"]')).toHaveCount(0);
-  await click(redo);
   await expect(song).toHaveAttribute('aria-pressed', 'true');
+  await click(redo);
+  await expect(graceful).toHaveAttribute('aria-pressed', 'true');
   await click(redo);
   await expect(modern).toHaveAttribute('aria-pressed', 'true');
   await page.clock.resume();

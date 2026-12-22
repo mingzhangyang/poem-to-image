@@ -12,8 +12,12 @@ test('every featured template belongs to exactly one navigable category', async 
 
   const groups = groupGalleryTemplates(editorTemplates);
   assert.equal(groups.length, TEMPLATE_GALLERY_CATEGORIES.length);
-  assert.equal(groups[0].key, 'templateCategoryMinimal');
-  assert.deepEqual(groups[0].items.slice(0, 2).map(({ id }) => id), ['graceful-whitespace', 'modern-minimal']);
+  assert.equal(groups[0].key, 'templateCategoryChineseScenes');
+  assert.equal(groups[1].key, 'templateCategoryBotanical');
+  const minimal = groups.find(({ key }) => key === 'templateCategoryMinimal');
+  assert.ok(minimal);
+  assert.equal(groups.at(-1)?.key, 'templateCategoryMinimal');
+  assert.deepEqual(minimal.items.slice(0, 2).map(({ id }) => id), ['graceful-whitespace', 'modern-minimal']);
   assert.ok(groups.every(({ items }) => items.length > 0));
   assert.equal(groups.flatMap(({ items }) => items).length, editorTemplates.length);
   const postcards = groups.find(({ key }) => key === 'templateCategoryPostcards');

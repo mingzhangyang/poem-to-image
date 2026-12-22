@@ -51,7 +51,10 @@ function BackgroundThumbnail({ template, className }: { template: BuiltInTemplat
   const src = template.background.backgroundType === 'image' ? template.previewImage : undefined;
   const style = getTemplatePreviewStyle(template);
   return (
-    <div className={`overflow-hidden ${className}`} style={src && !failed ? undefined : style}>
+    <div
+      className={`overflow-hidden border border-(--app-line) bg-(--app-surface) ${className}`}
+      style={src && !failed ? undefined : style}
+    >
       {src && !failed && <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className="block h-full w-full object-contain" />}
     </div>
   );
@@ -67,20 +70,29 @@ function BuiltInTemplateCard({ t, template, isActive, onApply, variant = 'compac
         aria-pressed={isActive}
         aria-label={t(template.nameKey)}
         title={t(template.nameKey)}
-        className={`group relative aspect-[3/4] w-full overflow-hidden border-0 bg-transparent text-left transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--app-accent-700) ${
-          isActive
-            ? 'outline outline-1 outline-offset-2 outline-(--app-accent-300)'
-            : 'hover:outline hover:outline-1 hover:outline-offset-2 hover:outline-(--app-accent-200)'
-        }`}
+        className="group flex w-full min-w-0 flex-col border-0 bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--app-accent-700)"
       >
         <div
           data-testid={template.id === 'graceful-whitespace' ? 'graceful-gallery-artwork' : 'template-gallery-artwork'}
-          className="absolute inset-0 overflow-hidden"
+          className={`relative aspect-[2/3] w-full overflow-hidden rounded-lg transition-all ${
+            isActive
+              ? 'ring-2 ring-(--app-brand) ring-offset-2 ring-offset-(--app-surface-strong)'
+              : 'group-hover:ring-1 group-hover:ring-(--app-accent-300) group-hover:ring-offset-2 group-hover:ring-offset-(--app-surface-strong)'
+          }`}
         >
-          <BackgroundThumbnail template={template} className="absolute inset-0" />
+          <BackgroundThumbnail template={template} className="absolute inset-0 rounded-lg" />
 
-          {isActive && <span className="absolute right-2 top-2 max-w-[45%] truncate rounded-full bg-(--app-accent-700) px-2 py-1 text-[10px] font-semibold text-white sm:right-3 sm:top-3" title={t('backgroundPresetApplied')}>{t('backgroundPresetApplied')}</span>}
+          {isActive && <span className="absolute right-2 top-2 max-w-[60%] truncate rounded-full bg-(--app-accent-700) px-2 py-1 text-[10px] font-semibold text-white sm:right-3 sm:top-3" title={t('backgroundPresetApplied')}>{t('backgroundPresetApplied')}</span>}
         </div>
+        <span
+          aria-hidden="true"
+          data-testid="template-gallery-label"
+          className={`mt-2 block w-full truncate px-0.5 text-xs leading-5 ${
+            isActive ? 'font-semibold text-(--app-accent-800)' : 'font-medium text-(--app-ink)'
+          }`}
+        >
+          {t(template.nameKey)}
+        </span>
       </button>
     );
   }
@@ -99,7 +111,7 @@ function BuiltInTemplateCard({ t, template, isActive, onApply, variant = 'compac
     >
       <BackgroundThumbnail
         template={template}
-        className="h-auto w-20 shrink-0"
+        className="aspect-[2/3] w-16 shrink-0 self-center rounded-lg"
       />
       <div className="flex min-w-0 flex-1 flex-col justify-between gap-2 py-0.5">
         <div className="min-w-0">
@@ -204,7 +216,7 @@ export function TemplatesPanel({ t, templates, background, session }: TemplatesP
               </button>
             </div>
 
-            <div className="grid gap-3">
+            <div className="grid gap-3" data-testid="compact-template-grid">
               {previewBuiltIns.map((template) => (
                 <BuiltInTemplateCard
                   key={template.id}
@@ -311,9 +323,9 @@ export function TemplatesPanel({ t, templates, background, session }: TemplatesP
                     <div key={group.key} className="space-y-3">
                       <div className="flex items-center justify-between">
                         <h3 className="text-xs font-semibold text-(--app-accent-600) uppercase tracking-wide">{t(group.key)}</h3>
-                        <span className="text-[10px] text-[rgba(34,48,52,0.4)]">{group.items.length}</span>
+                        <span className="text-xs font-medium text-(--app-muted)">{group.items.length}</span>
                       </div>
-                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(210px,1fr))]">
+                      <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(210px,1fr))] sm:gap-x-4 sm:gap-y-6">
                         {group.items.map((template) => (
                           <BuiltInTemplateCard
                             key={template.id}

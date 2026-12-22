@@ -52,15 +52,18 @@ export function useEditorSession(
   const { getToken, isLoaded, isSignedIn, userId } = useAppAuth();
 
   const { language, initialLanguageRef, t, changeLanguage } = useAppLanguage();
+  const [initialDocument] = useState<LocalEditorDraftState | EditorDocument>(
+    () => initialState ?? createDefaultEditorDocument(initialLanguageRef.current),
+  );
 
-  const [poem, setPoem] = useState(() => initialState?.poem ?? DEFAULT_POEMS[initialLanguageRef.current]);
-  const [poemStyle, setPoemStyle] = useState(() => normalizePoemLayerStyle(initialState?.poemStyle));
+  const [poem, setPoem] = useState(() => initialDocument.poem);
+  const [poemStyle, setPoemStyle] = useState(() => normalizePoemLayerStyle(initialDocument.poemStyle));
   const poemAutofill = usePoemAutofill({ poem, language });
 
-  const [canvasWidth, setCanvasWidthState] = useState(() => normalizeCanvasSize(initialState?.canvasWidth, 1080));
-  const [canvasHeight, setCanvasHeightState] = useState(() => normalizeCanvasSize(initialState?.canvasHeight, 1350));
+  const [canvasWidth, setCanvasWidthState] = useState(() => normalizeCanvasSize(initialDocument.canvasWidth, 1080));
+  const [canvasHeight, setCanvasHeightState] = useState(() => normalizeCanvasSize(initialDocument.canvasHeight, 1350));
   const [presetSize, setPresetSize] = useState(() => {
-    const savedPresetId = initialState?.presetSize ?? DEFAULT_CANVAS_PRESET_ID;
+    const savedPresetId = initialDocument.presetSize ?? DEFAULT_CANVAS_PRESET_ID;
     const savedPreset = getCanvasSizePresetById(savedPresetId);
     // Legacy selectors persist their dimensions as a ratio ID (e.g. 1080x1350).
     // Accept those IDs only when their recorded dimensions still match.
@@ -92,7 +95,7 @@ export function useEditorSession(
     [changeLanguage],
   );
 
-  const typography = useTypographyConfig(language, initialState?.typography);
+  const typography = useTypographyConfig(language, initialDocument.typography, !initialState);
   const decorations = useDecorationsConfig({
     language,
     t,
@@ -100,7 +103,7 @@ export function useEditorSession(
     textColor: typography.textColor,
     writingMode: typography.writingMode,
     onCustomTextAdded: () => showPanel('elements'),
-    initialDraft: initialState?.decorations,
+    initialDraft: initialDocument.decorations,
   });
   const background = useBackgroundConfig({
     text: getPlainPoemText(poem),
@@ -117,7 +120,7 @@ export function useEditorSession(
     getToken,
     accountId: isSignedIn ? userId : null,
     onBalanceChange: refetchBalance,
-    initialDraft: initialState?.background,
+    initialDraft: initialDocument.background,
   });
   // Commands are the only multi-field edit boundary; one canonical snapshot
   // then feeds history, persistence, reusable templates and export.

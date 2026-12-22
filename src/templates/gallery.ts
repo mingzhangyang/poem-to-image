@@ -13,13 +13,6 @@ export interface TemplateGalleryCategory {
 // Keep every featured template in exactly one category; its id and series stay
 // unchanged so existing drafts and the more specific series badges still work.
 export const TEMPLATE_GALLERY_CATEGORIES: readonly TemplateGalleryCategory[] = [
-  { key: 'templateCategoryMinimal', ids: [
-    'graceful-whitespace', 'modern-minimal', 'minimal-rice-paper', 'minimal-parchment',
-    'minimal-mist-cotton', 'minimal-grid-paper', 'minimal-dot-paper', 'minimal-writing-paper',
-    'minimal-dawn-gradient',
-    'kraft-fiber', 'linen-fabric', 'ink-dyed-paper', 'bamboo-fiber',
-    'vermilion-paper', 'gold-fleck-paper', 'ivory-silk', 'ivory-fiber', 'green-lined-paper', 'golden-silk',
-  ] },
   { key: 'templateCategoryChineseScenes', ids: [
     'blue-green-landscape', 'lone-fisherman', 'tower-reaching-stars', 'chrysanthemum-south-mountain',
     'great-river-east', 'willow-breeze', 'grassland-breeze', 'pine-snow', 'sunset-afterglow',
@@ -47,11 +40,18 @@ export const TEMPLATE_GALLERY_CATEGORIES: readonly TemplateGalleryCategory[] = [
     'daffodil-lake', 'autumn-forked-path', 'dover-beach', 'scottish-moor',
     'coastal-lighthouse', 'provence-fields', 'new-england-autumn',
   ] },
+  { key: 'templateCategoryNight', ids: ['midnight-star-chart', 'milky-way', 'midnight-tyger'] },
   { key: 'templateCategoryFaith', ids: [
     'cross-at-dawn', 'good-shepherd', 'dove-and-olive', 'bethlehem-star',
     'vine-and-branches', 'resurrection-morning',
   ] },
-  { key: 'templateCategoryNight', ids: ['midnight-star-chart', 'milky-way', 'midnight-tyger'] },
+  { key: 'templateCategoryMinimal', ids: [
+    'graceful-whitespace', 'modern-minimal', 'minimal-rice-paper', 'minimal-parchment',
+    'minimal-mist-cotton', 'minimal-grid-paper', 'minimal-dot-paper', 'minimal-writing-paper',
+    'minimal-dawn-gradient',
+    'kraft-fiber', 'linen-fabric', 'ink-dyed-paper', 'bamboo-fiber',
+    'vermilion-paper', 'gold-fleck-paper', 'ivory-silk', 'ivory-fiber', 'green-lined-paper', 'golden-silk',
+  ] },
 ];
 
 export interface TemplateGalleryGroup {

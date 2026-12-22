@@ -55,7 +55,7 @@ test('new material backgrounds are distinct image-backed options in the minimal 
 
 test('compact recommendations retain four distinct featured backgrounds', () => {
   assert.deepEqual(uniqueBackgroundTemplates(editorTemplates).slice(0, 4).map(({ id }) => id), [
-    'graceful-whitespace', 'modern-minimal', 'song-floral', 'illuminated-manuscript',
+    'song-floral', 'graceful-whitespace', 'modern-minimal', 'illuminated-manuscript',
   ]);
 });
 

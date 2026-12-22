@@ -3,7 +3,8 @@ import test from 'node:test';
 import { DEFAULT_POEM_STYLE } from '../../src/poemStyle';
 import type { EditorDraftState, LocalEditorDraftState } from '../../src/editorDraft/format';
 import { checkCurrentDraftWorkDeletion, draftTargetForAccount, readDraftWorkBinding, type DraftWorkBinding, type DraftDeletionMarker } from '../../src/editorDraft/workBinding';
-import { createDefaultEditorDocument } from '../../src/editor/defaultDocument';
+import { createDefaultEditorDocument, DEFAULT_SHOWCASE_BACKGROUND_IMAGE } from '../../src/editor/defaultDocument';
+import { isStampSupportedForEditor } from '../../src/stampDefaults';
 import { workCopy } from '../../src/cloudProjects/workCopy';
 import { isDraftState } from '../../src/editorDraft/validation';
 import { releaseDraftObjectUrls } from '../../src/editorDraft/assetRegistry';
@@ -233,10 +234,16 @@ test('blank new work is a valid independent default document in every supported 
     assert.deepEqual(fresh.poem, { title: '', author: '', body: '', sourceNote: '' });
     assert.equal(fresh.canvasWidth, 1080);
     assert.equal(fresh.background.backgroundImage, null);
+    assert.equal(fresh.decorations.showStamp, false);
     assert.deepEqual(fresh.decorations.logos, []);
     assert.deepEqual(fresh.decorations.customTexts, []);
     assert.deepEqual(fresh.decorations.signatures, []);
-    assert.ok(createDefaultEditorDocument(language).poem.body.length > 0);
+    const showcase = createDefaultEditorDocument(language);
+    assert.ok(isDraftState(showcase));
+    assert.ok(showcase.poem.body.length > 0);
+    assert.equal(showcase.background.backgroundType, 'image');
+    assert.equal(showcase.background.backgroundImage, DEFAULT_SHOWCASE_BACKGROUND_IMAGE);
+    assert.equal(showcase.decorations.showStamp, isStampSupportedForEditor(language));
     assert.ok(workCopy[language].save && workCopy[language].saveAndNew && workCopy[language].discard);
   }
 });
