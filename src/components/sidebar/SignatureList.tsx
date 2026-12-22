@@ -20,12 +20,11 @@ export function SignatureList({ t, decorations }: SignatureListProps) {
           <div className="flex items-center gap-2">
             <input
               type="text"
-              defaultValue={sig.text}
-              key={sig.id + '-text'}
+              value={sig.text}
+              onChange={(e) => decorations.onSignatureChange(sig.id, { text: e.target.value })}
               aria-label={t('signatureText')}
               autoComplete="off"
               enterKeyHint="done"
-              onBlur={(e) => decorations.onSignatureChange(sig.id, { text: e.target.value })}
               onKeyDown={(e) => { const input = e.currentTarget; handleTemplateNameKey(e, () => input.blur(), () => {}); }}
               className="app-input flex-1 p-1.5 text-sm"
               placeholder={t('signatureText')}
@@ -155,7 +154,7 @@ export function SignatureList({ t, decorations }: SignatureListProps) {
             <span className="text-xs text-(--app-accent-500) w-8 text-right">{Math.round(sig.opacity * 100)}%</span>
           </div>
 
-          <p className="text-[11px] font-medium rounded-full bg-[rgba(20, 169, 155,0.1)] px-2 py-1 text-[rgba(20, 169, 155,0.9)] text-center">
+          <p className="text-[11px] font-medium rounded-full bg-(--app-accent-50) px-2 py-1 text-(--app-accent-700) text-center">
             {t('dragSignatureHint')}
           </p>
         </div>

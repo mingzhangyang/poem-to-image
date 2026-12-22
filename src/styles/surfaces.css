@@ -116,6 +116,68 @@
 	box-shadow: var(--app-shadow-floating);
 }
 
+/* Bottom toast stack: clears the desktop top toolbar and sits above the mobile dock. */
+.app-toast-region {
+	position: fixed;
+	inset: auto auto calc(5.75rem + env(safe-area-inset-bottom)) 50%;
+	transform: translateX(-50%);
+	z-index: 200;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.5rem;
+	margin: 0;
+	border: 0;
+	padding: 0;
+	width: min(calc(100vw - 2rem), 26rem);
+	background: transparent;
+	overflow: visible;
+	pointer-events: none;
+}
+
+.app-toast-region[popover]:not(:popover-open) {
+	display: none;
+}
+
+@media (min-width: 64rem) {
+	.app-toast-region {
+		bottom: 1.5rem;
+	}
+}
+
+.app-toast {
+	border-radius: var(--app-radius-card);
+	border: 1px solid rgb(255 253 248 / 18%);
+	color: var(--app-surface-strong);
+	box-shadow: var(--app-shadow-floating);
+}
+
+/* Both backgrounds exceed WCAG AAA contrast against --app-surface-strong (#fffdf8). */
+.app-toast-success {
+	background: var(--app-accent-900);
+}
+
+.app-toast-error {
+	background: #8f281e;
+}
+
+.app-toast-close {
+	color: var(--app-surface-strong);
+	border-radius: var(--app-radius-pill);
+	transition: background-color var(--app-control-duration) var(--app-control-ease);
+}
+
+.app-toast-close:focus-visible {
+	outline: 2px solid var(--app-surface-strong);
+	outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+	.app-toast-close:hover {
+		background: rgb(255 253 248 / 16%);
+	}
+}
+
 .app-dialog {
 	background: var(--app-surface-strong);
 	border: 1px solid var(--app-line);
@@ -178,7 +240,8 @@
 		outline-color: HighlightText;
 	}
 
-	.app-tooltip {
+	.app-tooltip,
+	.app-toast {
 		border: 1px solid CanvasText;
 	}
 }

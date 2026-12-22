@@ -257,3 +257,45 @@ test('mobile preview toolbars sit on matching safe-area margins', () => {
   }
   assert.ok(!classes.has('flex-wrap'), 'the controls must not create a second toolbar row');
 });
+
+test('Tailwind arbitrary rgba classes do not contain spaces that prevent compilation', () => {
+  const files = [
+    'src/components/preview/PoemBox.tsx',
+    'src/components/preview/CustomTextItems.tsx',
+    'src/components/preview/LogoOverlay.tsx',
+    'src/components/preview/SignatureOverlay.tsx',
+    'src/components/preview/StampOverlay.tsx',
+    'src/components/sidebar/SealInkControls.tsx',
+    'src/components/sidebar/SignatureList.tsx',
+  ];
+  for (const file of files) {
+    const content = readRepoFile(file);
+    assert.doesNotMatch(content, /\[rgba\([^)]*\s[^)]*\)\]/, `${file} must not put spaces inside Tailwind rgba(...) arbitrary values`);
+  }
+});
+
+test('export modal allows backdrop clicks and signature input is controlled', () => {
+  const exportDialog = readRepoFile('src/components/preview/PreviewExportDialog.tsx');
+  assert.match(exportDialog, /pointer-events-none[^"]*z-40/);
+  assert.match(exportDialog, /app-dialog pointer-events-auto/);
+
+  const signatureList = readRepoFile('src/components/sidebar/SignatureList.tsx');
+  assert.match(signatureList, /value=\{sig\.text\}/);
+  assert.match(signatureList, /onChange=\{\(e\) => decorations\.onSignatureChange\(sig\.id, \{ text: e\.target\.value \}\)\}/);
+  assert.equal(signatureList.includes('defaultValue={sig.text}'), false);
+});
+
+test('toast provider uses motion/react, shared high-contrast surfaces, and all locales', () => {
+  const toast = readRepoFile('src/components/ToastProvider.tsx');
+  assert.match(toast, /from 'motion\/react'/);
+  assert.equal(toast.includes('framer-motion'), false);
+  assert.doesNotMatch(toast, /\bbg-(?:red|green)-500\b/);
+  assert.match(toast, /app-toast-region/);
+  assert.match(toast, /app-toast-success/);
+  assert.match(toast, /app-toast-error/);
+
+  const copy = readRepoFile('src/components/toastCopy.ts');
+  for (const locale of ['en', 'zh-CN', 'zh-TW', 'ja', 'ko', 'es', 'fr', 'de']) {
+    assert.match(copy, new RegExp(`['"]?${locale}['"]?:\\s*\\{`), `toastCopy must cover ${locale}`);
+  }
+});

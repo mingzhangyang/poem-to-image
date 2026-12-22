@@ -321,6 +321,9 @@ for (const compact of [false, true]) {
     if (compact) await page.setViewportSize({ width: 320, height: 700 });
     await page.goto('/library', { waitUntil: 'domcontentloaded' });
     const main = page.getByRole('main');
+    const libraryHeading = main.getByRole('heading', { name: 'My artworks', level: 1, exact: true });
+    await expect(libraryHeading).toBeVisible();
+    await expect(libraryHeading).toHaveCSS('outline-style', 'none');
     const item = main.locator('[data-library-artwork="' + id + '"]');
     await expect(item).toBeVisible();
     await expect(main.getByText('Loaded 1 artworks', { exact: true })).toBeVisible();
@@ -343,6 +346,7 @@ for (const compact of [false, true]) {
     const detail = main.getByRole('article');
     const heading = detail.getByRole('heading', { name: title, exact: true });
     await expect(heading).toBeVisible();
+    await expect(heading).toHaveCSS('outline-style', 'none');
     await expect(heading).toHaveCSS('font-family', /Cormorant Garamond/);
     const image = detail.getByRole('img', { name: title, exact: true });
     await expect(image).toBeVisible();

@@ -74,14 +74,14 @@ export function PreviewExportDialog({
             />
 
             <motion.div
-              className="hidden lg:flex fixed inset-0 z-40 items-center justify-center p-6"
+              className="pointer-events-none hidden lg:flex fixed inset-0 z-40 items-center justify-center p-6"
               initial={{ opacity: 0, y: reduceMotion ? 0 : 12 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: reduceMotion ? 0 : 12 }}
             >
               <div
                 ref={exportDialogRef}
-                className="app-dialog w-full max-w-md overflow-hidden"
+                className="app-dialog pointer-events-auto w-full max-w-md overflow-hidden"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="export-dialog-title"

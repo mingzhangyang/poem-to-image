@@ -261,7 +261,7 @@ const DraggableCustomTextItem: FC<DraggableCustomTextItemProps> = ({
         onFocus={() => onCustomTextSelect(customText.id)}
         tabIndex={0}
         aria-label={ariaLabel}
-        className="pointer-events-auto relative cursor-move touch-none select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(20, 169, 155,0.45)]"
+        className="pointer-events-auto relative cursor-move touch-none select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--app-focus-color) focus-visible:ring-2 focus-visible:ring-[rgba(12,114,107,0.45)]"
       >
         {(isSelected || isDragging || isResizing) ? (
           <div
