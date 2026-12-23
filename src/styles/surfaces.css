@@ -158,7 +158,7 @@
 }
 
 .app-toast-error {
-	background: #8f281e;
+	background: var(--app-toast-error);
 }
 
 .app-toast-close {

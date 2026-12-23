@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { parseProjectBundle } from '../../src/cloudProjectBundle';
-import { openWork } from './helpers/sidebarNavigation';
+import { openPanel, openWork } from './helpers/sidebarNavigation';
+import { readDraft } from './helpers/readDraft';
 
 const languages = ['en', 'zh-CN', 'zh-TW', 'de', 'fr', 'es', 'ja', 'ko'] as const;
 test.setTimeout(60_000);
@@ -278,4 +279,38 @@ test('a dialog above the mobile drawer retains keyboard control', async ({ page 
   await drawer.getByRole('button', { name: 'Close controls' }).focus();
   await page.keyboard.press('Escape');
   await expect(drawer).toBeHidden();
+});
+
+test('first-visit language switch from Latin to CJK keeps the showcase pristine', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium-desktop', 'Uses desktop work actions');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await prepare(page, 'en');
+  await openPanel(page, 'Settings');
+  await page.getByRole('button', { name: '简体中文', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+  await expect.poll(async () => ((await readDraft(page))?.scene.decorations as { showStamp?: boolean } | undefined)?.showStamp).toBe(true);
+
+  // Starting a new work immediately after switching languages on an untouched showcase
+  // must clear directly without prompting about unsaved changes.
+  await page.getByRole('button', { name: '新建', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: '开始新作品？' })).toHaveCount(0);
+  await openPanel(page, '内容');
+  await expect(page.getByRole('textbox', { name: '标题', exact: true })).toHaveValue('');
+  await expect(page.getByRole('textbox', { name: '正文', exact: true })).toHaveValue('');
+});
+
+test('first-visit language switch from CJK to Latin keeps the showcase pristine', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium-desktop', 'Uses desktop work actions');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await prepare(page, 'zh-CN');
+  await openPanel(page, '设置');
+  await page.getByRole('button', { name: 'English', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect.poll(async () => ((await readDraft(page))?.scene.decorations as { showStamp?: boolean } | undefined)?.showStamp).toBe(false);
+
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Start a new work?' })).toHaveCount(0);
+  await openPanel(page, 'Content');
+  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('');
+  await expect(page.getByRole('textbox', { name: 'Body', exact: true })).toHaveValue('');
 });

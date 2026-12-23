@@ -156,6 +156,9 @@ test('glyph sliders clear the precise style selection after application', async 
   await page.getByRole('checkbox', { name: '显示印章' }).check();
   const card = page.getByRole('button', { name: '斋馆印', exact: true });
   const header = page.getByRole('button', { name: /^中国印章样式库/ });
+  const headerBox = await header.boundingBox();
+  expect(headerBox).not.toBeNull();
+  expect(headerBox!.height).toBeGreaterThanOrEqual(44);
   await header.click();
   await card.click();
   await header.click();
@@ -182,6 +185,9 @@ test('keyboard card selection returns focus to a stable header and supports next
   await openPanel(page, '装饰');
   await page.getByRole('checkbox', { name: '显示印章' }).check();
   const header = page.getByRole('button', { name: /^中国印章样式库/ });
+  const headerBox = await header.boundingBox();
+  expect(headerBox).not.toBeNull();
+  expect(headerBox!.height).toBeGreaterThanOrEqual(44);
   await header.click();
   await page.getByRole('button', { name: '斋馆印', exact: true }).focus();
   await page.keyboard.press('Enter');

@@ -44,6 +44,8 @@ function supportsAriaNotify(): boolean {
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [politeAnnouncement, setPoliteAnnouncement] = useState<{ id: number; message: string } | null>(null);
+  const [assertiveAnnouncement, setAssertiveAnnouncement] = useState<{ id: number; message: string } | null>(null);
   const [language, setLanguage] = useState<Language>(readActiveLanguage);
   const reduceMotion = useReducedMotion();
   const regionRef = useRef<HTMLDivElement>(null);
@@ -81,6 +83,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     const index = current.findIndex((item) => item.id === id);
     const nextRemaining = current.filter((item) => item.id !== id);
     setToasts(nextRemaining);
+    if (!nextRemaining.some((item) => item.type === 'success')) setPoliteAnnouncement(null);
+    if (!nextRemaining.some((item) => item.type === 'error')) setAssertiveAnnouncement(null);
 
     if (restoreFocus) {
       window.requestAnimationFrame(() => {
@@ -173,6 +177,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       (document as DocumentWithAriaNotify).ariaNotify?.(message, {
         priority: type === 'error' ? 'high' : 'normal',
       });
+    } else if (type === 'error') {
+      setAssertiveAnnouncement({ id, message });
+    } else {
+      setPoliteAnnouncement({ id, message });
     }
   }, [ariaNotifySupported, scheduleDismiss]);
 
@@ -189,6 +197,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
+      {!ariaNotifySupported ? (
+        <div className="sr-only" data-toast-live-region="">
+          {(politeAnnouncement || assertiveAnnouncement) ? <p>{copy.region}</p> : null}
+          <div aria-live="polite" aria-atomic="true">
+            {politeAnnouncement ? <span key={politeAnnouncement.id}>{politeAnnouncement.message}</span> : null}
+          </div>
+          <div aria-live="assertive" aria-atomic="true">
+            {assertiveAnnouncement ? <span key={assertiveAnnouncement.id}>{assertiveAnnouncement.message}</span> : null}
+          </div>
+        </div>
+      ) : null}
       <div
         ref={regionRef}
         role="region"
@@ -216,7 +235,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 toast.type === 'error' ? 'app-toast-error' : 'app-toast-success'
               }`}
               role={toast.type === 'error' ? 'alert' : 'status'}
-              aria-live={ariaNotifySupported ? 'off' : undefined}
+              aria-live="off"
             >
               <span className="min-w-0 flex-1 break-words">{toast.message}</span>
               <button

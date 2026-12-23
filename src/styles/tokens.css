@@ -61,6 +61,8 @@
 	--app-page-content-top: 2rem;
 	--app-page-content-bottom: 3.5rem;
 	--app-seal: #b94336;
+	/* Deepened seal-red toast error surface: > 7:1 WCAG AAA contrast with --app-surface-strong. */
+	--app-toast-error: #8f281e;
 
 	/* Existing section tint API: category identity comes from its icon/label,
 	   not a different competing brand color. */

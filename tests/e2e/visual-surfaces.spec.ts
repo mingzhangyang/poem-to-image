@@ -48,7 +48,15 @@ test('editor chrome uses quiet opaque surfaces without changing navigation', asy
   await expect(editor).toHaveCSS('background-image', 'none');
   await expect(editor).toHaveCSS('box-shadow', 'none');
   await expect(editor.getByRole('textbox', { name: 'Body' })).toBeEditable();
-  await editor.getByRole('button', { name: 'Done', exact: true }).click();
+  const doneButton = editor.getByRole('button', { name: 'Done', exact: true });
+  if (!isDesktopLayout(page)) {
+    const notesBox = await editor.getByRole('textbox', { name: 'Notes' }).boundingBox();
+    const footerBox = await doneButton.locator('xpath=..').boundingBox();
+    expect(notesBox && footerBox).toBeTruthy();
+    // On mobile phones, the Notes field should remain fully above the Done footer bar without scrolling.
+    expect(notesBox!.y + notesBox!.height).toBeLessThanOrEqual(footerBox!.y);
+  }
+  await doneButton.click();
   await expect(editor).toBeHidden();
 });
 
@@ -102,6 +110,47 @@ test('toast notifications render at the bottom with high-contrast brand styling 
   }
   await toast.getByRole('button', { name: 'Dismiss notification' }).click();
   await expect(toast).toBeHidden();
+});
+
+test('toast fallback live region stays mounted and announces visible text when ariaNotify is unavailable', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Document.prototype, 'ariaNotify', {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    });
+  });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+
+  const liveRoot = page.locator('[data-toast-live-region]');
+  const assertive = liveRoot.locator('[aria-live="assertive"]');
+  const polite = liveRoot.locator('[aria-live="polite"]');
+  // Both live containers must exist in the rendered DOM before any toast fires (never display:none).
+  await expect(liveRoot).toHaveCount(1);
+  await expect(assertive).toHaveCSS('display', 'block');
+  await expect(polite).toHaveCSS('display', 'block');
+  await expect(assertive).toHaveText('');
+
+  if (isDesktopLayout(page)) {
+    await page.locator('.work-action-save').click();
+  } else {
+    await page.locator('#mobile-work-trigger').click();
+    await page.locator('.work-mobile-save').click();
+  }
+
+  const toast = page.getByRole('alert');
+  await expect(toast).toBeVisible();
+  await expect(toast).toHaveAttribute('aria-live', 'off');
+  const expectedMessage = (await toast.locator('span').first().textContent())?.trim() ?? '';
+  expect(expectedMessage.length).toBeGreaterThan(0);
+  // Only the toast's message text should be announced, not the Dismiss button label.
+  await expect(assertive).toHaveText(expectedMessage);
+  await expect(liveRoot).toContainText('Notifications');
+
+  await toast.getByRole('button', { name: 'Dismiss notification' }).click();
+  await expect(toast).toBeHidden();
+  await expect(assertive).toHaveText('');
+  await expect(liveRoot).not.toContainText('Notifications');
 });
 
 test('signature input updates live and syncs on undo, and canvas overlays keep keyboard focus outlines', async ({ page }) => {

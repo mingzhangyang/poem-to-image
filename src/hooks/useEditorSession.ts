@@ -84,17 +84,6 @@ export function useEditorSession(
     setCanvasHeightState((current) => normalizeCanvasSize(value, current));
   }, []);
 
-  const handleLanguageChange = useCallback(
-    (newLang: Language) => {
-      setPoem((prev) => {
-        const isDefault = Object.values(DEFAULT_POEMS).some((poem) => isSamePoemContent(poem, prev));
-        return isDefault ? DEFAULT_POEMS[newLang] : prev;
-      });
-      changeLanguage(newLang);
-    },
-    [changeLanguage],
-  );
-
   const typography = useTypographyConfig(language, initialDocument.typography, !initialState);
   const decorations = useDecorationsConfig({
     language,
@@ -263,6 +252,24 @@ export function useEditorSession(
     pristineRef.current = fresh ? documentRef.current : null;
     return flushCurrent();
   }, [clearTemplateSelection, editorCommands.restoreDocument, flushCurrent]);
+
+  const { setShowStamp } = decorations;
+  const handleLanguageChange = useCallback(
+    (newLang: Language) => {
+      const wasPristineShowcase = !workBindingRef.current
+        && isDeepEqual(documentRef.current, createDefaultEditorDocument(language));
+      setPoem((prev) => {
+        const isDefault = Object.values(DEFAULT_POEMS).some((item) => isSamePoemContent(item, prev));
+        return isDefault ? DEFAULT_POEMS[newLang] : prev;
+      });
+      if (wasPristineShowcase) {
+        setShowStamp(isStampSupportedForEditor(newLang));
+        pristineRef.current = createDefaultEditorDocument(newLang);
+      }
+      changeLanguage(newLang);
+    },
+    [changeLanguage, setShowStamp, language],
+  );
 
   return {
     language, t, handleLanguageChange, poem, setPoem, poemStyle, setPoemStyle,
