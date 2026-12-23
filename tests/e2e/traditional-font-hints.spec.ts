@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openPanel, isDesktopLayout } from './helpers/sidebarNavigation';
+import { openPanel, openPoemEditor, isDesktopLayout } from './helpers/sidebarNavigation';
 import { readDraft } from './helpers/readDraft';
 import { CNS_SEAL_FONT_STACK } from '../../src/sealTypography';
 
@@ -48,8 +48,7 @@ test('traditional suggestions follow effective layer font and do not rewrite the
       await expect(drawer).toBeHidden();
     }
   };
-  await openPanel(page, 'Content');
-  await page.getByRole('button', { name: /Open Editor/ }).click();
+  await openPoemEditor(page);
   const editor = page.getByRole('dialog', { name: 'Poem Editor', exact: true });
   await editor.getByRole('textbox', { name: 'Body', exact: true }).fill('一二三四五六七八九十诗诗安宁');
   await editor.getByRole('button', { name: 'Done', exact: true }).click();

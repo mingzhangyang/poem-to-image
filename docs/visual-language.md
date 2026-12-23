@@ -120,10 +120,12 @@ text emphasis rather than a filled block. At narrower **stage** widths, compact
 the secondary actions and zoom control without wrapping into a second row;
 icon-only actions retain their full accessible names and titles.
 
-On mobile, keep the canvas free of a persistent work-action surface. The
-existing five-item dock opens the Works drawer, which groups current-work
-actions above the existing export settings and output actions. Cloud save is
-the primary action; New, My Works and output actions remain quiet and touchable.
+On mobile, keep the canvas free of a persistent work-action surface. Tapping
+Content in the five-item dock opens the full-screen poem editor directly rather
+than an intermediate drawer. Tapping Works opens the Works drawer, which places
+Export & Share first — with Save Image as the primary action and Copy/Share as
+framed secondary actions — above a clearly labeled Cloud work section containing
+cloud save (with a cloud icon and secondary emphasis), New, and My Works.
 The desktop and mobile presentations share one cloud controller, including
 in-flight operations, retry and confirmation state, even while the drawer is
 closed or the viewport changes. On short landscape screens, fit the artwork

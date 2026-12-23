@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openPanel, panelSummary } from './helpers/sidebarNavigation';
+import { openPanel, openPoemEditor, panelSummary } from './helpers/sidebarNavigation';
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/billing/packages', async (route) => {
@@ -16,10 +16,7 @@ test.beforeEach(async ({ page }) => {
 
 test('edits a poem and preserves it across a reload', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  if ((page.viewportSize()?.width ?? 0) < 1024) {
-    await page.getByRole('button', { name: 'Content', exact: true }).click();
-  }
-  await page.getByRole('button', { name: 'Open Editor' }).click();
+  await openPoemEditor(page);
 
   await page.getByPlaceholder('Title').fill('Release Test Poem');
   await page.getByPlaceholder('Enter your poem here...').fill('A quiet build\nCrosses the final gate');
@@ -95,7 +92,6 @@ test('keeps the mobile poem editor focused on text', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Content', exact: true }).click();
-  await page.getByRole('button', { name: 'Open Editor' }).click();
   const editor = page.getByRole('dialog', { name: 'Poem Editor' });
   await expect(editor.getByRole('textbox', { name: 'Body' })).toBeVisible();
   await expect(editor.getByRole('tab')).toHaveCount(0);
@@ -190,10 +186,7 @@ for (const mode of ['missing', 'rejected'] as const) {
 
 test('keeps the poem editor focused and open while typing rapidly', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  if ((page.viewportSize()?.width ?? 0) < 1024) {
-    await page.getByRole('button', { name: 'Content', exact: true }).click();
-  }
-  await page.getByRole('button', { name: 'Open Editor' }).click();
+  await openPoemEditor(page);
 
   const dialog = page.getByRole('dialog', { name: 'Poem Editor' });
   const title = dialog.getByPlaceholder('Title');

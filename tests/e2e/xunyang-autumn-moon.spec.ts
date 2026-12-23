@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openPanel } from './helpers/sidebarNavigation';
+import { openPanel, openPoemEditor } from './helpers/sidebarNavigation';
 
 test('Xunyang background preserves canvas size and independently edited vertical body pitch', async ({ page }) => {
   await page.route('**/api/billing/packages', route => route.fulfill({
@@ -30,12 +30,11 @@ test('Xunyang background preserves canvas size and independently edited vertical
 
   const isMobile = (page.viewportSize()?.width ?? 0) < 1024;
   if (isMobile) await page.locator('#mobile-controls-drawer').getByRole('button', { name: 'Close controls' }).click();
-  await openPanel(page, 'Content');
-  await page.getByRole('button', { name: 'Open Editor' }).click();
+  await openPoemEditor(page);
   const editor = page.getByRole('dialog', { name: 'Poem Editor' });
   await editor.getByPlaceholder('Enter your poem here...').fill('浔阳江头夜送客');
   await editor.getByRole('button', { name: 'Done' }).click();
-  if (isMobile) await page.locator('#mobile-controls-drawer').getByRole('button', { name: 'Close controls' }).click();
+  if (isMobile) await expect(page.locator('#mobile-controls-drawer')).toHaveCount(0);
   await openPanel(page, 'Typography');
   await page.getByRole('button', { name: 'Vertical', exact: true }).click();
   const pitch = page.getByRole('slider', { name: 'Character spacing (up/down)', exact: true });

@@ -188,7 +188,6 @@ test('mobile new-work confirmation keeps keyboard focus and returns to the drawe
   await page.setViewportSize({ width: 390, height: 844 });
   await prepare(page, 'en');
   await page.locator('#mobile-dock').getByRole('button', { name: 'Content', exact: true }).click();
-  await page.getByRole('button', { name: 'Open Editor' }).click();
   await page.getByPlaceholder('Title').fill('Unsaved work');
   await page.getByRole('button', { name: 'Done' }).click();
   await openWork(page);

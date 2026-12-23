@@ -13,10 +13,11 @@ interface PoemBoxProps {
   select: ElementSelectionContextValue['select'];
   textColor: string;
   sharedTextShadow: string;
+  effectiveScale: number;
 }
 
 /** Render the existing measured text box and resize handles without extra DOM wrappers. */
-export function PoemBox({ interaction, poemTextRef, t, selection, select, textColor, sharedTextShadow }: PoemBoxProps) {
+export function PoemBox({ interaction, poemTextRef, t, selection, select, textColor, sharedTextShadow, effectiveScale }: PoemBoxProps) {
   const {
     poemBoxRef, livePosition, poemLayout, isDragging, isResizing,
     handlePointerDown, handleResizePointerDown, handleResizeDoubleClick, handlePoemKeyboardMove,
@@ -61,7 +62,12 @@ export function PoemBox({ interaction, poemTextRef, t, selection, select, textCo
               transition: 'border 0.12s ease, box-shadow 0.12s ease',
             }}
           >
-            <TextBoxResizeHandles onPointerDown={handleResizePointerDown} onDoubleClick={handleResizeDoubleClick} />
+            <TextBoxResizeHandles
+              effectiveScale={effectiveScale}
+              testIdPrefix="poem-resize"
+              onPointerDown={handleResizePointerDown}
+              onDoubleClick={handleResizeDoubleClick}
+            />
           </div>
         )}
         <div

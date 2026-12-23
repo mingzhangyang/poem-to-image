@@ -48,6 +48,21 @@ export async function openPanel(page: Page, label: string): Promise<void> {
   await page.locator('#mobile-controls-drawer').getByRole('button', { name: label, exact: true }).click();
 }
 
+/** Opens the full-screen Poem Editor: directly from the Content dock button on mobile, or via Open Editor on desktop. */
+export async function openPoemEditor(page: Page): Promise<void> {
+  if (isDesktopLayout(page)) {
+    await openPanel(page, 'Content');
+    await page.getByRole('button', { name: /Open Editor/ }).click();
+    return;
+  }
+  const drawer = page.locator('#mobile-controls-drawer');
+  if (await drawer.isVisible()) {
+    await drawer.getByRole('button', { name: 'Close controls' }).click();
+    await drawer.waitFor({ state: 'hidden' });
+  }
+  await page.locator('#mobile-dock').getByRole('button', { name: 'Content', exact: true }).click();
+}
+
 /** The summary line under a panel's heading. */
 export function panelSummary(page: Page, title: string) {
   return page.getByRole('region', { name: title, exact: true }).locator('[data-section-summary]');

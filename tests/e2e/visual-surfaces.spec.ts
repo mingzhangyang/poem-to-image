@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { isDesktopLayout, openPanel } from './helpers/sidebarNavigation';
+import { isDesktopLayout, openPanel, openPoemEditor } from './helpers/sidebarNavigation';
 import { readDraft } from './helpers/readDraft';
 
 const paper = 'rgb(255, 253, 248)';
@@ -35,13 +35,13 @@ test('editor chrome uses quiet opaque surfaces without changing navigation', asy
     await expect(dock).toHaveCSS('border-top-left-radius', '16px');
     await expect(dock).toHaveCSS('background-color', paper);
     await expect(dock).toHaveCSS('backdrop-filter', 'none');
-    await openPanel(page, 'Content');
+    await openPanel(page, 'Style');
     const drawer = page.locator('#mobile-controls-drawer');
     await expect(drawer).toBeVisible();
     await expect(drawer).toHaveCSS('border-top-left-radius', '20px');
     await expect(page.locator('.app-control-section:visible').first()).toHaveCSS('border-top-left-radius', '12px');
   }
-  await page.getByRole('button', { name: 'Open Editor' }).click();
+  await openPoemEditor(page);
   const editor = page.getByRole('dialog', { name: 'Poem Editor' });
   await expect(editor).toBeVisible();
   await expect(editor).toHaveCSS('background-color', paper);
@@ -132,4 +132,49 @@ test('signature input updates live and syncs on undo, and canvas overlays keep k
   await expect.poll(readSignatureText).toBe('Second Signature');
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(input).toHaveValue('First Signature');
+});
+
+test('text box resize handles stay touch-sized across canvas scales and mobile Works prioritizes image export', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  const poemBox = page.locator('[data-artwork-canvas] [aria-label="Body"][tabindex="0"]').first();
+  await poemBox.focus();
+  const leftHandle = page.getByTestId('poem-resize-left');
+  const rightHandle = page.getByTestId('poem-resize-right');
+  const topHandle = page.getByTestId('poem-resize-top');
+  const bottomHandle = page.getByTestId('poem-resize-bottom');
+  await expect(leftHandle).toBeVisible();
+  await expect(rightHandle).toBeVisible();
+  await expect(topHandle).toBeVisible();
+  await expect(bottomHandle).toBeVisible();
+  const [leftBox, rightBox, topBox, bottomBox] = await Promise.all([
+    leftHandle.boundingBox(),
+    rightHandle.boundingBox(),
+    topHandle.boundingBox(),
+    bottomHandle.boundingBox(),
+  ]);
+  expect(leftBox && rightBox && topBox && bottomBox).toBeTruthy();
+  const minShortAxis = isDesktopLayout(page) ? 30 : 40;
+  expect(leftBox!.width).toBeGreaterThanOrEqual(minShortAxis);
+  expect(leftBox!.height).toBeGreaterThanOrEqual(42);
+  expect(rightBox!.width).toBeGreaterThanOrEqual(minShortAxis);
+  expect(rightBox!.height).toBeGreaterThanOrEqual(42);
+  expect(topBox!.width).toBeGreaterThanOrEqual(42);
+  expect(topBox!.height).toBeGreaterThanOrEqual(minShortAxis);
+  expect(bottomBox!.width).toBeGreaterThanOrEqual(42);
+  expect(bottomBox!.height).toBeGreaterThanOrEqual(minShortAxis);
+
+  if (!isDesktopLayout(page)) {
+    await page.locator('#mobile-work-trigger').click();
+    const drawer = page.locator('#mobile-controls-drawer');
+    const saveImage = drawer.getByRole('button', { name: 'Save Image', exact: true });
+    const cloudHeading = drawer.locator('#current-work-heading');
+    const cloudSave = drawer.locator('.work-mobile-save');
+    await expect(saveImage).toHaveCSS('background-color', brand);
+    await expect(cloudHeading).toContainText('Cloud work');
+    await expect(cloudSave).toHaveCSS('background-color', paper);
+    const saveImageBox = await saveImage.boundingBox();
+    const cloudHeadingBox = await cloudHeading.boundingBox();
+    expect(saveImageBox && cloudHeadingBox).toBeTruthy();
+    expect(saveImageBox!.y).toBeLessThan(cloudHeadingBox!.y);
+  }
 });

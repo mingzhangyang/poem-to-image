@@ -5,7 +5,7 @@ import { parseProjectBundle } from '../../src/cloudProjectBundle';
 import type { EditorDraftState } from '../../src/editorDraft/format';
 import { DEFAULT_POEM_STYLE } from '../../src/poemStyle';
 import { readDraft } from './helpers/readDraft';
-import { openPanel, openWork, isDesktopLayout } from './helpers/sidebarNavigation';
+import { openPoemEditor, openWork, isDesktopLayout } from './helpers/sidebarNavigation';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAFElEQVR4nGP0XhDPAANMDEgANwcAQWQBUlRTZ6oAAAAASUVORK5CYII=', 'base64');
 const ID = '00000000-0000-4000-8000-000000000001';
@@ -240,8 +240,7 @@ test('continue editing confirms local replacement, rejects wrong revision, and o
   await signIn(page);
   const server = await mockProjects(page);
   await page.goto('/');
-  await openPanel(page, 'Content');
-  await page.getByRole('button', { name: 'Open Editor' }).click();
+  await openPoemEditor(page);
   await page.getByPlaceholder('Title').fill('Keep local draft');
   await page.getByRole('button', { name: 'Done' }).click();
   if (!isDesktopLayout(page)) {
@@ -547,8 +546,7 @@ test('opening history requires draft confirmation and leaves a detached local co
   await signIn(page);
   const server = await mockProjects(page);
   await page.goto('/');
-  await openPanel(page, 'Content');
-  await page.getByRole('button', { name: 'Open Editor' }).click();
+  await openPoemEditor(page);
   await page.getByPlaceholder('Title').fill('Keep local draft');
   await page.getByRole('button', { name: 'Done' }).click();
   if (!isDesktopLayout(page)) {

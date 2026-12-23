@@ -83,6 +83,7 @@
 	gap: 8px;
 }
 
+.work-mobile-section-header,
 .work-mobile-section h4,
 .work-mobile-save {
 	grid-column: 1 / -1;
@@ -102,6 +103,11 @@
 	gap: 6px;
 	font-size: 14px;
 	font-weight: 600;
+}
+
+.work-mobile-save:not(.is-saved) {
+	color: var(--app-brand);
+	border-color: rgb(12 114 107 / 28%);
 }
 
 .work-mobile-new,

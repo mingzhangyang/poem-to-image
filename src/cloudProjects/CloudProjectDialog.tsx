@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Loader2, Plus, X } from 'lucide-react';
+import { Check, Cloud, Loader2, Plus, X } from 'lucide-react';
 import type { EditorDocument } from '../editorDocument';
 import type { Language } from '../translations';
 import type { CanvasExportScene } from '../export/renderCanvasExport';
@@ -277,7 +277,7 @@ export function CloudProjectDialog({
       className={mobile ? `work-mobile-save app-button-secondary${clean ? ' is-saved' : ''}` : `work-action work-action-save app-icon-button${clean ? ' is-saved' : ''}`}
       aria-label={buttonLabel}>
       <span className="work-save-icon" aria-hidden="true">
-        {saving ? <Loader2 size={15} className="animate-spin" /> : clean ? <Check size={15} /> : null}
+        {saving ? <Loader2 size={15} className="animate-spin" /> : clean ? <Check size={15} /> : <Cloud size={15} />}
       </span>
       <span className="work-save-label">
         <span>{buttonLabel}</span>

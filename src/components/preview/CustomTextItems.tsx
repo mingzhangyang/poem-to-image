@@ -31,6 +31,7 @@ interface CustomTextItemsProps {
   lineHeight: number;
   letterSpacing: number;
   sharedTextShadow: string;
+  effectiveScale: number;
   onCustomTextSelect: (id: string | null) => void;
   onCustomTextChange: (id: string, updates: Partial<CustomText>) => void;
   onInteractionStart: () => void;
@@ -48,6 +49,7 @@ interface DraggableCustomTextItemProps {
   lineHeight: number;
   letterSpacing: number;
   sharedTextShadow: string;
+  effectiveScale: number;
   onCustomTextSelect: (id: string | null) => void;
   onCustomTextChange: (id: string, updates: Partial<CustomText>) => void;
   onInteractionStart: () => void;
@@ -65,6 +67,7 @@ const DraggableCustomTextItem: FC<DraggableCustomTextItemProps> = ({
   lineHeight,
   letterSpacing,
   sharedTextShadow,
+  effectiveScale,
   onCustomTextSelect,
   onCustomTextChange,
   onInteractionStart,
@@ -282,7 +285,12 @@ const DraggableCustomTextItem: FC<DraggableCustomTextItemProps> = ({
               transition: 'border 0.12s ease, box-shadow 0.12s ease',
             }}
           >
-            <TextBoxResizeHandles onPointerDown={handleResizePointerDown} onDoubleClick={handleResizeDoubleClick} />
+            <TextBoxResizeHandles
+              effectiveScale={effectiveScale}
+              testIdPrefix="custom-text-resize"
+              onPointerDown={handleResizePointerDown}
+              onDoubleClick={handleResizeDoubleClick}
+            />
           </div>
         ) : null}
 
@@ -317,6 +325,7 @@ export function CustomTextItems({
   lineHeight,
   letterSpacing,
   sharedTextShadow,
+  effectiveScale,
   onCustomTextSelect,
   onCustomTextChange,
   onInteractionStart,
@@ -340,6 +349,7 @@ export function CustomTextItems({
           lineHeight={lineHeight}
           letterSpacing={letterSpacing}
           sharedTextShadow={sharedTextShadow}
+          effectiveScale={effectiveScale}
           onCustomTextSelect={onCustomTextSelect}
           onCustomTextChange={onCustomTextChange}
           onInteractionStart={onInteractionStart}

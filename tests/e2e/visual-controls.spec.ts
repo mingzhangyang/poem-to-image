@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openPanel } from './helpers/sidebarNavigation';
+import { openPanel, openPoemEditor } from './helpers/sidebarNavigation';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -13,8 +13,7 @@ test.beforeEach(async ({ page }) => {
 
 test('poem editor fields and primary action share shape and visible keyboard focus', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await openPanel(page, 'Content');
-  await page.getByRole('button', { name: 'Open Editor' }).click();
+  await openPoemEditor(page);
   const dialog = page.getByRole('dialog', { name: 'Poem Editor' });
   const field = dialog.getByRole('textbox', { name: 'Title', exact: true });
   const done = dialog.getByRole('button', { name: 'Done', exact: true });
