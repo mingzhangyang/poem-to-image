@@ -47,7 +47,7 @@ for (const viewport of [{ width: 1440, height: 960 }, { width: 390, height: 844 
     await expect(editor.getByRole('slider')).toHaveCount(0);
     await expect(editor.getByRole('tab')).toHaveCount(0);
     await editor.getByRole('button', { name: 'Done', exact: true }).click();
-    await closeDrawer();
+    await expect(editor).toBeHidden();
     await openPanel(page, 'Typography');
     await selectScope('Body');
     await expect(size('Body')).toHaveValue('70');

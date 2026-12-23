@@ -29,7 +29,6 @@ test('Xunyang background preserves canvas size and independently edited vertical
   })).toEqual(['/template-backgrounds/xunyang-autumn-moon.webp', 1080, 1350, 0]);
 
   const isMobile = (page.viewportSize()?.width ?? 0) < 1024;
-  if (isMobile) await page.locator('#mobile-controls-drawer').getByRole('button', { name: 'Close controls' }).click();
   await openPoemEditor(page);
   const editor = page.getByRole('dialog', { name: 'Poem Editor' });
   await editor.getByPlaceholder('Enter your poem here...').fill('浔阳江头夜送客');

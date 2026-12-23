@@ -104,9 +104,11 @@ test('toast notifications render at the bottom with high-contrast brand styling 
     expect(toastBox!.y).toBeGreaterThan(workBox!.y + workBox!.height);
   } else {
     await page.locator('#mobile-controls-drawer').getByRole('button', { name: 'Close controls' }).click();
-    const dockBox = await page.locator('#mobile-dock').boundingBox();
-    expect(dockBox).not.toBeNull();
-    expect(toastBox!.y + toastBox!.height).toBeLessThanOrEqual(dockBox!.y);
+    // Measure once the toast's entry animation has settled.
+    await expect.poll(async () => {
+      const [toastNow, dockBox] = await Promise.all([toast.boundingBox(), page.locator('#mobile-dock').boundingBox()]);
+      return toastNow && dockBox ? toastNow.y + toastNow.height - dockBox.y : Number.POSITIVE_INFINITY;
+    }).toBeLessThanOrEqual(0);
   }
   await toast.getByRole('button', { name: 'Dismiss notification' }).click();
   await expect(toast).toBeHidden();

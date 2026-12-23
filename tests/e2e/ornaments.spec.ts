@@ -136,6 +136,10 @@ test('exports a Chinese autumn chrysanthemum card within 30 seconds', async ({ p
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   const button = (name: string | RegExp) => page.getByRole('button', { name, exact: true });
   await openOrnaments(page, { decorations: '装饰', ornaments: '装饰图案' });
+  // A Chinese first visit shows the CNS seal stamp, whose licensed font is only
+  // synced at build time and is absent from the e2e dev server. This test times
+  // ornament export, so hide the stamp rather than depend on that font.
+  await page.getByRole('checkbox', { name: '显示印章' }).first().uncheck();
   await button('秋意').click();
   await button(/菊/).click();
   await button('右下').click();
