@@ -1,5 +1,17 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { isDesktopLayout, openPanel, openPoemEditor, panelSummary } from './helpers/sidebarNavigation';
+
+/**
+ * The element's laid-out border-box height in CSS pixels. On mobile the
+ * controls drawer is still sliding in (a fractional translateY) right after it
+ * opens, and a bounding box measured through that transform can come back a
+ * float rounding step short (43.9999 for a 44px button). The computed height
+ * ignores ancestor transforms, so it checks the real tap-target size without
+ * depending on animation timing.
+ */
+function layoutHeight(locator: Locator): Promise<number> {
+  return locator.evaluate((element) => Number.parseFloat(getComputedStyle(element).height));
+}
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -81,8 +93,8 @@ test('typography writing modes, style panel, and AI panel stay clear and compact
   const vertical = page.getByRole('button', { name: 'Vertical', exact: true });
   await expect(horizontal).toHaveText('Horizontal');
   await expect(vertical).toHaveText('Vertical');
-  expect((await horizontal.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  expect((await vertical.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect(await layoutHeight(horizontal)).toBeGreaterThanOrEqual(44);
+  expect(await layoutHeight(vertical)).toBeGreaterThanOrEqual(44);
 
   if (isDesktopLayout(page)) {
     await page.setViewportSize({ width: 1440, height: 900 });
