@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openPanel, isDesktopLayout } from './helpers/sidebarNavigation';
+import { openPanel, openPoemEditor, isDesktopLayout } from './helpers/sidebarNavigation';
 import { readDraft } from './helpers/readDraft';
 
 test('vertical block controls reflow the live body and survive a reload', async ({ page }) => {
@@ -13,15 +13,13 @@ test('vertical block controls reflow the live body and survive a reload', async 
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   const mobile = !isDesktopLayout(page);
   const drawer = page.locator('#mobile-controls-drawer');
-  if (mobile) await openPanel(page, 'Content');
-  await page.getByRole('button', { name: 'Open Editor' }).click();
+  await openPoemEditor(page);
   const editor = page.getByRole('dialog', { name: 'Poem Editor' });
   const text = '甲乙\n丙丁\n戊己\n庚辛';
   await editor.getByPlaceholder('Enter your poem here...').fill(text);
   await editor.getByRole('button', { name: 'Done' }).click();
   if (mobile) {
-    await drawer.getByRole('button', { name: 'Close controls' }).click();
-    await expect(drawer).toBeHidden();
+    await expect(drawer).toHaveCount(0);
   }
   await openPanel(page, 'Typography');
   await page.getByRole('button', { name: 'Vertical', exact: true }).click();

@@ -16,6 +16,7 @@ test('style cards render genuine previews and offer functional category filters'
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await openPanel(page, '装饰');
   await page.getByRole('checkbox', { name: '显示印章' }).check();
+  await page.getByRole('button', { name: /^中国印章样式库/ }).click();
   const group = page.getByRole('group', { name: '中国印章样式库' });
   const filters = page.getByRole('group', { name: '筛选印章样式' });
   const canvases = group.locator('canvas');
@@ -48,6 +49,7 @@ test('style selection preserves user text, shape identity and placement until ex
   await page.getByRole('checkbox', { name: '显示印章' }).check();
   const text = page.getByRole('textbox', { name: '印章文字' });
   await text.fill('澄怀观道');
+  await page.getByRole('button', { name: /^中国印章样式库/ }).click();
   await page.getByRole('button', { name: '斋馆印', exact: true }).click();
   await expect(text).toHaveValue('澄怀观道');
   await expect(page.getByRole('combobox', { name: '印章样式' })).toHaveValue('rect-vertical');
@@ -65,6 +67,7 @@ test('style selection preserves user text, shape identity and placement until ex
   await page.reload({ waitUntil: 'domcontentloaded' });
   await openPanel(page, '装饰');
   await expect(page.getByRole('textbox', { name: '印章文字' })).toHaveValue('澄怀观道');
+  await page.getByRole('button', { name: /^中国印章样式库/ }).click();
   await expect(page.getByRole('button', { name: '斋馆印', exact: true }))
     .toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: '使用示例印文', exact: true }).click();
@@ -80,15 +83,20 @@ test('motif gallery and advanced settings retain existing keyboard and text cont
   await page.getByRole('textbox', { name: '印章文字' }).fill('李明之印');
 
   const advanced = page.getByRole('button', { name: '精细调整' });
-  await expect(page.getByRole('combobox', { name: '印章字体' })).toBeVisible();
-  await advanced.click();
   await expect(advanced).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByRole('combobox', { name: '印章字体' })).toHaveCount(0);
   await expect(page.getByRole('slider', { name: '印章大小' })).toBeVisible();
   await expect(page.getByRole('slider', { name: '印章角度' })).toHaveCount(0);
   await advanced.click();
+  await expect(advanced).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('combobox', { name: '印章字体' })).toBeVisible();
+  await advanced.click();
+  await expect(advanced).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('combobox', { name: '印章字体' })).toHaveCount(0);
+  await advanced.click();
   await expect(page.getByRole('combobox', { name: '印章字体' })).toBeVisible();
 
+  await page.getByRole('button', { name: /^中国印章样式库/ }).click();
   const filters = page.getByRole('group', { name: '筛选印章样式' });
   await filters.getByRole('button', { name: '图案类' }).click();
   await page.getByRole('button', { name: '山水印', exact: true }).click();
@@ -124,6 +132,7 @@ test('font registration after gallery mount repaints all existing thumbnails', a
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await openPanel(page, '装饰');
   await page.getByRole('checkbox', { name: '显示印章' }).check();
+  await page.getByRole('button', { name: /^中国印章样式库/ }).click();
   await expect(page.getByRole('group', { name: '中国印章样式库' }).locator('canvas')).toHaveCount(10);
   const countPaints = () => page.evaluate(() =>
     (window as Window & { __sealThumbnailPaints?: number }).__sealThumbnailPaints ?? 0);
@@ -147,9 +156,14 @@ test('glyph sliders clear the precise style selection after application', async 
   await page.getByRole('checkbox', { name: '显示印章' }).check();
   const card = page.getByRole('button', { name: '斋馆印', exact: true });
   const header = page.getByRole('button', { name: /^中国印章样式库/ });
+  const headerBox = await header.boundingBox();
+  expect(headerBox).not.toBeNull();
+  expect(headerBox!.height).toBeGreaterThanOrEqual(44);
+  await header.click();
   await card.click();
   await header.click();
   await expect(card).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: '精细调整' }).click();
   const glyphSize = page.getByRole('slider', { name: '印文字号' });
   await glyphSize.focus();
   await page.keyboard.press('ArrowRight');
@@ -171,6 +185,10 @@ test('keyboard card selection returns focus to a stable header and supports next
   await openPanel(page, '装饰');
   await page.getByRole('checkbox', { name: '显示印章' }).check();
   const header = page.getByRole('button', { name: /^中国印章样式库/ });
+  const headerBox = await header.boundingBox();
+  expect(headerBox).not.toBeNull();
+  expect(headerBox!.height).toBeGreaterThanOrEqual(44);
+  await header.click();
   await page.getByRole('button', { name: '斋馆印', exact: true }).focus();
   await page.keyboard.press('Enter');
   await expect(header).toHaveAttribute('aria-expanded', 'false');

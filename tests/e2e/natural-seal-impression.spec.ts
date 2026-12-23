@@ -82,7 +82,11 @@ test('natural texture identity survives color and opacity changes, undo, redo an
   await page.getByRole('checkbox', { name: '显示印章' }).check();
 
   const impression = page.getByRole('combobox', { name: '印蜕质感' });
+  // First-visit Chinese showcase already uses a natural seal; switch via classic
+  // so selecting natural creates a real draft edit under the fake clock.
+  await impression.selectOption('classic');
   await impression.selectOption('natural');
+  await page.clock.runFor(650);
   // IndexedDB is the authoritative editor document; the localStorage
   // compatibility mirror can be stale after an asynchronous save.
   const readStamp = () => page.evaluate(() =>
@@ -105,6 +109,7 @@ test('natural texture identity survives color and opacity changes, undo, redo an
 
   const ink = page.getByRole('button', { name: 'Bright Red', exact: true });
   await ink.click();
+  await page.getByRole('button', { name: '精细调整' }).click();
   const opacity = page.getByRole('slider', { name: '印章透明度' });
   await opacity.focus();
   await opacity.press('Home');

@@ -175,6 +175,7 @@ export function PoemContent({
         select={select}
         textColor={textColor}
         sharedTextShadow={sharedTextShadow}
+        effectiveScale={effectiveScale}
       />
 
       {showStamp ? (
@@ -200,6 +201,7 @@ export function PoemContent({
         lineHeight={lineHeight}
         letterSpacing={letterSpacing}
         sharedTextShadow={sharedTextShadow}
+        effectiveScale={effectiveScale}
         onCustomTextSelect={(id) => select(id ? { kind: 'text', id } : null)}
         onCustomTextChange={onCustomTextChange}
         onInteractionStart={onInteractionStart}

@@ -9,7 +9,11 @@ type TypographyConfigResult = TypographySectionProps & {
   applyTypographyTemplate: (template: TemplateTypographyConfig) => void;
 };
 
-export function useTypographyConfig(language: Language, initialDraft?: TemplateTypographyConfig): TypographyConfigResult {
+export function useTypographyConfig(
+  language: Language,
+  initialDraft?: TemplateTypographyConfig,
+  automaticFontInitially = !initialDraft,
+): TypographyConfigResult {
   const [fontFamily, setFontFamily] = useState(() => initialDraft?.fontFamily ?? getDefaultFontForLanguage(language));
   const [fontSize, setFontSize] = useState(() => initialDraft?.fontSize ?? 32);
   const [fontWeight, setFontWeight] = useState(() => getFontWeight(initialDraft?.fontWeight));
@@ -26,7 +30,7 @@ export function useTypographyConfig(language: Language, initialDraft?: TemplateT
   const [textShadowBlur, setTextShadowBlur] = useState(() => initialDraft?.textShadowBlur ?? 10);
   const [textShadowOffsetY, setTextShadowOffsetY] = useState(() => initialDraft?.textShadowOffsetY ?? 2);
   const [textShadowOffsetX, setTextShadowOffsetX] = useState(() => initialDraft?.textShadowOffsetX ?? 0);
-  const automaticFont = useRef(!initialDraft);
+  const automaticFont = useRef(automaticFontInitially);
   const detectBodyFont = (body: string) => {
     if (!automaticFont.current || !['en', 'de', 'es', 'fr'].includes(language)) return;
     const chinese = /\p{Script=Han}/u.test(body) && !/[ぁ-ヿ가-힣]/u.test(body);

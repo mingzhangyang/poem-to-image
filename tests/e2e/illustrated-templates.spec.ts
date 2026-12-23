@@ -35,7 +35,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test('the gallery shows artwork without a separate caption area', async ({ page }) => {
+test('the gallery frames each artwork with a fine border and concise single-line title', async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   const library = await openLibrary(page);
@@ -43,11 +43,17 @@ test('the gallery shows artwork without a separate caption area', async ({ page 
     const card = library.getByRole('button', { name: new RegExp(name) });
     await expect(card).toHaveCount(1);
     await card.scrollIntoViewIfNeeded();
-    const art = await card.getByTestId('template-gallery-artwork').boundingBox();
+    const artwork = card.getByTestId('template-gallery-artwork');
+    const label = card.getByTestId('template-gallery-label');
+    await expect(label).toBeVisible();
+    await expect(label).toHaveText(name);
+    await expect(artwork.locator('> div').first()).toHaveCSS('border-top-width', '1px');
+    const art = await artwork.boundingBox();
     const cardBox = await card.boundingBox();
     expect(art && cardBox).toBeTruthy();
     expect(art!.height).toBeGreaterThan(150);
-    expect(Math.abs(art!.height - cardBox!.height)).toBeLessThan(3);
+    expect(cardBox!.height).toBeGreaterThan(art!.height);
+    expect(cardBox!.height - art!.height).toBeLessThan(40);
     await expect(card.getByTestId('template-gallery-caption')).toHaveCount(0);
   }
 });

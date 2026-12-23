@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openPanel } from './helpers/sidebarNavigation';
+import { openPanel, openPoemEditor } from './helpers/sidebarNavigation';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -22,14 +22,12 @@ test('a two-line match preserves all four lines and credits', async ({ page, isM
   await expect(fields.getByRole('button', { name: 'Apply', exact: true })).toHaveCount(0);
 });
 
-test('long Chinese lines wrap and keep the entire vertical poem in frame', async ({ page, isMobile }) => {
+test('long Chinese lines wrap and keep the entire vertical poem in frame', async ({ page }) => {
   await page.goto('/');
-  await openPanel(page, 'Content');
-  await page.getByRole('button', { name: 'Open Editor' }).click();
+  await openPoemEditor(page);
   const editor = page.getByRole('dialog', { name: 'Poem Editor' });
   await editor.getByPlaceholder('Enter your poem here...').fill('床前明月光'.repeat(60));
   await editor.getByRole('button', { name: 'Done' }).click();
-  if (isMobile) await page.locator('#mobile-controls-drawer').getByRole('button', { name: 'Close controls' }).click();
   await openPanel(page, 'Typography');
   await page.getByRole('button', { name: 'Vertical', exact: true }).click();
   await expect.poll(() => page.evaluate(() =>

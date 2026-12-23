@@ -29,7 +29,13 @@ test('featured background gallery shows no sample poetry or fonts and excludes l
   const song = library.getByRole('button', { name: /Song Floral/ });
   await expect(song).toBeVisible();
   await expect(song).toHaveAttribute('title', 'Song Floral');
-  await expect(song.getByTestId('template-gallery-artwork').locator('span')).toHaveCount(0);
+  await expect(song).toHaveAttribute('aria-pressed', 'true');
+  await expect(song.getByTestId('template-gallery-label')).toHaveText('Song Floral');
+  await expect(song.getByTestId('template-gallery-artwork').locator('span')).toHaveText('Selected');
+  const mountains = library.getByRole('button', { name: /Blue-Green Mountains/ });
+  await expect(mountains).toBeVisible();
+  await expect(mountains.getByTestId('template-gallery-label')).toHaveText('Blue-Green Mountains');
+  await expect(mountains.getByTestId('template-gallery-artwork').locator('span')).toHaveCount(0);
   const sample = song.getByTestId('template-preview-sample');
   await expect(sample).toHaveCount(0);
   await expect(library.getByTestId('template-preview-signature')).toHaveCount(0);

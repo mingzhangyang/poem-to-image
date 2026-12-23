@@ -30,27 +30,28 @@ test('compact recommendations include four featured templates and keep the selec
   }
   await openPanel(page, 'Templates');
   const panel = page.getByRole('region', { name: 'Built-in backgrounds', exact: true });
-  const cards = panel.locator('button[aria-pressed]');
+  const cards = panel.getByTestId('compact-template-grid').locator('button[aria-pressed]');
   await expect(cards).toHaveCount(4);
-  await expect(cards.nth(0)).toContainText('Graceful Whitespace');
-  await expect(cards.nth(1)).toContainText('Modern Minimal');
-  await expect(cards.nth(2)).toContainText('Song Floral');
-  await expect(cards.nth(3)).toContainText('Illuminated Manuscript');
-
-  await cards.nth(1).click();
-  await expect(cards.nth(0)).toContainText('Modern Minimal');
+  await expect(cards.nth(0)).toContainText('Song Floral');
   await expect(cards.nth(0)).toHaveAttribute('aria-pressed', 'true');
   await expect(cards.nth(1)).toContainText('Graceful Whitespace');
-  await expect(cards.nth(2)).toContainText('Song Floral');
+  await expect(cards.nth(2)).toContainText('Modern Minimal');
+  await expect(cards.nth(3)).toContainText('Illuminated Manuscript');
+
+  await cards.nth(2).click();
+  await expect(cards.nth(0)).toContainText('Modern Minimal');
+  await expect(cards.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(cards.nth(1)).toContainText('Song Floral');
+  await expect(cards.nth(2)).toContainText('Graceful Whitespace');
   await expect(cards.nth(3)).toContainText('Illuminated Manuscript');
 
   await panel.getByRole('button', { name: /^Browse all backgrounds \(/ }).click();
   await page.getByRole('dialog', { name: 'Built-in backgrounds' }).getByRole('button', { name: /Bluebird Manuscript/ }).click();
   await expect(cards.nth(0)).toContainText('Bluebird Manuscript');
   await expect(cards.nth(0)).toHaveAttribute('aria-pressed', 'true');
-  await expect(cards.nth(1)).toContainText('Graceful Whitespace');
-  await expect(cards.nth(2)).toContainText('Modern Minimal');
-  await expect(cards.nth(3)).toContainText('Song Floral');
+  await expect(cards.nth(1)).toContainText('Song Floral');
+  await expect(cards.nth(2)).toContainText('Graceful Whitespace');
+  await expect(cards.nth(3)).toContainText('Modern Minimal');
 });
 
 test('categories and search narrow the gallery and selecting a template still applies it', async ({ page }) => {
@@ -58,6 +59,15 @@ test('categories and search narrow the gallery and selecting a template still ap
   let library = await openLibrary(page);
   const filters = library.getByRole('group', { name: 'Background categories' });
   await expect(filters.getByRole('button', { name: `All ${allCount}` })).toHaveAttribute('aria-pressed', 'true');
+  const categoryHeadings = library.locator('h3');
+  await expect(categoryHeadings.first()).toHaveText('Chinese Landscapes');
+  await expect(categoryHeadings.nth(1)).toHaveText('Flowers & Birds');
+  await expect(categoryHeadings.last()).toHaveText('Minimal');
+
+  const gracefulCard = library.getByRole('button', { name: /Graceful Whitespace/ });
+  await expect(gracefulCard.getByTestId('template-gallery-label')).toHaveText('Graceful Whitespace');
+  await expect(gracefulCard.getByTestId('graceful-gallery-artwork').locator('> div').first()).toHaveCSS('border-top-width', '1px');
+
   await expect(filters.getByRole('button', { name: /Premium Postcards/ })).toHaveCount(0);
   await filters.getByRole('button', { name: `Postcards ${categoryCounts.get('templateCategoryPostcards')}` }).click();
   await expect(library.getByRole('status')).toHaveText('Results: 7');

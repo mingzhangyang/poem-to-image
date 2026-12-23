@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { openPanel, isDesktopLayout } from './helpers/sidebarNavigation';
+import { openPanel, openPoemEditor, isDesktopLayout } from './helpers/sidebarNavigation';
 import { readDraft } from './helpers/readDraft';
 
 const poem = '空山新雨後，天氣晚來秋。\n明月松間照，清泉石上流。\n竹喧歸浣女，蓮動下漁舟。\n隨意春芳歇，王孫自可留。';
@@ -19,14 +19,12 @@ test('traditional calligraphy loads on demand, persists, and exports in both dir
   await page.route('**/api/billing/packages', route => route.fulfill({ contentType: 'application/json', body: '{"packages":[]}' }));
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect.poll(() => requests.length).toBe(0);
-  if (!isDesktopLayout(page)) await openPanel(page, 'Content');
-  await page.getByRole('button', { name: 'Open Editor' }).click();
+  await openPoemEditor(page);
   const editor = page.getByRole('dialog', { name: 'Poem Editor' });
   await editor.getByPlaceholder('Title').fill('山居秋暝');
   await editor.getByRole('textbox', { name: 'Author' }).fill('王維');
   await editor.getByPlaceholder('Enter your poem here...').fill(poem);
   await editor.getByRole('button', { name: 'Done' }).click();
-  if (!isDesktopLayout(page)) await page.locator('#mobile-controls-drawer').getByRole('button', { name: 'Close controls', exact: true }).click();
   await openPanel(page, 'Typography');
   await page.getByLabel('Font Family', { exact: true }).selectOption('"InkPoem Masa", cursive');
   await expect.poll(() => requests.filter(url => url.includes('MasaFont')).length).toBe(1);
@@ -85,8 +83,7 @@ test('Bakudai renders the classical prose vertically on gold-flecked paper', asy
   await openPanel(page, 'Templates');
   await page.getByRole('button', { name: /^Browse all backgrounds \(/ }).click();
   await page.getByRole('dialog', { name: 'Built-in backgrounds' }).getByRole('button', { name: /Gold-flecked Paper/ }).click();
-  await openPanel(page, 'Content');
-  await page.getByRole('button', { name: 'Open Editor' }).click();
+  await openPoemEditor(page);
   const editor = page.getByRole('dialog', { name: 'Poem Editor' });
   await editor.getByPlaceholder('Title').fill('捕蛇者說');
   await editor.getByRole('textbox', { name: 'Author' }).fill('柳宗元');
@@ -141,13 +138,11 @@ test('preview remeasures an overridden family after its selected weight loads', 
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
   await page.route('**/api/billing/packages', route => route.fulfill({ contentType: 'application/json', body: '{"packages":[]}' }));
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  if (!isDesktopLayout(page)) await openPanel(page, 'Content');
-  await page.getByRole('button', { name: 'Open Editor' }).click();
+  await openPoemEditor(page);
   const editor = page.getByRole('dialog', { name: 'Poem Editor' });
   await editor.getByPlaceholder('Title').fill('WeightProbe');
   await editor.getByPlaceholder('Enter your poem here...').fill('Body');
   await editor.getByRole('button', { name: 'Done' }).click();
-  if (!isDesktopLayout(page)) await page.locator('#mobile-controls-drawer').getByRole('button', { name: 'Close controls', exact: true }).click();
   await openPanel(page, 'Typography');
   await page.getByRole('group', { name: 'Typography', exact: true }).getByRole('button', { name: 'Title', exact: true }).click();
   const weightControl = page.getByLabel('Title: Font Weight', { exact: true });
