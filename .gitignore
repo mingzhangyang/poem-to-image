@@ -22,3 +22,6 @@ screenshot*.png
 public/fonts/*.ttf
 public/fonts/*.otf
 /public/ornaments/thumbs/
+
+# 手写 mode stroke data, copied from the hanzi package by scripts/sync-hanzi-data.mjs.
+/public/hanzi-data/

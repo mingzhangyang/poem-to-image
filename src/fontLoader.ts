@@ -47,6 +47,8 @@ const GOOGLE_FONT_SPECS: Record<string, string> = {
 // the glyph subsets needed for the poem, avoiding external font CDNs.
 const LOCAL_FONT_LOADERS: Record<string, () => Promise<unknown>> = {
   'LXGW WenKai Screen': () => import('lxgw-wenkai-screen-webfont/lxgwwenkaiscreen.css'),
+  // 手写 mode draws Chinese characters itself; LXGW is its fallback face.
+  'InkPoem Handwriting': () => import('lxgw-wenkai-screen-webfont/lxgwwenkaiscreen.css'),
   'Ma Shan Zheng': () => import('@fontsource/ma-shan-zheng/400.css'),
   'Zhi Mang Xing': () => import('@fontsource/zhi-mang-xing/400.css'),
   'Long Cang': () => import('@fontsource/long-cang/400.css'),

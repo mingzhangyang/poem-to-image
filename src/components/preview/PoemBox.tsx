@@ -89,6 +89,7 @@ export function PoemBox({ interaction, poemTextRef, t, selection, select, textCo
                 }}
               >
                 <TextLayoutBlock
+                  sectionKey={section.key}
                   layout={section.layout}
                   fontFamily={section.fontFamily}
                   fontSize={section.fontSize}

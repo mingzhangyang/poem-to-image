@@ -28,6 +28,9 @@ import type { PaperId } from '../paperStyles';
 import type { BackgroundType } from '../types';
 import { drawBorder } from './border';
 import { drawStamp, drawStampBody } from './stampDraw';
+import { HANDWRITING_FALLBACK_FONT, isHandwritingFont } from '../handwritingFont';
+
+type HandwritingModule = typeof import('../handwriting');
 
 export interface CanvasExportBackground {
   backgroundType: BackgroundType;
@@ -185,7 +188,7 @@ function drawTextLayout(
   });
 }
 
-function drawStructuredPoem(ctx: CanvasRenderingContext2D, scene: CanvasExportScene, frameRect: Rect) {
+function drawStructuredPoem(ctx: CanvasRenderingContext2D, scene: CanvasExportScene, frameRect: Rect, handwriting: HandwritingModule | null) {
   const { typography } = scene;
   const poemLayout = createStructuredPoemLayout({
     poem: typography.poem,
@@ -219,7 +222,19 @@ function drawStructuredPoem(ctx: CanvasRenderingContext2D, scene: CanvasExportSc
       : `${section.fontWeight} ${section.fontSize}px ${section.fontFamily}`;
     ctx.textAlign = section.layout.writingMode === 'vertical-rl' ? 'center' : 'left';
     ctx.textBaseline = section.layout.writingMode === 'vertical-rl' ? 'middle' : 'top';
-    drawTextLayout(ctx, section.layout, section.letterSpacing, (poemLayout.scale ? 0 : startX) + section.x, (poemLayout.scale ? 0 : startY) + section.y);
+    const offsetX = (poemLayout.scale ? 0 : startX) + section.x;
+    const offsetY = (poemLayout.scale ? 0 : startY) + section.y;
+    if (handwriting && isHandwritingFont(section.fontFamily)) {
+      handwriting.paintHandwrittenLayout(ctx, section.layout, {
+        fontSize: section.fontSize,
+        fontWeight: section.fontWeight,
+        color: typography.textColor,
+        letterSpacing: section.letterSpacing,
+        seedKey: section.key,
+      }, offsetX, offsetY);
+    } else {
+      drawTextLayout(ctx, section.layout, section.letterSpacing, offsetX, offsetY);
+    }
     ctx.restore();
   });
   ctx.restore();
@@ -230,6 +245,7 @@ function drawCustomText(
   customText: CustomText,
   scene: CanvasExportScene,
   frameRect: Rect,
+  handwriting: HandwritingModule | null,
 ) {
   const spacing = resolveCustomTextSpacing(customText, scene.typography);
   const { x: translateX, y: translateY } = positionToCanvasPoint(frameRect, customText);
@@ -254,7 +270,16 @@ function drawCustomText(
   applyTextShadow(ctx, scene.typography);
   ctx.textAlign = layout.writingMode === 'vertical-rl' ? 'center' : 'left';
   ctx.textBaseline = layout.writingMode === 'vertical-rl' ? 'middle' : 'top';
-  drawTextLayout(ctx, layout, spacing.letterSpacing, -layout.width / 2, -layout.height / 2);
+  if (handwriting && isHandwritingFont(customText.fontFamily || scene.typography.fontFamily)) {
+    handwriting.paintHandwrittenLayout(ctx, layout, {
+      fontSize: customText.fontSize,
+      color: customText.color,
+      letterSpacing: spacing.letterSpacing,
+      seedKey: `custom-${customText.id}`,
+    }, -layout.width / 2, -layout.height / 2);
+  } else {
+    drawTextLayout(ctx, layout, spacing.letterSpacing, -layout.width / 2, -layout.height / 2);
+  }
   ctx.restore();
 }
 
@@ -370,6 +395,25 @@ export async function renderCanvasExport(inputScene: CanvasExportScene, options:
     ...scene.decorations.customTexts.filter(item => item.text.trim())
       .map(item => ensureFontReady(item.fontFamily || scene.typography.fontFamily, item.text, 400)),
   ]);
+  // 手写 mode: fetch the stroke data for the characters drawn by brush, and
+  // the fallback face for punctuation and other characters it lacks.
+  const handwrittenText = [
+    ...sectionSpecs
+      .filter(section => section.text.trim() && isHandwritingFont(section.fontFamily))
+      .map(section => section.text),
+    // Custom text that inherits the card font is written by hand too.
+    ...scene.decorations.customTexts
+      .filter(item => item.text.trim() && isHandwritingFont(item.fontFamily || scene.typography.fontFamily))
+      .map(item => item.text),
+  ].join('');
+  let handwriting: HandwritingModule | null = null;
+  if (handwrittenText) {
+    handwriting = await import('../handwriting');
+    await Promise.all([
+      handwriting.loadHandwritingGlyphs(handwrittenText),
+      ensureFontReady(HANDWRITING_FALLBACK_FONT, handwrittenText),
+    ]);
+  }
   if (scene.decorations.showStamp && !isSealMotifId(scene.decorations.stamp.motifId)) {
     // Graphic seals require no font network access. Text seals preload only
     // the glyphs actually drawn, including the '印' empty-text fallback.
@@ -400,13 +444,13 @@ export async function renderCanvasExport(inputScene: CanvasExportScene, options:
       await drawLogo(ctx, layer.item, positioningRect);
     }
   }
-  if (!options.skipPoem) drawStructuredPoem(ctx, scene, positioningRect);
+  if (!options.skipPoem) drawStructuredPoem(ctx, scene, positioningRect, handwriting);
 
   if (scene.decorations.showStamp) drawStamp(ctx, scene, positioningRect);
 
   for (const layer of layers) {
     if (layer.kind === 'customText') {
-      drawCustomText(ctx, layer.item, scene, positioningRect);
+      drawCustomText(ctx, layer.item, scene, positioningRect, handwriting);
     } else if (!layer.item.ornamentId) {
       await drawLogo(ctx, layer.item, positioningRect);
     }
