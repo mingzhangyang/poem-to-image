@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Columns3, LayoutTemplate, Rows3 } from 'lucide-react';
-import { BAKUDAI_FONT, MASA_FONT, getOtherFontOptions, getRecommendedFontOptions, getUnlistedFontOption } from '../../fontOptions';
+import { BAKUDAI_FONT, HANDWRITING_OPTION, MASA_FONT, getOtherFontOptions, getRecommendedFontOptions, getUnlistedFontOption } from '../../fontOptions';
+import { isHandwritingFont } from '../../handwritingFont';
 import { getVerifiedSealFont } from '../../sealFontSources';
 import type { Language } from '../../translations';
 import type { ContentSectionProps, FontWeight, TranslateFn, TypographySectionProps, WritingMode } from '../../types';
@@ -28,9 +29,11 @@ export function TypographyPanel({ language, t, typography, content }: Typography
   ].join('\n');
   const allFonts = [...recommendedFonts, ...otherFonts];
   const matchedFont = allFonts.find((option) => option.value === typography.fontFamily) ?? unlistedFont;
-  const rawFontLabel = matchedFont
-    ? (matchedFont.value === MASA_FONT ? t('fontMasa') : matchedFont.value === BAKUDAI_FONT ? t('fontBakudai') : matchedFont.label)
-    : typography.fontFamily.split(',')[0]?.replaceAll(/["']/g, '').trim() ?? '';
+  const rawFontLabel = isHandwritingFont(typography.fontFamily)
+    ? t('fontHandwriting')
+    : matchedFont
+      ? (matchedFont.value === MASA_FONT ? t('fontMasa') : matchedFont.value === BAKUDAI_FONT ? t('fontBakudai') : matchedFont.label)
+      : typography.fontFamily.split(',')[0]?.replaceAll(/["']/g, '').trim() ?? '';
   const fontName = rawFontLabel.replace(/\s*[（(].*[）)]\s*$/, '').trim() || rawFontLabel;
   const summary = `${fontName} · ${t('baseFontSize')} ${typography.fontSize}px · ${typography.writingMode === 'vertical-rl' ? t('vertical') : t('horizontal')}`;
   return (
@@ -60,6 +63,9 @@ export function TypographyPanel({ language, t, typography, content }: Typography
             className="app-select text-sm"
           >
             {unlistedFont && <option value={unlistedFont.value}>{unlistedFont.label}</option>}
+            <optgroup label={t('fontGroupHandwriting')}>
+              <option value={HANDWRITING_OPTION.value}>{t('fontHandwriting')}</option>
+            </optgroup>
             <optgroup label={t('fontGroupRecommended')}>
               {recommendedFonts.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -76,6 +82,9 @@ export function TypographyPanel({ language, t, typography, content }: Typography
             </optgroup>
           </select>
           <TraditionalFontHint font={typography.fontFamily} text={globalFontText} t={t} />
+          {isHandwritingFont(typography.fontFamily) && (
+            <p className="mt-1 text-xs text-(--app-accent-500)" role="note">{t('fontHandwritingHint')}</p>
+          )}
           {getVerifiedSealFont(typography.fontFamily) && (
             <p className="mt-1 text-xs text-amber-700" role="note">{t('fontHistoricalCoverageHint')}</p>
           )}
@@ -254,6 +263,7 @@ export function TypographyPanel({ language, t, typography, content }: Typography
                     const unlisted = getUnlistedFontOption(content.poemStyle[`${scope}FontFamily`]);
                     return unlisted && <option value={unlisted.value}>{unlisted.label}</option>;
                   })()}
+                  <option value={HANDWRITING_OPTION.value}>{t('fontHandwriting')}</option>
                   {[...recommendedFonts, ...otherFonts].map((option) => (
                     <option key={option.value} value={option.value}>{option.value === MASA_FONT ? t('fontMasa') : option.value === BAKUDAI_FONT ? t('fontBakudai') : option.label}</option>
                   ))}

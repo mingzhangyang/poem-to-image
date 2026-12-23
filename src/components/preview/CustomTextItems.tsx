@@ -301,6 +301,7 @@ const DraggableCustomTextItem: FC<DraggableCustomTextItemProps> = ({
           }}
         >
           <TextLayoutBlock
+            sectionKey={`custom-${customText.id}`}
             layout={textLayout}
             fontFamily={effectiveFont}
             fontSize={customText.fontSize}

@@ -16,3 +16,8 @@
 /template-previews/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
+
+# 手写 mode stroke data: changes only with the pinned hanzi package version.
+/hanzi-data/*
+  ! Cache-Control
+  Cache-Control: public, max-age=604800
