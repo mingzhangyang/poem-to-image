@@ -113,10 +113,10 @@ function BuiltInTemplateCard({ t, template, isActive, onApply, variant = 'compac
         template={template}
         className="aspect-[2/3] w-16 shrink-0 self-center rounded-lg"
       />
-      <div className="flex min-w-0 flex-1 flex-col justify-between gap-2 py-0.5">
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-2 py-0.5">
         <div className="min-w-0">
           {/* Wraps the Apply pill below the name when the sidebar is narrow. */}
-          <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
             <div className="min-w-0 break-words text-sm font-semibold leading-5 text-(--app-ink)">{t(template.nameKey)}</div>
             <span
               className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
@@ -127,11 +127,6 @@ function BuiltInTemplateCard({ t, template, isActive, onApply, variant = 'compac
             </span>
           </div>
         </div>
-        {template.usesBackgroundImage ? (
-          <span className="w-fit rounded-full border border-[rgba(37,99,235,0.24)] bg-[rgba(59,130,246,0.08)] px-2 py-0.5 text-xs font-semibold text-[#1d4ed8]">
-            {t('templateImageBadge')}
-          </span>
-        ) : null}
       </div>
     </button>
   );
@@ -199,22 +194,20 @@ export function TemplatesPanel({ t, templates, background, session }: TemplatesP
         icon={<Sparkles className="w-4 h-4" />}
         tint="var(--app-cat-templates)"
         summary={activeName ? t(activeName.nameKey) : t('backgroundLibraryHint')}
+        hideHeading
       >
         <div className="space-y-4">
-          <div>
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <span className="text-xs font-semibold text-(--app-accent-500) uppercase tracking-wide">{t('builtInBackgrounds')}</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsLibraryOpen(true);
-                }}
-                className="app-button-primary inline-flex min-h-10 items-center gap-1.5 px-3 py-1 text-xs"
-              >
-                <Expand className="h-3.5 w-3.5" />
-                {t('browseBackgrounds')} ({builtIns.length})
-              </button>
-            </div>
+          <div className="space-y-3">
+            <button
+              type="button"
+              onClick={() => {
+                setIsLibraryOpen(true);
+              }}
+              className="app-button-primary inline-flex min-h-11 w-full items-center justify-center gap-2 px-3 py-2 text-xs font-semibold"
+            >
+              <Expand aria-hidden="true" className="h-3.5 w-3.5" />
+              {t('browseBackgrounds')} ({builtIns.length})
+            </button>
 
             <div className="grid gap-3" data-testid="compact-template-grid">
               {previewBuiltIns.map((template) => (

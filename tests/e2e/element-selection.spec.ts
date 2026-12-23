@@ -68,7 +68,7 @@ test('印章 selection reveals its professional controls', async ({ page, isMobi
   await expect(stamp).toBeFocused();
   await expect(page.getByRole('tab', { name: '元素', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#desktop-controls-panel [data-element-kind="stamp"]')).toBeInViewport();
-  await expect(page.getByRole('group', { name: '中国印章样式库' })).toBeAttached();
+  await expect(page.getByRole('button', { name: /^中国印章样式库/ })).toBeAttached();
 });
 
 test('cross-type selection, ornament resize and blank canvas stay in sync', async ({ page, isMobile }) => {

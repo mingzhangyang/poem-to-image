@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openPanel, openPoemEditor } from './helpers/sidebarNavigation';
+import { isDesktopLayout, openPanel, openPoemEditor, panelSummary } from './helpers/sidebarNavigation';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -70,4 +70,36 @@ test('background type choices preserve pressed semantics and shared selected col
   await gradient.click();
   await expect(solid).toHaveAttribute('aria-pressed', 'false');
   await expect(gradient).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('typography writing modes, style panel, and AI panel stay clear and compact', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await openPanel(page, 'Typography');
+  await expect(panelSummary(page, 'Typography')).toContainText('Playfair Display');
+  await expect(panelSummary(page, 'Typography')).not.toContainText('"');
+  const horizontal = page.getByRole('button', { name: 'Horizontal', exact: true });
+  const vertical = page.getByRole('button', { name: 'Vertical', exact: true });
+  await expect(horizontal).toHaveText('Horizontal');
+  await expect(vertical).toHaveText('Vertical');
+  expect((await horizontal.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await vertical.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+  if (isDesktopLayout(page)) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openPanel(page, 'Templates');
+    const templatesRegion = page.getByRole('region', { name: 'Built-in backgrounds', exact: true });
+    await expect(templatesRegion.getByText('Image BG')).toHaveCount(0);
+
+    await openPanel(page, 'Background');
+    await page.getByRole('button', { name: 'AI', exact: true }).click();
+    const gemini = page.getByRole('button', { name: /^Gemini\b/ });
+    const openai = page.getByRole('button', { name: /^OpenAI\b/ });
+    const [geminiBox, openaiBox] = await Promise.all([gemini.boundingBox(), openai.boundingBox()]);
+    expect(geminiBox && openaiBox).toBeTruthy();
+    expect(Math.abs(geminiBox!.y - openaiBox!.y)).toBeLessThan(2);
+    const generate = page.getByRole('button', { name: /Generate AI Background/ });
+    const generateBox = await generate.boundingBox();
+    expect(generateBox).not.toBeNull();
+    expect(generateBox!.y + generateBox!.height).toBeLessThanOrEqual(900);
+  }
 });

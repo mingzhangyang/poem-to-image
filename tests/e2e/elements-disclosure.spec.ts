@@ -61,6 +61,11 @@ test('seal visibility toggle retains collapsed fine-tuning and seal values', asy
   const opacity = placed.getByRole('slider', { name: '印章透明度' });
 
   await toggle.check();
+  await expect(advanced).toHaveAttribute('aria-expanded', 'false');
+  await expect(size).toBeVisible();
+  await expect(rotation).toHaveCount(0);
+  await expect(opacity).toHaveCount(0);
+  await advanced.click();
   await expect(advanced).toHaveAttribute('aria-expanded', 'true');
   await size.fill('123');
   await rotation.fill('17');

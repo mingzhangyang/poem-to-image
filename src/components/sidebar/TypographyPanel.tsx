@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LayoutTemplate, Text, TextCursorInput } from 'lucide-react';
+import { Columns3, LayoutTemplate, Rows3 } from 'lucide-react';
 import { BAKUDAI_FONT, MASA_FONT, getOtherFontOptions, getRecommendedFontOptions, getUnlistedFontOption } from '../../fontOptions';
 import { getVerifiedSealFont } from '../../sealFontSources';
 import type { Language } from '../../translations';
@@ -26,10 +26,12 @@ export function TypographyPanel({ language, t, typography, content }: Typography
     content.poemStyle.bodyFontFamily ? '' : content.poem.body,
     content.poem.sourceNote,
   ].join('\n');
-  const fontName = typography.fontFamily
-    .split(',')[0]
-    ?.replaceAll("'", '')
-    .trim();
+  const allFonts = [...recommendedFonts, ...otherFonts];
+  const matchedFont = allFonts.find((option) => option.value === typography.fontFamily) ?? unlistedFont;
+  const rawFontLabel = matchedFont
+    ? (matchedFont.value === MASA_FONT ? t('fontMasa') : matchedFont.value === BAKUDAI_FONT ? t('fontBakudai') : matchedFont.label)
+    : typography.fontFamily.split(',')[0]?.replaceAll(/["']/g, '').trim() ?? '';
+  const fontName = rawFontLabel.replace(/\s*[（(].*[）)]\s*$/, '').trim() || rawFontLabel;
   const summary = `${fontName} · ${t('baseFontSize')} ${typography.fontSize}px · ${typography.writingMode === 'vertical-rl' ? t('vertical') : t('horizontal')}`;
   return (
     <ControlSection
@@ -128,21 +130,27 @@ export function TypographyPanel({ language, t, typography, content }: Typography
         </p>
 
         <div className="flex gap-2 pt-2 border-t border-[rgba(34,48,52,0.06)]">
-          <div className="app-segment flex-1 p-1 rounded-lg flex">
-            {(['horizontal-tb', 'vertical-rl'] as WritingMode[]).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                onClick={() => typography.onWritingModeChange(mode)}
-                className={`flex-1 py-1.5 flex justify-center items-center rounded-md transition-all ${
-                  typography.writingMode === mode ? 'app-segment-button-active' : 'text-(--app-accent-500) hover:text-(--app-accent-700)'
-                }`}
-                aria-label={mode === 'horizontal-tb' ? t('horizontal') : t('vertical')}
-                aria-pressed={typography.writingMode === mode}
-              >
-                {mode === 'horizontal-tb' ? <Text className="w-4 h-4" /> : <TextCursorInput className="w-4 h-4 rotate-90" />}
-              </button>
-            ))}
+          <div className="app-segment flex-1 p-1 rounded-lg flex gap-1" role="group" aria-label={`${t('horizontal')} / ${t('vertical')}`}>
+            {(['horizontal-tb', 'vertical-rl'] as WritingMode[]).map((mode) => {
+              const label = mode === 'horizontal-tb' ? t('horizontal') : t('vertical');
+              const isActive = typography.writingMode === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => typography.onWritingModeChange(mode)}
+                  className={`min-h-11 flex-1 flex justify-center items-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium transition-all ${
+                    isActive ? 'app-segment-button-active' : 'text-(--app-accent-700) hover:text-(--app-ink)'
+                  }`}
+                  aria-pressed={isActive}
+                >
+                  {mode === 'horizontal-tb'
+                    ? <Rows3 aria-hidden="true" className="w-4 h-4 shrink-0" />
+                    : <Columns3 aria-hidden="true" className="w-4 h-4 shrink-0" />}
+                  <span>{label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 

@@ -69,7 +69,7 @@ export interface SealStyleGalleryProps {
 export function SealStyleGallery({ stamp, t, onSelect, onUseSampleText }: SealStyleGalleryProps) {
   const headerRef = useRef<HTMLButtonElement>(null);
   const [filter, setFilter] = useState<LibraryFilter>('all');
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   // Load the one default traditional face only if a textual gallery is visible.
   useEffect(() => {
     if (expanded && filter !== 'graphic') ensureFontLoaded(CNS_SEAL_FONT_STACK);

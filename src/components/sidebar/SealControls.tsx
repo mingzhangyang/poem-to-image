@@ -26,9 +26,9 @@ interface SealControlsProps {
 export function SealControls({ t, decorations }: SealControlsProps) {
   const isComposingRef = useRef(false);
   const [stampInputText, setStampInputText] = useState(decorations.stamp.text);
-  // Default open keeps familiar, testable editor controls accessible;
-  // readers can collapse glyph-level adjustments for a simpler view.
-  const [showAdvancedSealSettings, setShowAdvancedSealSettings] = useState(true);
+  // Start collapsed so core seal controls fit within a single screen;
+  // font, glyph, motif, composition, rotation and opacity expand on demand.
+  const [showAdvancedSealSettings, setShowAdvancedSealSettings] = useState(false);
 
   useEffect(() => {
     if (!isComposingRef.current) {
@@ -61,44 +61,6 @@ export function SealControls({ t, decorations }: SealControlsProps) {
 
       {decorations.showStamp && decorations.stampSupported ? (
         <div className="rounded-xl bg-white border border-[rgba(34,48,52,0.08)] p-3 space-y-3">
-          <SealStyleGallery
-            stamp={decorations.stamp}
-            t={t}
-            onSelect={(id) => decorations.onStampChange({
-              ...getSealStyleDesignUpdates(id),
-              // The selected design changes visual defaults, never identity.
-              textureSeed: getNaturalSealSeed(decorations.stamp),
-            })}
-            onUseSampleText={applyStampText}
-          />
-
-          <div>
-            <label className="mb-1 block text-xs text-(--app-accent-500)">{t('stampMode')}</label>
-            <select
-              aria-label={t('stampMode')}
-              value={decorations.stamp.mode ?? 'modern'}
-              onChange={(event) => {
-                const mode = event.target.value as 'zhuwen' | 'baiwen' | 'modern';
-                // Preserve the hidden text font while changing a graphic seal's face.
-                const textSeal = !isSealMotifId(decorations.stamp.motifId);
-                decorations.onStampChange({
-                  mode,
-                  ...(mode === 'zhuwen' ? { colorScheme: 'outline' as const } : {}),
-                  ...(mode === 'baiwen' ? { colorScheme: 'filled' as const } : {}),
-                  ...(textSeal && mode !== 'modern' && !isSealScriptFont(decorations.stamp.fontFamily)
-                    ? { fontFamily: CNS_SEAL_FONT_STACK } : {}),
-                  ...(textSeal && mode === 'modern' && isSealScriptFont(decorations.stamp.fontFamily)
-                    ? { fontFamily: '"Ma Shan Zheng", cursive' } : {}),
-                });
-              }}
-              className="app-select text-sm"
-            >
-              <option value="modern">{t('stampModeModern')}</option>
-              <option value="zhuwen">{t('stampColorOutline')}</option>
-              <option value="baiwen">{t('stampColorFilled')}</option>
-            </select>
-          </div>
-
           <div className="grid grid-cols-[1fr_auto] gap-2 items-center">
             <label className="text-xs text-(--app-accent-500)">{t(isSealMotifId(decorations.stamp.motifId) ? 'stampArtwork' : 'stampText')}</label>
             <button
@@ -165,38 +127,85 @@ export function SealControls({ t, decorations }: SealControlsProps) {
             </div>
           )}
 
-          <div>
-            <label className="block text-xs text-(--app-accent-500) mb-1">{t('stampStyle')}</label>
-            <select
-              aria-label={t('stampStyle')}
-              value={decorations.stamp.style}
-              onChange={(event) => decorations.onStampChange({ style: event.target.value as StampStyle })}
-              className="app-select text-sm"
-            >
-              <option value="square">{t('stampStyleSquare')}</option>
-              <option value="round">{t('stampStyleRound')}</option>
-              <option value="brush">{t('stampStyleBrush')}</option>
-              <option value="rect-vertical">{t('stampStyleRectVertical')}</option>
-              <option value="rect-horizontal">{t('stampStyleRectHorizontal')}</option>
-              <option value="oval">{t('stampStyleOval')}</option>
-            </select>
+          <SealInkControls
+            stamp={decorations.stamp}
+            t={t}
+            onChange={decorations.onStampChange}
+          />
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs text-(--app-accent-500)">
+              <span>{t('stampSize')}</span>
+              <span>{decorations.stamp.size}px</span>
+            </div>
+            <input
+              type="range"
+              aria-label={t('stampSize')}
+              aria-valuetext={`${decorations.stamp.size}px`}
+              min="56"
+              max="180"
+              value={decorations.stamp.size}
+              onChange={(event) => decorations.onStampChange({ size: Number(event.target.value) })}
+              className="app-range app-range-warm"
+            />
           </div>
 
-          {!isSealMotifId(decorations.stamp.motifId) && isTraditionalStamp(decorations.stamp) && (
-            <SealCompositionControls
-              stamp={decorations.stamp}
-              t={t}
-              onChange={decorations.onStampChange}
-            />
-          )}
+          <SealStyleGallery
+            stamp={decorations.stamp}
+            t={t}
+            onSelect={(id) => decorations.onStampChange({
+              ...getSealStyleDesignUpdates(id),
+              // The selected design changes visual defaults, never identity.
+              textureSeed: getNaturalSealSeed(decorations.stamp),
+            })}
+            onUseSampleText={applyStampText}
+          />
 
-          {!isSealMotifId(decorations.stamp.motifId) && isTraditionalStamp(decorations.stamp) && (
-            <SealGlyphFineEditor
-              stamp={decorations.stamp}
-              t={t}
-              onChange={decorations.onStampChange}
-            />
-          )}
+          <div className="grid grid-cols-2 gap-2">
+            <div className="min-w-0">
+              <label className="mb-1 block text-xs text-(--app-accent-500)">{t('stampMode')}</label>
+              <select
+                aria-label={t('stampMode')}
+                value={decorations.stamp.mode ?? 'modern'}
+                onChange={(event) => {
+                  const mode = event.target.value as 'zhuwen' | 'baiwen' | 'modern';
+                  // Preserve the hidden text font while changing a graphic seal's face.
+                  const textSeal = !isSealMotifId(decorations.stamp.motifId);
+                  decorations.onStampChange({
+                    mode,
+                    ...(mode === 'zhuwen' ? { colorScheme: 'outline' as const } : {}),
+                    ...(mode === 'baiwen' ? { colorScheme: 'filled' as const } : {}),
+                    ...(textSeal && mode !== 'modern' && !isSealScriptFont(decorations.stamp.fontFamily)
+                      ? { fontFamily: CNS_SEAL_FONT_STACK } : {}),
+                    ...(textSeal && mode === 'modern' && isSealScriptFont(decorations.stamp.fontFamily)
+                      ? { fontFamily: '"Ma Shan Zheng", cursive' } : {}),
+                  });
+                }}
+                className="app-select text-sm"
+              >
+                <option value="modern">{t('stampModeModern')}</option>
+                <option value="zhuwen">{t('stampColorOutline')}</option>
+                <option value="baiwen">{t('stampColorFilled')}</option>
+              </select>
+            </div>
+
+            <div className="min-w-0">
+              <label className="block text-xs text-(--app-accent-500) mb-1">{t('stampStyle')}</label>
+              <select
+                aria-label={t('stampStyle')}
+                value={decorations.stamp.style}
+                onChange={(event) => decorations.onStampChange({ style: event.target.value as StampStyle })}
+                className="app-select text-sm"
+              >
+                <option value="square">{t('stampStyleSquare')}</option>
+                <option value="round">{t('stampStyleRound')}</option>
+                <option value="brush">{t('stampStyleBrush')}</option>
+                <option value="rect-vertical">{t('stampStyleRectVertical')}</option>
+                <option value="rect-horizontal">{t('stampStyleRectHorizontal')}</option>
+                <option value="oval">{t('stampStyleOval')}</option>
+              </select>
+            </div>
+          </div>
 
           {isExtendedStampStyle(decorations.stamp.style) && (
             <div className="space-y-2">
@@ -218,23 +227,11 @@ export function SealControls({ t, decorations }: SealControlsProps) {
             </div>
           )}
 
-          <SealMotifPicker
-            value={isSealMotifId(decorations.stamp.motifId) ? decorations.stamp.motifId : undefined}
-            onChange={(motifId) => decorations.onStampChange({ motifId })}
-            t={t}
-          />
-
-          <SealInkControls
-            stamp={decorations.stamp}
-            t={t}
-            onChange={decorations.onStampChange}
-          />
-
           <button
             type="button"
             aria-expanded={showAdvancedSealSettings}
             onClick={() => setShowAdvancedSealSettings((previous) => !previous)}
-            className="flex w-full items-center justify-between rounded-lg border border-[rgba(34,48,52,0.12)] bg-[rgba(244,230,217,0.24)] px-3 py-2 text-xs font-medium text-(--app-accent-700)"
+            className="flex min-h-11 w-full items-center justify-between rounded-lg border border-[rgba(34,48,52,0.12)] bg-[rgba(244,230,217,0.24)] px-3 py-2 text-xs font-medium text-(--app-accent-700)"
           >
             {t('stampAdvancedSettings')}
             {showAdvancedSealSettings
@@ -242,34 +239,39 @@ export function SealControls({ t, decorations }: SealControlsProps) {
               : <ChevronDown aria-hidden="true" className="h-4 w-4" />}
           </button>
 
-          {showAdvancedSealSettings && !isSealMotifId(decorations.stamp.motifId) && (
-            <SealFontControls
-              stamp={decorations.stamp}
-              t={t}
-              onChange={decorations.onStampChange}
-              inspected={inspected}
-            />
-          )}
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs text-(--app-accent-500)">
-              <span>{t('stampSize')}</span>
-              <span>{decorations.stamp.size}px</span>
-            </div>
-            <input
-              type="range"
-              aria-label={t('stampSize')}
-              aria-valuetext={`${decorations.stamp.size}px`}
-              min="56"
-              max="180"
-              value={decorations.stamp.size}
-              onChange={(event) => decorations.onStampChange({ size: Number(event.target.value) })}
-              className="app-range app-range-warm"
-            />
-          </div>
-
           {showAdvancedSealSettings && (
-            <>
+            <div className="space-y-3 pt-1">
+              {!isSealMotifId(decorations.stamp.motifId) && (
+                <SealFontControls
+                  stamp={decorations.stamp}
+                  t={t}
+                  onChange={decorations.onStampChange}
+                  inspected={inspected}
+                />
+              )}
+
+              {!isSealMotifId(decorations.stamp.motifId) && isTraditionalStamp(decorations.stamp) && (
+                <SealCompositionControls
+                  stamp={decorations.stamp}
+                  t={t}
+                  onChange={decorations.onStampChange}
+                />
+              )}
+
+              {!isSealMotifId(decorations.stamp.motifId) && isTraditionalStamp(decorations.stamp) && (
+                <SealGlyphFineEditor
+                  stamp={decorations.stamp}
+                  t={t}
+                  onChange={decorations.onStampChange}
+                />
+              )}
+
+              <SealMotifPicker
+                value={isSealMotifId(decorations.stamp.motifId) ? decorations.stamp.motifId : undefined}
+                onChange={(motifId) => decorations.onStampChange({ motifId })}
+                t={t}
+              />
+
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs text-(--app-accent-500)">
                   <span>{t('stampRotation')}</span>
@@ -303,7 +305,7 @@ export function SealControls({ t, decorations }: SealControlsProps) {
                   className="app-range app-range-warm"
                 />
               </div>
-            </>
+            </div>
           )}
         </div>
       ) : null}
