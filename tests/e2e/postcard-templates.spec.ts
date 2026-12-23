@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { openPanel } from './helpers/sidebarNavigation';
+import { openPanel, openPoemEditor } from './helpers/sidebarNavigation';
 
 
 const postcardBackground = '/template-backgrounds/postcard-vintage-travel.v2.svg';
@@ -107,8 +107,7 @@ test('postcard gallery artwork loads and the edited postcard survives reload and
     await drawer.getByRole('button', { name: 'Close controls', exact: true }).click();
     await expect(drawer).toBeHidden();
   }
-  await openPanel(page, 'Content');
-  await page.getByRole('button', { name: 'Open Editor' }).click();
+  await openPoemEditor(page);
   const editor = page.getByRole('dialog', { name: 'Poem Editor' });
   await editor.locator('#poem-editor-title-input').fill('');
   await editor.locator('#poem-editor-author-input').fill('');

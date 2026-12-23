@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { openPanel } from './helpers/sidebarNavigation';
+import { openPanel, openPoemEditor } from './helpers/sidebarNavigation';
 
 const thinThumb = /^rgb\(104, 141, 131\) rgba\(0, 0, 0, 0\)$/;
 
@@ -51,8 +51,7 @@ test('shared scrollbar palette covers the page and background library without bl
 test('poem editor keeps native touch and forced-colors scrolling', async ({ page }, testInfo) => {
   const custom = testInfo.project.name === 'chromium-desktop';
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  if (!custom) await page.getByRole('button', { name: 'Content', exact: true }).click();
-  await page.getByRole('button', { name: 'Open Editor' }).click();
+  await openPoemEditor(page);
   const dialog = page.getByRole('dialog', { name: 'Poem Editor' });
   await expect(dialog).toBeVisible();
   const scroller = dialog.locator('.overflow-y-auto').first();

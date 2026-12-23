@@ -72,8 +72,10 @@ test('presets update selected seal modes and preserve text/position through undo
   // the preset; otherwise Undo may coalesce it with the setup edits (800ms).
   await page.clock.runFor(850);
 
+  await page.getByRole('button', { name: /^中国印章样式库/ }).click();
   await page.getByRole('button', { name: '传统朱文姓名印' }).click();
   await expect(mode).toHaveValue('zhuwen');
+  await page.getByRole('button', { name: '精细调整' }).click();
   await expect(page.getByRole('combobox', { name: '印章字体' })).toHaveValue(
     '"InkPoem CNS Seal", "Noto Serif SC", serif',
   );
@@ -105,6 +107,7 @@ for (const edit of ['mode', 'font'] as const) {
     await openPanel(page, '装饰');
     await expect(page.getByRole('checkbox', { name: '显示印章' })).toBeChecked();
     const mode = page.getByRole('combobox', { name: '印章模式' });
+    await page.getByRole('button', { name: '精细调整' }).click();
     const font = page.getByRole('combobox', { name: '印章字体' });
     if (edit === 'mode') {
       await mode.selectOption('baiwen');
@@ -119,6 +122,7 @@ for (const edit of ['mode', 'font'] as const) {
     // Settings is a rail tab; leave it for the Decorations panel.
     await openPanel(page, '裝飾');
     await expect(page.getByRole('combobox', { name: '印章模式' })).toHaveValue(expectedMode);
+    await page.getByRole('button', { name: '細部調整' }).click();
     await expect(page.getByRole('combobox', { name: '印章字體' })).toHaveValue(expectedFont);
   });
 }
@@ -191,6 +195,7 @@ test('glyph size and stroke sliders persist through editor reload', async ({ pag
   await openPanel(page, '装饰');
   await page.getByRole('checkbox', { name: '显示印章' }).check();
   await expect(page.getByRole('textbox', { name: '印章文字' })).toHaveValue('印');
+  await page.getByRole('button', { name: '精细调整' }).click();
   const textSize = page.getByRole('slider', { name: '印文字号' });
   const stroke = page.getByRole('slider', { name: '印文笔画粗细' });
   await expect(textSize).toHaveValue('100');
@@ -208,6 +213,7 @@ test('glyph size and stroke sliders persist through editor reload', async ({ pag
   })).toEqual([1.1, 4]);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await openPanel(page, '装饰');
+  await page.getByRole('button', { name: '精细调整' }).click();
   await expect(page.getByRole('slider', { name: '印文字号' })).toHaveValue('110');
   await expect(page.getByRole('slider', { name: '印文笔画粗细' })).toHaveValue('4');
 });

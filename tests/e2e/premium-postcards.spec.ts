@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { openPanel } from './helpers/sidebarNavigation';
+import { openPanel, openPoemEditor } from './helpers/sidebarNavigation';
 
 const cards = [
   ['European Travel Postcard', '/template-backgrounds/postcard-premium-europe.webp'],
@@ -43,12 +43,7 @@ test('premium gallery assets load, poem stays editable, selection restores and e
     return [draft?.background?.backgroundImage, draft?.background?.backgroundSize];
   })).toEqual([cards[0][1], 'cover']);
 
-  if (mobile) {
-    const drawer = page.getByRole('dialog', { name: 'Style', exact: true });
-    await drawer.getByRole('button', { name: 'Close controls', exact: true }).click();
-  }
-  await openPanel(page, 'Content');
-  await page.getByRole('button', { name: 'Open Editor' }).click();
+  await openPoemEditor(page);
   const editor = page.getByRole('dialog', { name: 'Poem Editor' });
   await editor.locator('#poem-editor-body-input').fill('A postcard sent across the sea');
   await editor.getByRole('button', { name: 'Done' }).click();

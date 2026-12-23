@@ -135,6 +135,19 @@ test('Chinese paper preview contains no poem, seal or handwriting and does not a
   await page.evaluate(() => localStorage.setItem('poem-to-image.language', 'zh-CN'));
   await page.reload({ waitUntil: 'domcontentloaded' });
 
+  // First-visit Chinese showcase starts with a vermilion seal; starting a new blank
+  // work removes it so we can verify Graceful Whitespace never re-adds one.
+  await expect(page.getByLabel('印章元素')).toHaveCount(1);
+  if ((page.viewportSize()?.width ?? 0) < 1024) {
+    await page.locator('#mobile-work-trigger').click();
+    await page.getByRole('button', { name: '新建', exact: true }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#mobile-controls-drawer')).toBeHidden();
+  } else {
+    await page.getByRole('button', { name: '新建', exact: true }).click();
+  }
+  await expect(page.getByLabel('印章元素')).toHaveCount(0);
+
   await openPanel(page, '模版');
   await page.getByRole('button', { name: /^浏览全部背景 \(/ }).click();
   const library = page.getByRole('dialog', { name: '内置背景' });

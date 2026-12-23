@@ -13,9 +13,9 @@ export { ALL_EDITOR_TEMPLATES } from './definitions';
 // drafts and saved active-template markers can still be restored.
 const CURATED_EDITOR_TEMPLATE_IDS: EditorTemplateId[] = [
   // The compact background recommendations use these first four distinct materials.
+  'song-floral',
   'graceful-whitespace',
   'modern-minimal',
-  'song-floral',
   'illuminated-manuscript',
 
   'kraft-fiber',

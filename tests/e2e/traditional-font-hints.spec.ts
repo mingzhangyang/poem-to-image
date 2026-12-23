@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openPanel, isDesktopLayout } from './helpers/sidebarNavigation';
+import { openPanel, openPoemEditor } from './helpers/sidebarNavigation';
 import { readDraft } from './helpers/readDraft';
 import { CNS_SEAL_FONT_STACK } from '../../src/sealTypography';
 
@@ -41,19 +41,11 @@ test('traditional suggestions follow effective layer font and do not rewrite the
     localStorage.setItem('poem-to-image.language', 'en');
   });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  const closeDrawer = async () => {
-    if (!isDesktopLayout(page)) {
-      const drawer = page.locator('#mobile-controls-drawer');
-      await drawer.getByRole('button', { name: 'Close controls', exact: true }).click();
-      await expect(drawer).toBeHidden();
-    }
-  };
-  await openPanel(page, 'Content');
-  await page.getByRole('button', { name: /Open Editor/ }).click();
+  await openPoemEditor(page);
   const editor = page.getByRole('dialog', { name: 'Poem Editor', exact: true });
   await editor.getByRole('textbox', { name: 'Body', exact: true }).fill('一二三四五六七八九十诗诗安宁');
   await editor.getByRole('button', { name: 'Done', exact: true }).click();
-  await closeDrawer();
+  await expect(editor).toBeHidden();
   await openPanel(page, 'Typography');
 
   const globalFont = page.getByRole('combobox', { name: 'Font Family', exact: true });

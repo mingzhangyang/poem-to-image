@@ -1,4 +1,4 @@
-import { PenLine, TextCursorInput, Upload } from 'lucide-react';
+import { PenLine, Stamp, TextCursorInput, Upload } from 'lucide-react';
 import type { DecorationsSectionProps, TranslateFn } from '../../types';
 
 interface AddElementActionsProps {
@@ -50,18 +50,25 @@ export function AddElementActions({ t, decorations }: AddElementActionsProps) {
         </label>
       </div>
       {decorations.stampSupported ? (
-        <div className="flex items-center justify-between">
-          <label className="text-xs text-(--app-accent-700) flex items-center gap-2">
+        <div
+          className={`flex min-h-11 items-center justify-between gap-2 rounded-xl border px-3 py-2 transition-colors ${
+            decorations.showStamp
+              ? 'border-[rgba(185,67,54,0.32)] bg-[rgba(185,67,54,0.07)]'
+              : 'border-(--app-line) bg-(--app-surface-strong)'
+          }`}
+        >
+          <label className="flex min-h-8 flex-1 cursor-pointer items-center gap-2 text-sm font-medium text-(--app-ink)">
             <input
               type="checkbox"
               checked={decorations.showStamp}
               onChange={(event) => decorations.onShowStampChange(event.target.checked)}
               className="app-checkbox rounded"
             />
-            {t('showStamp')}
+            <Stamp aria-hidden="true" className={`h-4 w-4 shrink-0 ${decorations.showStamp ? 'text-[#a03428]' : 'text-(--app-accent-600)'}`} />
+            <span>{t('showStamp')}</span>
           </label>
           {decorations.showStamp ? (
-            <span className="text-[11px] font-medium rounded-full bg-[rgba(155,95,67,0.12)] px-2 py-1 text-[#8a523b]">{t('dragStampHint')}</span>
+            <span className="shrink-0 rounded-full bg-[rgba(185,67,54,0.12)] px-2.5 py-1 text-[11px] font-medium text-[#8a2e23]">{t('dragStampHint')}</span>
           ) : null}
         </div>
       ) : null}

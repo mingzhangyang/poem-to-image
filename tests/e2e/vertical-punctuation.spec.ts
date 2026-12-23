@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openPanel } from './helpers/sidebarNavigation';
+import { openPanel, openPoemEditor } from './helpers/sidebarNavigation';
 
 test('vertical Chinese punctuation keeps upright ink, column order and export availability', async ({ page }, testInfo) => {
   await page.route('**/api/billing/packages', route => route.fulfill({
@@ -11,10 +11,7 @@ test('vertical Chinese punctuation keeps upright ink, column order and export av
   });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   const isMobile = (page.viewportSize()?.width ?? 0) < 1024;
-  if (isMobile) {
-    await page.getByRole('button', { name: 'Content', exact: true }).click();
-  }
-  await page.getByRole('button', { name: 'Open Editor' }).click();
+  await openPoemEditor(page);
   const editor = page.getByRole('dialog', { name: 'Poem Editor' });
   await editor.getByPlaceholder('Title').fill('静夜思');
   await editor.getByPlaceholder('Enter your poem here...').fill(
@@ -24,11 +21,7 @@ test('vertical Chinese punctuation keeps upright ink, column order and export av
 
   const drawer = page.locator('#mobile-controls-drawer');
   if (isMobile) {
-    // Closing the editor leaves the Content sheet open; the backdrop blocks
-    // the dock, so close it before opening Typography from More.
-    await expect(drawer).toBeVisible();
-    await drawer.getByRole('button', { name: 'Close controls' }).click();
-    await expect(drawer).toBeHidden();
+    await expect(drawer).toHaveCount(0);
   }
   await openPanel(page, 'Typography');
   await page.getByRole('button', { name: 'Vertical', exact: true }).click();
@@ -48,8 +41,7 @@ test('vertical Chinese punctuation keeps upright ink, column order and export av
   });
 
   // No source text is rewritten: source is still accessible through the editor.
-  await openPanel(page, 'Content');
-  await page.getByRole('button', { name: 'Open Editor' }).click();
+  await openPoemEditor(page);
   await expect(page.getByRole('dialog', { name: 'Poem Editor' })
     .getByPlaceholder('Enter your poem here...')).toHaveValue(
     '床前明月光，\n疑是地上霜。\n举头望明月，\n低头思故乡。',

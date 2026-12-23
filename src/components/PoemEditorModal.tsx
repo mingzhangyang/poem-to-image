@@ -46,13 +46,13 @@ export function PoemEditorModal({ isOpen, onClose, t, content }: PoemEditorModal
           aria-describedby="poem-editor-description"
           tabIndex={-1}
         >
-          <div className="flex items-start justify-between gap-4 border-b border-(--app-line) px-5 py-5 sm:px-7 lg:px-10">
+          <div className="flex items-start justify-between gap-4 border-b border-(--app-line) px-5 pb-3 pt-[max(0.875rem,env(safe-area-inset-top))] sm:px-7 sm:py-5 lg:px-10">
             <div className="min-w-0">
               <div className="text-[11px] font-semibold uppercase tracking-[0.24em] text-(--app-accent-500)">
                 {t('content')}
               </div>
-              <h2 id="poem-editor-title" className="mt-2 text-2xl font-semibold text-(--app-ink)">{t('poemEditorTitle')}</h2>
-              <p id="poem-editor-description" className="mt-2 max-w-2xl text-sm leading-6 text-(--app-accent-500)">{t('poemEditorHint')}</p>
+              <h2 id="poem-editor-title" className="mt-1 text-xl font-semibold text-(--app-ink) sm:mt-2 sm:text-2xl">{t('poemEditorTitle')}</h2>
+              <p id="poem-editor-description" className="mt-1 max-w-2xl text-xs leading-5 text-(--app-accent-500) sm:mt-2 sm:text-sm sm:leading-6">{t('poemEditorHint')}</p>
             </div>
 
             <button
@@ -65,18 +65,18 @@ export function PoemEditorModal({ isOpen, onClose, t, content }: PoemEditorModal
             </button>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-7 lg:px-10">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-3 sm:px-7 sm:py-5 lg:px-10">
             <div className="mx-auto max-w-4xl">
-              <div className="mb-5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-(--app-accent-500)">
+              <div className="mb-3 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-(--app-accent-500) sm:mb-5">
                 <BookOpenText className="h-4 w-4" />
                 <span>{t('poemEditorTextSection')}</span>
               </div>
 
-              <PoemAutofillNotice t={t} content={content} className="mb-4" />
+              <PoemAutofillNotice t={t} content={content} className="mb-3 sm:mb-4" />
 
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  <div>
+              <div className="space-y-3 sm:space-y-4">
+                <div className="grid grid-cols-2 gap-3 sm:gap-4">
+                  <div className="min-w-0">
                     <label htmlFor="poem-editor-title-input" className="mb-1.5 block text-xs text-(--app-accent-600)">{t('poemTitle')}</label>
                     <input
                       id="poem-editor-title-input"
@@ -88,7 +88,7 @@ export function PoemEditorModal({ isOpen, onClose, t, content }: PoemEditorModal
                     />
                   </div>
 
-                  <div>
+                  <div className="min-w-0">
                     <label htmlFor="poem-editor-author-input" className="mb-1.5 block text-xs text-(--app-accent-600)">{t('poemAuthor')}</label>
                     <input
                       id="poem-editor-author-input"
@@ -105,7 +105,7 @@ export function PoemEditorModal({ isOpen, onClose, t, content }: PoemEditorModal
                   <label htmlFor="poem-editor-body-input" className="mb-1.5 block text-xs text-(--app-accent-600)">{t('poemBody')}</label>
                   <textarea
                     id="poem-editor-body-input"
-                    className="app-textarea h-[min(56vh,42rem)] resize-none text-sm leading-7"
+                    className="app-textarea min-h-36 h-[min(29dvh,32rem)] resize-none text-sm leading-7 sm:min-h-52 sm:h-[min(42dvh,32rem)]"
                     value={content.poem.body}
                     onChange={(event) => content.onBodyChange(event.target.value)}
                     placeholder={t('enterPoem')}
@@ -128,7 +128,7 @@ export function PoemEditorModal({ isOpen, onClose, t, content }: PoemEditorModal
 
           </div>
 
-          <div className="flex justify-end border-t border-(--app-line) px-5 py-4 sm:px-7">
+          <div className="flex justify-end border-t border-(--app-line) px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:px-7">
             <button
               type="button"
               onClick={onClose}

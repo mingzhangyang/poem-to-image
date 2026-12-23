@@ -76,7 +76,7 @@ export function SealInkControls({ stamp, t, onChange }: SealInkControlsProps) {
                 key={color}
                 type="button"
                 onClick={() => onChange({ inkColor: color })}
-                className={`h-6 w-6 rounded-full border transition-transform ${isActive ? 'scale-110 border-[rgba(34,48,52,0.36)] ring-2 ring-[rgba(20, 169, 155,0.18)]' : 'border-white/80 hover:scale-105'}`}
+                className={`h-6 w-6 rounded-full border transition-transform ${isActive ? 'scale-110 border-[rgba(34,48,52,0.36)] ring-2 ring-[rgba(12,114,107,0.35)]' : 'border-white/80 hover:scale-105'}`}
                 style={{ backgroundColor: color }}
                 aria-label={label}
                 title={label}

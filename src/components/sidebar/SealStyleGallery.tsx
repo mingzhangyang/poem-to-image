@@ -69,7 +69,7 @@ export interface SealStyleGalleryProps {
 export function SealStyleGallery({ stamp, t, onSelect, onUseSampleText }: SealStyleGalleryProps) {
   const headerRef = useRef<HTMLButtonElement>(null);
   const [filter, setFilter] = useState<LibraryFilter>('all');
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   // Load the one default traditional face only if a textual gallery is visible.
   useEffect(() => {
     if (expanded && filter !== 'graphic') ensureFontLoaded(CNS_SEAL_FONT_STACK);
@@ -92,7 +92,7 @@ export function SealStyleGallery({ stamp, t, onSelect, onUseSampleText }: SealSt
         type="button"
         aria-expanded={expanded}
         onClick={() => setExpanded((previous) => !previous)}
-        className="flex w-full items-center justify-between gap-2 rounded-lg border border-[rgba(34,48,52,0.12)] bg-[rgba(244,230,217,0.3)] px-3 py-2 text-left text-xs font-medium text-(--app-accent-700)"
+        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-[rgba(34,48,52,0.12)] bg-[rgba(244,230,217,0.3)] px-3 py-2 text-left text-xs font-medium text-(--app-accent-700)"
       >
         <span>{t('stampLibraryTitle')}</span>
         <span className="ml-auto min-w-0 truncate text-[11px] text-[#a04434]">

@@ -13,10 +13,11 @@ interface PoemBoxProps {
   select: ElementSelectionContextValue['select'];
   textColor: string;
   sharedTextShadow: string;
+  effectiveScale: number;
 }
 
 /** Render the existing measured text box and resize handles without extra DOM wrappers. */
-export function PoemBox({ interaction, poemTextRef, t, selection, select, textColor, sharedTextShadow }: PoemBoxProps) {
+export function PoemBox({ interaction, poemTextRef, t, selection, select, textColor, sharedTextShadow, effectiveScale }: PoemBoxProps) {
   const {
     poemBoxRef, livePosition, poemLayout, isDragging, isResizing,
     handlePointerDown, handleResizePointerDown, handleResizeDoubleClick, handlePoemKeyboardMove,
@@ -39,7 +40,7 @@ export function PoemBox({ interaction, poemTextRef, t, selection, select, textCo
         onFocus={() => select({ kind: 'poem', id: 'poem' })}
         tabIndex={0}
         aria-label={t('poemBody')}
-        className="pointer-events-auto relative flex cursor-move touch-none select-none flex-col items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(20, 169, 155,0.45)]"
+        className="pointer-events-auto relative flex cursor-move touch-none select-none flex-col items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--app-focus-color) focus-visible:ring-2 focus-visible:ring-[rgba(12,114,107,0.45)]"
       >
         {/* Hover/drag/resize border indicator — absolutely positioned, no effect on text layout */}
         {(selection?.kind === 'poem' || isDragging || isResizing) && (
@@ -61,7 +62,12 @@ export function PoemBox({ interaction, poemTextRef, t, selection, select, textCo
               transition: 'border 0.12s ease, box-shadow 0.12s ease',
             }}
           >
-            <TextBoxResizeHandles onPointerDown={handleResizePointerDown} onDoubleClick={handleResizeDoubleClick} />
+            <TextBoxResizeHandles
+              effectiveScale={effectiveScale}
+              testIdPrefix="poem-resize"
+              onPointerDown={handleResizePointerDown}
+              onDoubleClick={handleResizeDoubleClick}
+            />
           </div>
         )}
         <div

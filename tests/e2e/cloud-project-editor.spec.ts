@@ -2,14 +2,13 @@ import { expect, test, type Page } from '@playwright/test';
 import { parseProjectBundle } from '../../src/cloudProjectBundle';
 import type { CloudProject } from '../../src/cloudProjects/api';
 import { readDraft } from './helpers/readDraft';
-import { isDesktopLayout, openPanel, openWork } from './helpers/sidebarNavigation';
+import { isDesktopLayout, openPanel, openPoemEditor, openWork } from './helpers/sidebarNavigation';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAFElEQVR4nGP0XhDPAANMDEgANwcAQWQBUlRTZ6oAAAAASUVORK5CYII=', 'base64');
 
 async function editTitle(page: Page, title: string) {
   await closeDrawer(page);
-  await openPanel(page, 'Content');
-  await page.getByRole('button', { name: 'Open Editor' }).click();
+  await openPoemEditor(page);
   await page.getByPlaceholder('Title').fill(title);
   await page.getByRole('button', { name: 'Done' }).click();
   await closeDrawer(page);

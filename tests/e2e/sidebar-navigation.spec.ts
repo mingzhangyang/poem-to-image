@@ -359,14 +359,20 @@ test.describe('desktop navigation rail', () => {
 test.describe('mobile dock and More menu', () => {
   test.skip(({ isMobile }) => !isMobile, 'The dock is the mobile layout');
 
-  test('the Content drawer keeps typing in the full-screen editor', async ({ page }) => {
+  test('tapping Content in the mobile dock opens the full-screen editor directly', async ({ page }) => {
     await dismissOnboarding(page);
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await page.locator('#mobile-dock').getByRole('button', { name: 'Content', exact: true }).click();
-    const drawer = page.locator('#mobile-controls-drawer');
-    await expect(drawer.getByRole('button', { name: /Open Editor/ })).toBeVisible();
-    await expect(drawer.getByRole('textbox')).toHaveCount(0);
+    const contentButton = page.locator('#mobile-dock').getByRole('button', { name: 'Content', exact: true });
+    await contentButton.click();
+    await expect(page.locator('#mobile-controls-drawer')).toHaveCount(0);
+    const editor = page.getByRole('dialog', { name: 'Poem Editor' });
+    await expect(editor).toBeVisible();
+    await expect(editor.getByRole('textbox', { name: 'Body' })).toBeEditable();
     await expect(page.locator('[data-content-inline-fields]')).toHaveCount(0);
+    await editor.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(editor).toBeHidden();
+    await expect(page.locator('#mobile-controls-drawer')).toHaveCount(0);
+    await expect(contentButton).toBeFocused();
   });
 
   test('the public gallery is a direct link in More, even on a narrow mobile viewport', async ({ page }) => {

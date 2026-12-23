@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openPanel, isDesktopLayout } from './helpers/sidebarNavigation';
+import { openPanel, openPoemEditor, isDesktopLayout } from './helpers/sidebarNavigation';
 import { readDraft } from './helpers/readDraft';
 
 const layers = ['Body', 'Title', 'Author', 'Notes'] as const;
@@ -40,15 +40,14 @@ for (const viewport of [{ width: 1440, height: 960 }, { width: 390, height: 844 
       bodyScale: 0.7, titleScale: 1.2, authorScale: 1.2, sourceScale: 1.2,
     });
     await closeDrawer();
-    await openPanel(page, 'Content');
-    await page.getByRole('button', { name: /Open Editor/ }).click();
+    await openPoemEditor(page);
     const editor = page.getByRole('dialog', { name: 'Poem Editor', exact: true });
     await expect(editor.getByRole('textbox', { name: 'Body' })).toBeVisible();
     await expect(editor.getByRole('textbox', { name: 'Notes', exact: true })).toBeVisible();
     await expect(editor.getByRole('slider')).toHaveCount(0);
     await expect(editor.getByRole('tab')).toHaveCount(0);
     await editor.getByRole('button', { name: 'Done', exact: true }).click();
-    await closeDrawer();
+    await expect(editor).toBeHidden();
     await openPanel(page, 'Typography');
     await selectScope('Body');
     await expect(size('Body')).toHaveValue('70');

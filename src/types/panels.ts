@@ -188,4 +188,6 @@ export interface ControlSectionProps {
   children: ReactNode;
   /** Optional per-section accent color (CSS value), e.g. 'var(--app-cat-templates)'. */
   tint?: string;
+  /** Hide the visible heading when a parent tablist already titles this section. */
+  hideHeading?: boolean;
 }

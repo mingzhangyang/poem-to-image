@@ -10,6 +10,9 @@
 }
 .library-muted { color: var(--library-muted); }
 
+/* Programmatic heading focus aids screen readers without drawing a box on arrival. */
+.library-heading[tabindex="-1"]:focus { outline: none; }
+
 .library-view-toggle { display: inline-flex; gap: 2px; padding: 3px; background: var(--app-accent-50); border-radius: var(--app-radius-control); }
 .library-view-toggle button {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;

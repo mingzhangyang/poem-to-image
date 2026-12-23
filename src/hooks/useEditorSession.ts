@@ -52,15 +52,18 @@ export function useEditorSession(
   const { getToken, isLoaded, isSignedIn, userId } = useAppAuth();
 
   const { language, initialLanguageRef, t, changeLanguage } = useAppLanguage();
+  const [initialDocument] = useState<LocalEditorDraftState | EditorDocument>(
+    () => initialState ?? createDefaultEditorDocument(initialLanguageRef.current),
+  );
 
-  const [poem, setPoem] = useState(() => initialState?.poem ?? DEFAULT_POEMS[initialLanguageRef.current]);
-  const [poemStyle, setPoemStyle] = useState(() => normalizePoemLayerStyle(initialState?.poemStyle));
+  const [poem, setPoem] = useState(() => initialDocument.poem);
+  const [poemStyle, setPoemStyle] = useState(() => normalizePoemLayerStyle(initialDocument.poemStyle));
   const poemAutofill = usePoemAutofill({ poem, language });
 
-  const [canvasWidth, setCanvasWidthState] = useState(() => normalizeCanvasSize(initialState?.canvasWidth, 1080));
-  const [canvasHeight, setCanvasHeightState] = useState(() => normalizeCanvasSize(initialState?.canvasHeight, 1350));
+  const [canvasWidth, setCanvasWidthState] = useState(() => normalizeCanvasSize(initialDocument.canvasWidth, 1080));
+  const [canvasHeight, setCanvasHeightState] = useState(() => normalizeCanvasSize(initialDocument.canvasHeight, 1350));
   const [presetSize, setPresetSize] = useState(() => {
-    const savedPresetId = initialState?.presetSize ?? DEFAULT_CANVAS_PRESET_ID;
+    const savedPresetId = initialDocument.presetSize ?? DEFAULT_CANVAS_PRESET_ID;
     const savedPreset = getCanvasSizePresetById(savedPresetId);
     // Legacy selectors persist their dimensions as a ratio ID (e.g. 1080x1350).
     // Accept those IDs only when their recorded dimensions still match.
@@ -81,18 +84,7 @@ export function useEditorSession(
     setCanvasHeightState((current) => normalizeCanvasSize(value, current));
   }, []);
 
-  const handleLanguageChange = useCallback(
-    (newLang: Language) => {
-      setPoem((prev) => {
-        const isDefault = Object.values(DEFAULT_POEMS).some((poem) => isSamePoemContent(poem, prev));
-        return isDefault ? DEFAULT_POEMS[newLang] : prev;
-      });
-      changeLanguage(newLang);
-    },
-    [changeLanguage],
-  );
-
-  const typography = useTypographyConfig(language, initialState?.typography);
+  const typography = useTypographyConfig(language, initialDocument.typography, !initialState);
   const decorations = useDecorationsConfig({
     language,
     t,
@@ -100,7 +92,7 @@ export function useEditorSession(
     textColor: typography.textColor,
     writingMode: typography.writingMode,
     onCustomTextAdded: () => showPanel('elements'),
-    initialDraft: initialState?.decorations,
+    initialDraft: initialDocument.decorations,
   });
   const background = useBackgroundConfig({
     text: getPlainPoemText(poem),
@@ -117,7 +109,7 @@ export function useEditorSession(
     getToken,
     accountId: isSignedIn ? userId : null,
     onBalanceChange: refetchBalance,
-    initialDraft: initialState?.background,
+    initialDraft: initialDocument.background,
   });
   // Commands are the only multi-field edit boundary; one canonical snapshot
   // then feeds history, persistence, reusable templates and export.
@@ -260,6 +252,24 @@ export function useEditorSession(
     pristineRef.current = fresh ? documentRef.current : null;
     return flushCurrent();
   }, [clearTemplateSelection, editorCommands.restoreDocument, flushCurrent]);
+
+  const { setShowStamp } = decorations;
+  const handleLanguageChange = useCallback(
+    (newLang: Language) => {
+      const wasPristineShowcase = !workBindingRef.current
+        && isDeepEqual(documentRef.current, createDefaultEditorDocument(language));
+      setPoem((prev) => {
+        const isDefault = Object.values(DEFAULT_POEMS).some((item) => isSamePoemContent(item, prev));
+        return isDefault ? DEFAULT_POEMS[newLang] : prev;
+      });
+      if (wasPristineShowcase) {
+        setShowStamp(isStampSupportedForEditor(newLang));
+        pristineRef.current = createDefaultEditorDocument(newLang);
+      }
+      changeLanguage(newLang);
+    },
+    [changeLanguage, setShowStamp, language],
+  );
 
   return {
     language, t, handleLanguageChange, poem, setPoem, poemStyle, setPoemStyle,

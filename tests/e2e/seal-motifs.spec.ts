@@ -19,6 +19,7 @@ test('motif mode preserves underlying text across selection, reload and returnin
   await page.getByRole('checkbox', { name: '显示印章' }).check();
   const sealText = page.getByRole('textbox', { name: '印章文字' });
   await sealText.fill('李明之印');
+  await page.getByRole('button', { name: '精细调整' }).click();
   const textFont = page.getByRole('combobox', { name: '印章字体' });
   await textFont.selectOption('"Ma Shan Zheng", cursive');
   const originalFont = await textFont.inputValue();
@@ -38,6 +39,7 @@ test('motif mode preserves underlying text across selection, reload and returnin
 
   await page.reload({ waitUntil: 'domcontentloaded' });
   await openPanel(page, '装饰');
+  await page.getByRole('button', { name: '精细调整' }).click();
   await expect(page.getByRole('button', { name: '山水', exact: true }))
     .toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: '文字印', exact: true }).click();
@@ -51,6 +53,7 @@ test('switching zh-CN to zh-TW does not replace a template stamp with a chosen m
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await openPanel(page, '装饰');
   await expect(page.getByRole('checkbox', { name: '显示印章' })).toBeChecked();
+  await page.getByRole('button', { name: '精细调整' }).click();
   await page.getByRole('button', { name: '山水', exact: true }).click();
   await expect(page.getByRole('button', { name: '山水', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
@@ -58,6 +61,7 @@ test('switching zh-CN to zh-TW does not replace a template stamp with a chosen m
   await page.getByRole('button', { name: '繁體中文', exact: true }).click();
   // Settings is a rail tab; leave it for the Decorations panel.
   await openPanel(page, '裝飾');
+  await page.getByRole('button', { name: '細部調整' }).click();
   await expect(page.getByRole('button', { name: '山水', exact: true }))
     .toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => page.evaluate(() => {
@@ -71,9 +75,11 @@ test('cold-restored motif does not fetch the hidden seal-script font', async ({ 
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await openPanel(page, '装饰');
   await page.getByRole('checkbox', { name: '显示印章' }).check();
+  await page.getByRole('button', { name: /^中国印章样式库/ }).click();
   await page.getByRole('button', { name: '传统朱文姓名印' }).click();
   // The preset defaults to verified CNS Seal. Explicitly choose the Jinwen
   // face to exercise cold restoration of a hidden, on-demand font.
+  await page.getByRole('button', { name: '精细调整' }).click();
   const originalFont = '"InkPoem Chine-Culture Jinwen", "Noto Serif SC", serif';
   await page.getByRole('combobox', { name: '印章字体' }).selectOption(originalFont);
   await expect(page.getByRole('combobox', { name: '印章字体' })).toHaveValue(originalFont);
@@ -114,6 +120,7 @@ test('cold-restored motif does not fetch the hidden seal-script font', async ({ 
     const freshPage = await freshContext.newPage();
     await freshPage.goto(new URL('/', page.url()).toString(), { waitUntil: 'domcontentloaded' });
     await openPanel(freshPage, '装饰');
+    await freshPage.getByRole('button', { name: '精细调整' }).click();
     await expect(freshPage.getByRole('button', { name: '山水', exact: true }))
       .toHaveAttribute('aria-pressed', 'true');
     // The isolated context has an empty font cache, so attempted fetches hit the route.

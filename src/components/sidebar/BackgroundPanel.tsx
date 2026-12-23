@@ -95,6 +95,7 @@ export function BackgroundPanel({ t, language, background, balance, canLeaveEdit
       icon={<Palette className="w-4 h-4" />}
       tint="var(--app-cat-background)"
       summary={summary}
+      hideHeading
     >
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-2">
@@ -264,23 +265,18 @@ export function BackgroundPanel({ t, language, background, balance, canLeaveEdit
         ) : null}
 
         {background.backgroundType === 'ai' ? (
-          <div className="app-card space-y-4 p-4">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-xs font-medium uppercase tracking-wide text-(--app-accent-700)">{t('aiProvider')}</div>
-                  <p className="mt-1 text-xs leading-5 text-[rgba(51,88,87,0.82)]">
-                    {t('aiModelHint')}
-                  </p>
-                </div>
+          <div className="app-card space-y-3 p-3.5">
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0 text-xs font-semibold uppercase tracking-wide text-(--app-accent-700)">{t('aiProvider')}</div>
                 {balance !== null && balance !== undefined ? (
-                  <div className="rounded-full border border-(--app-accent-200) bg-white px-3 py-1 text-xs font-medium text-(--app-accent-700)">
+                  <div className="shrink-0 whitespace-nowrap rounded-full border border-(--app-accent-200) bg-white px-2.5 py-1 text-xs font-medium text-(--app-accent-700)">
                     {t('creditBalance')}: {balance}
                   </div>
                 ) : null}
               </div>
 
-              <div className="grid grid-rows-2 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 {aiProviders.map((provider) => {
                   const meta = PROVIDER_META[provider];
                   const isActive = background.aiProvider === provider;
@@ -290,98 +286,50 @@ export function BackgroundPanel({ t, language, background, balance, canLeaveEdit
                       type="button"
                       onClick={() => background.onAiProviderChange(provider)}
                       aria-pressed={isActive}
-                      className={`rounded-2xl border p-3 text-left transition-all ${
+                      className={`min-h-11 rounded-xl border p-2.5 text-left transition-colors ${
                         isActive
-                          ? 'border-(--app-accent-500) bg-(--app-accent-700) text-white shadow-[0_14px_30px_var(--app-accent-shadow)]'
-                          : 'border-(--app-accent-200) bg-white text-(--app-accent-900) hover:border-(--app-accent-300) hover:bg-(--app-accent-50)'
+                          ? 'border-(--app-brand) bg-(--app-brand) text-white'
+                          : 'border-(--app-line) bg-(--app-surface-strong) text-(--app-ink) hover:border-(--app-accent-300) hover:bg-(--app-accent-50)'
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <div className="text-sm font-semibold">{meta.title}</div>
-                          <div className={`mt-1 text-xs font-medium ${isActive ? 'text-[rgba(237,244,243,0.92)]' : 'text-(--app-accent-600)'}`}>
-                            {t(meta.tradeoffKey)}
-                          </div>
-                        </div>
-                        <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-semibold ${isActive ? 'bg-white/15 text-white' : 'bg-(--app-accent-100) text-(--app-accent-700)'}`}>
+                      <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1">
+                        <span className="text-sm font-semibold">{meta.title}</span>
+                        <span className={`shrink-0 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${isActive ? 'bg-white/18 text-white' : 'bg-(--app-accent-100) text-(--app-accent-700)'}`}>
                           {CREDIT_COST[provider]} {CREDIT_COST[provider] === 1 ? t('creditsPerGen') : t('creditsPerGenMultiple')}
                         </span>
                       </div>
-                      <p className={`mt-2 text-xs leading-5 ${isActive ? 'text-[rgba(255,250,242,0.92)]' : 'text-(--app-accent-700)'}`}>
-                        {t(meta.detailKey)}
-                      </p>
+                      <div className={`mt-1 text-[11px] leading-4 ${isActive ? 'text-white/90' : 'text-(--app-muted)'}`}>
+                        {t(meta.tradeoffKey)}
+                      </div>
                     </button>
                   );
                 })}
               </div>
+              <p className="text-xs leading-5 text-(--app-muted)">
+                {t(PROVIDER_META[background.aiProvider].detailKey)}
+              </p>
             </div>
 
-            <textarea
-              aria-label={t('aiPromptLabel')}
-              aria-describedby={promptDisclosureId}
-              className="app-textarea h-20 text-sm resize-none"
-              value={background.aiPrompt}
-              onChange={(event) => background.onAiPromptChange(event.target.value)}
-              maxLength={MAX_AI_PROMPT_LENGTH}
-              placeholder={t('aiPromptPlaceholder')}
-            />
-            <div className="text-right text-xs text-[rgba(51,88,87,0.82)]">
-              {background.aiPrompt.length}/{MAX_AI_PROMPT_LENGTH}
+            <div className="space-y-1">
+              <textarea
+                aria-label={t('aiPromptLabel')}
+                aria-describedby={promptDisclosureId}
+                className="app-textarea h-16 text-sm resize-none"
+                value={background.aiPrompt}
+                onChange={(event) => background.onAiPromptChange(event.target.value)}
+                maxLength={MAX_AI_PROMPT_LENGTH}
+                placeholder={t('aiPromptPlaceholder')}
+              />
+              <div className="text-right text-[11px] text-(--app-muted)">
+                {background.aiPrompt.length}/{MAX_AI_PROMPT_LENGTH}
+              </div>
             </div>
-            <div className="rounded-2xl border border-[rgba(34,48,52,0.08)] bg-white/80">
-              <button
-                type="button"
-                onClick={() => setIsPromptHelpOpen((current) => !current)}
-                className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors hover:bg-(--app-accent-50)"
-                aria-expanded={isPromptHelpOpen}
-              >
-                <span className="min-w-0">
-                  <span className="block text-xs font-semibold uppercase tracking-[0.18em] text-(--app-accent-500)">{t('promptSuggestions')}</span>
-                  <span className="mt-1 block text-xs text-(--app-accent-500)">
-                    {t(background.aiProvider === 'gemini' ? 'geminiTip' : 'openaiTip')}
-                  </span>
-                </span>
-                <span className="shrink-0 rounded-full border border-[rgba(34,48,52,0.08)] bg-white p-1 text-(--app-accent-600)">
-                  {isPromptHelpOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-                </span>
-              </button>
 
-              {isPromptHelpOpen ? (
-                <div className="space-y-3 border-t border-[rgba(34,48,52,0.06)] px-3 py-3">
-                  <div className="flex flex-wrap gap-2">
-                    {PROMPT_SUGGESTIONS.map((suggestion) => {
-                      const isSelected = background.aiPrompt.trim() === suggestion;
-
-                      return (
-                        <button
-                          key={suggestion}
-                          type="button"
-                          onClick={() => background.onAiPromptChange(suggestion)}
-                          aria-pressed={isSelected}
-                          className="app-chip px-3 py-1.5 text-xs"
-                        >
-                          {suggestion}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <p className="text-xs leading-5 text-(--app-accent-500)">{t('aiEnglishPromptHint')}</p>
-                  <div className="rounded-xl border border-(--app-accent-200) bg-white/85 px-3 py-2 text-xs text-[rgba(51,88,87,0.82)]">
-                    {t(background.aiProvider === 'gemini' ? 'geminiTip' : 'openaiTip')}
-                  </div>
-                </div>
-              ) : null}
-            </div>
-            <p id={promptDisclosureId} className="text-xs leading-5 text-(--app-accent-700)">
-              {t('aiPromptDisclosure')
-                .replace('{limit}', String(MAX_AI_POEM_LENGTH))
-                .replace('{provider}', PROVIDER_META[background.aiProvider].title)}
-            </p>
             <button
               onClick={background.onGenerateAiBackground}
               aria-describedby={promptDisclosureId}
               disabled={!canGenerate}
-              className="app-button-primary w-full py-2 px-4 text-white rounded-lg text-sm font-medium transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
+              className="app-button-primary min-h-11 w-full px-4 py-2 text-white rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
             >
               {background.isGeneratingAI ? (
                 <>
@@ -393,6 +341,7 @@ export function BackgroundPanel({ t, language, background, balance, canLeaveEdit
                 </>
               )}
             </button>
+
             {balance !== null && hasEnoughCredits ? (
               <p className="text-xs text-(--app-accent-600)">
                 {t('creditBalance')}: {balance} → {balance - requiredCredits}
@@ -410,11 +359,59 @@ export function BackgroundPanel({ t, language, background, balance, canLeaveEdit
                 ) : null}
               </div>
             ) : null}
+            {background.aiError ? <p className="text-xs text-red-600" role="alert">{background.aiError}</p> : null}
+
+            <div className="rounded-xl border border-(--app-line) bg-white/80">
+              <button
+                type="button"
+                onClick={() => setIsPromptHelpOpen((current) => !current)}
+                className="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-(--app-accent-50)"
+                aria-expanded={isPromptHelpOpen}
+              >
+                <span className="min-w-0">
+                  <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-(--app-accent-600)">{t('promptSuggestions')}</span>
+                  <span className="mt-0.5 block text-xs leading-4 text-(--app-muted)">
+                    {t(background.aiProvider === 'gemini' ? 'geminiTip' : 'openaiTip')}
+                  </span>
+                </span>
+                <span className="shrink-0 rounded-full border border-(--app-line) bg-white p-1 text-(--app-accent-600)">
+                  {isPromptHelpOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                </span>
+              </button>
+
+              {isPromptHelpOpen ? (
+                <div className="space-y-2.5 border-t border-(--app-line) px-3 py-2.5">
+                  <div className="flex flex-wrap gap-1.5">
+                    {PROMPT_SUGGESTIONS.map((suggestion) => {
+                      const isSelected = background.aiPrompt.trim() === suggestion;
+
+                      return (
+                        <button
+                          key={suggestion}
+                          type="button"
+                          onClick={() => background.onAiPromptChange(suggestion)}
+                          aria-pressed={isSelected}
+                          className="app-chip px-2.5 py-1 text-xs"
+                        >
+                          {suggestion}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-xs leading-5 text-(--app-muted)">{t('aiEnglishPromptHint')}</p>
+                </div>
+              ) : null}
+            </div>
+
+            <p id={promptDisclosureId} className="text-xs leading-5 text-(--app-muted)">
+              {t('aiPromptDisclosure')
+                .replace('{limit}', String(MAX_AI_POEM_LENGTH))
+                .replace('{provider}', PROVIDER_META[background.aiProvider].title)}
+            </p>
             <p className="text-xs leading-5 text-(--app-muted)">
               {t('pricingGenerationShort')}{' '}
               <EditorRouteLink to="/pricing" canLeaveEditor={canLeaveEditor} className="app-accent-link underline underline-offset-2">{t('pricing')}</EditorRouteLink>
             </p>
-            {background.aiError ? <p className="mt-2 text-xs text-red-600" role="alert">{background.aiError}</p> : null}
           </div>
         ) : null}
 

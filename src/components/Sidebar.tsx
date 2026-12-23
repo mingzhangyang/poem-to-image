@@ -1,7 +1,7 @@
 import { ElementSelectionContext } from '../elementSelection';
 import { Suspense, lazy, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Ellipsis, FileText, MessageSquare, Shield, X } from 'lucide-react';
+import { Cloud, Ellipsis, FileText, MessageSquare, Shield, X } from 'lucide-react';
 import { SUPPORT_MAILTO } from '../support';
 import { EditorRouteLink } from './sidebar/EditorRouteLink';
 import type { SidebarPanel, SidebarProps } from '../types';
@@ -15,6 +15,7 @@ import { useDialogA11y } from '../hooks/useDialogA11y';
 
 const CanvasSizePanel = lazy(async () => ({ default: (await import('./sidebar/CanvasSizePanel')).CanvasSizePanel }));
 const DecorationsPanel = lazy(async () => ({ default: (await import('./sidebar/DecorationsPanel')).DecorationsPanel }));
+const PoemEditorModal = lazy(async () => ({ default: (await import('./PoemEditorModal')).PoemEditorModal }));
 const SettingsPanel = lazy(async () => ({ default: (await import('./sidebar/SettingsPanel')).SettingsPanel }));
 const StylePanel = lazy(async () => ({ default: (await import('./sidebar/StylePanel')).StylePanel }));
 const TypographyPanel = lazy(async () => ({ default: (await import('./sidebar/TypographyPanel')).TypographyPanel }));
@@ -77,6 +78,7 @@ export function Sidebar({
 }: SidebarProps & { canLeaveEditor: () => boolean; saveNotice?: ReactNode; workActionsRef: (element: HTMLDivElement | null) => void }) {
   const { editRequest } = useContext(ElementSelectionContext);
   const [activeMobilePanel, setActiveMobilePanel] = useState<MobilePanel | null>(null);
+  const [isMobilePoemEditorOpen, setIsMobilePoemEditorOpen] = useState(false);
   const [isDesktop, setIsDesktop] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
   const templateSession = useTemplatePanelSession();
   const showPreview = activeMobilePanel === 'typography' || activeMobilePanel === 'style';
@@ -100,31 +102,46 @@ export function Sidebar({
       setIsDesktop(event.matches);
       if (event.matches) {
         setActiveMobilePanel(null);
+        setIsMobilePoemEditorOpen(false);
       }
     };
 
     mediaQuery.addEventListener('change', handleChange);
     setIsDesktop(mediaQuery.matches);
-    if (mediaQuery.matches) setActiveMobilePanel(null);
+    if (mediaQuery.matches) {
+      setActiveMobilePanel(null);
+      setIsMobilePoemEditorOpen(false);
+    }
     return () => mediaQuery.removeEventListener('change', handleChange);
   }, []);
 
-  // The onboarding CTA requests the editor before a mobile panel is mounted.
-  // Mount Content so it can consume the same request as the desktop panel.
+  // The onboarding CTA requests the editor directly on phones without an extra drawer hop.
   const editorOpenRequestId = content.editorOpenRequestId;
+  const onEditorOpenRequestHandled = content.onEditorOpenRequestHandled;
   useEffect(() => {
     if (!isDesktop && editorOpenRequestId && editorOpenRequestId > 0) {
-      setActiveMobilePanel('content');
+      setActiveMobilePanel(null);
+      onDesktopViewChange('content');
+      setIsMobilePoemEditorOpen(true);
+      onEditorOpenRequestHandled?.();
     }
-  }, [isDesktop, editorOpenRequestId]);
+  }, [isDesktop, editorOpenRequestId, onDesktopViewChange, onEditorOpenRequestHandled]);
 
   useEffect(() => {
     if (editRequest > 0 && !window.matchMedia('(min-width: 1024px)').matches) {
+      setIsMobilePoemEditorOpen(false);
       setActiveMobilePanel('elements');
     }
   }, [editRequest]);
 
   const openMobilePanel = (destination: MobilePanel) => {
+    if (destination === 'content') {
+      setActiveMobilePanel(null);
+      onDesktopViewChange('content');
+      setIsMobilePoemEditorOpen(true);
+      return;
+    }
+    setIsMobilePoemEditorOpen(false);
     setActiveMobilePanel(destination);
     if (isPanelGroup(destination)) onDesktopViewChange(destination);
   };
@@ -136,9 +153,11 @@ export function Sidebar({
   };
 
   const isDockButtonActive = (panel: MobilePanel) => (
-    panel === 'more'
-      ? activeMobilePanel === 'more' || (activeMobilePanel !== null && MOBILE_MORE.includes(activeMobilePanel))
-      : activeMobilePanel === panel
+    panel === 'content'
+      ? isMobilePoemEditorOpen
+      : panel === 'more'
+        ? activeMobilePanel === 'more' || (activeMobilePanel !== null && MOBILE_MORE.includes(activeMobilePanel))
+        : activeMobilePanel === panel
   );
 
   const mobileButtonClassName = (isActive: boolean) => (
@@ -258,8 +277,17 @@ export function Sidebar({
             title={t('exportAndShare')}
             surface="work"
           />
-          <section className="work-mobile-section px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-6" aria-labelledby="current-work-heading">
-            <h4 id="current-work-heading" className="text-sm font-semibold text-(--app-ink)">{t('currentWork')}</h4>
+          <section
+            className="work-mobile-section mx-4 mt-2 border-t border-(--app-line) pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:mx-6"
+            aria-labelledby="current-work-heading"
+          >
+            <div className="work-mobile-section-header space-y-0.5">
+              <h4 id="current-work-heading" className="flex items-center gap-1.5 text-sm font-semibold text-(--app-ink)">
+                <Cloud aria-hidden="true" className="h-4 w-4 text-(--app-brand)" />
+                <span>{t('currentWork')}</span>
+              </h4>
+              <p className="text-xs leading-5 text-(--app-muted)">{t('cloudWorkHint')}</p>
+            </div>
             <div ref={workActionsRef} className="work-mobile-actions" />
             <EditorRouteLink to="/library" canLeaveEditor={canLeaveEditor}
               className="work-mobile-library app-icon-button">
@@ -305,8 +333,9 @@ export function Sidebar({
                 onClick={() => openMobilePanel(destination)}
                 aria-label={destination === 'work' ? t(labelKey) : getPanelAccessibleName(t, labelKey, titleKey)}
                 className={mobileButtonClassName(isActive)}
+                aria-haspopup="dialog"
                 aria-expanded={isActive}
-                aria-controls="mobile-controls-drawer"
+                aria-controls={destination === 'content' ? undefined : 'mobile-controls-drawer'}
               >
                 <Icon aria-hidden="true" className="h-4 w-4" />
                 <span className="max-w-full break-words text-center">{t(labelKey)}</span>
@@ -315,7 +344,10 @@ export function Sidebar({
           })}
           <button
             type="button"
-            onClick={() => setActiveMobilePanel('more')}
+            onClick={() => {
+              setIsMobilePoemEditorOpen(false);
+              setActiveMobilePanel('more');
+            }}
             className={mobileButtonClassName(isDockButtonActive('more'))}
             aria-haspopup="dialog"
             aria-expanded={isDockButtonActive('more')}
@@ -385,6 +417,17 @@ export function Sidebar({
           </>
         ) : null}
       </AnimatePresence>
+
+      {!isDesktop && isMobilePoemEditorOpen ? (
+        <Suspense fallback={null}>
+          <PoemEditorModal
+            isOpen={isMobilePoemEditorOpen}
+            onClose={() => setIsMobilePoemEditorOpen(false)}
+            t={t}
+            content={content}
+          />
+        </Suspense>
+      ) : null}
 
       {/* Desktop sidebar: an opaque column holding the navigation rail and the active panel, flat against the page */}
       <aside className="app-sidebar-surface hidden lg:flex lg:order-1 lg:h-screen shrink-0 z-10 flex-row">
