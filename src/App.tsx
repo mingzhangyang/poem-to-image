@@ -8,6 +8,10 @@ import { useEditorController } from './hooks/useEditorController';
 import type { EditorSessionInitialState } from './hooks/useEditorSession';
 import { usePageMetadata } from './hooks/usePageMetadata';
 import { PublishDialogLoading } from './sharing/PublishDialogLoading';
+import { useLocalLibraryHandoff } from './localWorks/useLocalLibraryHandoff';
+import { useToast } from './components/ToastProvider';
+import { localWorksCopy } from './localWorks/copy';
+import { UnkeptWorkDialog } from './localWorks/UnkeptWorkDialog';
 
 const PublishDialog = lazy(async () => ({ default: (await import('./sharing/PublishDialog')).PublishDialog }));
 const OnboardingModal = lazy(async () => ({ default: (await import('./components/OnboardingModal')).OnboardingModal }));
@@ -27,11 +31,18 @@ function EditorApp(initial: EditorSessionInitialState) {
   });
   const {
     language, t, draftMessages, elementSelection, sidebarProps, canvasPreviewProps,
-    editorDocument, exportScene, openCloudDocument, newArtwork, workBinding, bindCloudWork, reconcileCloudWork, isPristine,
+    editorDocument, exportScene, openCloudDocument, newArtwork, prepareSwitch, unkeptWork, workBinding, bindCloudWork, reconcileCloudWork, isPristine,
     canLeaveEditor, saveError, retrySave, canUndo, canRedo, handleUndo, handleRedo,
     publishDialogVisited, publishDialogOpen, shareLibraryOpen, setPublishDialogOpen, publishArtwork,
     isOnboardingOpen, handleCloseOnboarding, handleStartFromOnboarding,
   } = useEditorController(initial);
+  const { showToast } = useToast();
+  const localHandoff = useLocalLibraryHandoff({
+    prepare: prepareSwitch,
+    open: (document, id, cloud) => openCloudDocument(document, cloud, { localWorkId: id, unsynced: !cloud?.clean }),
+    startNew: newArtwork,
+    onFailed: () => showToast(localWorksCopy[language].openFailed, 'error'),
+  });
 
   return (
     <ElementSelectionContext.Provider value={elementSelection}>
@@ -56,9 +67,11 @@ function EditorApp(initial: EditorSessionInitialState) {
         workActionsRef={setDesktopWorkActions} />
 
       <CloudProjectAction language={language} editorDocument={editorDocument} exportScene={exportScene} onRestore={openCloudDocument}
-        onNew={newArtwork} workBinding={workBinding} onBind={bindCloudWork} onVerifyClean={reconcileCloudWork} isPristine={isPristine}
+        onNew={newArtwork} onPrepareSwitch={prepareSwitch} workBinding={workBinding} onBind={bindCloudWork} onVerifyClean={reconcileCloudWork} isPristine={isPristine}
         desktopTarget={desktopWorkActions} mobileTarget={mobileWorkActions}
         libraryProject={cloudHandoff.project} onHandoffClose={cloudHandoff.close} />
+
+      {unkeptWork ? <UnkeptWorkDialog language={language} editorDocument={editorDocument} {...unkeptWork} /> : null}
 
       {publishDialogVisited ? (
         <Suspense fallback={publishDialogOpen ? (
@@ -77,7 +90,7 @@ function EditorApp(initial: EditorSessionInitialState) {
 
       <Suspense fallback={null}>
         <OnboardingModal
-          isOpen={isOnboardingOpen && !cloudHandoff.pending && !cloudHandoff.project}
+          isOpen={isOnboardingOpen && !cloudHandoff.pending && !cloudHandoff.project && !localHandoff.pending}
           onClose={handleCloseOnboarding}
           onStartEditing={handleStartFromOnboarding}
           canLeaveEditor={canLeaveEditor}

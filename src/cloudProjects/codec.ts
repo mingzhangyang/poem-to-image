@@ -155,3 +155,13 @@ export async function decodeProjectSnapshot(
     objectUrls: hydrated.objectUrls,
   };
 }
+
+/** Read a project file chosen by the user (a local-work export): the same
+ * envelope and image checks as a cloud open, with the file's own title.
+ * Returns the stored document and its raw assets, without hydrating URLs.
+ */
+export async function readProjectFile(bytes: Uint8Array, signal: AbortSignal): Promise<{ title: string; document: EditorDraftState; assets: Map<string, Blob> }> {
+  const { manifest } = parseProjectBundle(bytes);
+  const { assets } = await readVerifiedAssets(bytes, manifest.title, signal);
+  return { title: manifest.title, document: manifest.document, assets };
+}
