@@ -661,6 +661,7 @@ const fr: TranslationMessages = {
     bgNotSavedNote: "Les arrière-plans image ou IA seront enregistrés avec la couleur unie actuelle.",
     exportSuccess: "Export réussi !",
     exportTapAgain: "L’image est prête. Touchez à nouveau « Enregistrer l'image ».",
+    shareTapAgain: "L’image est prête. Touchez à nouveau Partager.",
     exportFailed: "Échec de l’exportation. Veuillez réessayer.",
     onboardingWelcome: "Chaque mot, exactement à sa place.",
     onboardingTitle: "L’IA crée l’atmosphère. InkPoem préserve la précision du poème.",

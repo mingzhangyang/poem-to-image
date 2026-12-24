@@ -661,6 +661,7 @@ const ko: TranslationMessages = {
     bgNotSavedNote: "이미지/AI 배경은 저장할 수 없으며 현재 단색 배경으로 저장됩니다.",
     exportSuccess: "내보내기가 완료되었습니다!",
     exportTapAgain: "이미지가 준비되었습니다. ‘이미지 저장’을 한 번 더 탭하세요.",
+    shareTapAgain: "이미지가 준비되었습니다. 공유를 한 번 더 탭하세요.",
     exportFailed: "내보내기에 실패했습니다. 다시 시도해 주세요.",
     onboardingWelcome: "모든 글자를 정확하게.",
     onboardingTitle: "AI는 분위기를 만들고, InkPoem은 시의 정확함을 지킵니다.",

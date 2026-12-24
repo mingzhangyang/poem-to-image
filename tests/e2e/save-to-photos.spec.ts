@@ -128,6 +128,36 @@ test('a browser that always refuses the share sheet still downloads', async ({ p
   expect((await download).suggestedFilename()).toMatch(/\.png$/);
 });
 
+test('the mobile toolbar shares the image and asks for a second tap when needed', async ({ page }) => {
+  test.setTimeout(90_000);
+  await stubShareSheet(page, 'strict');
+  const downloads = recordDownloads(page);
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  const toolbar = page.locator('.preview-toolbar');
+  const share = toolbar.getByRole('button', { name: 'Share Image' });
+  await expect(toolbar.getByRole('button', { name: 'Save Image' })).toHaveCount(0);
+  // It must not look selected next to undo and redo.
+  await expect(share).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await share.click();
+  await expect(page.getByText('The image is ready. Tap Share again.')).toBeVisible({ timeout: 45_000 });
+  await share.click();
+  await expect.poll(async () => (await shared(page)).length).toBe(1);
+  expect((await shared(page))[0].signature).toEqual([0x89, 0x50, 0x4e, 0x47]);
+  expect(downloads).toEqual([]);
+});
+
+test('sharing downloads the image when the share sheet stays refused', async ({ page }) => {
+  test.setTimeout(90_000);
+  await stubShareSheet(page, 'deny');
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  const share = page.locator('.preview-toolbar').getByRole('button', { name: 'Share Image' });
+  await share.click();
+  await expect(page.getByText('The image is ready. Tap Share again.')).toBeVisible({ timeout: 45_000 });
+  const download = page.waitForEvent('download');
+  await share.click();
+  expect((await download).suggestedFilename()).toMatch(/\.png$/);
+});
+
 test('a shared artwork page saves through the share sheet', async ({ page }) => {
   await stubShareSheet(page, 'allow');
   const downloads = recordDownloads(page);
@@ -152,6 +182,14 @@ test('a shared artwork that loads slowly is saved by a second tap', async ({ pag
 
 test.describe('other devices', () => {
   test.use({ userAgent: devices['Pixel 7'].userAgent });
+
+  test('share from the mobile toolbar when they can share files', async ({ page }) => {
+    test.setTimeout(90_000);
+    await stubShareSheet(page, 'allow');
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.locator('.preview-toolbar').getByRole('button', { name: 'Share Image' }).click();
+    await expect.poll(async () => (await shared(page)).length, { timeout: 45_000 }).toBe(1);
+  });
 
   test('keep the plain download even when they can share files', async ({ page }) => {
     await stubShareSheet(page, 'allow');

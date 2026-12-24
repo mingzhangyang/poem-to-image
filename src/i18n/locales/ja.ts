@@ -661,6 +661,7 @@ const ja: TranslationMessages = {
     bgNotSavedNote: "画像/AI 背景は保存できません。現在の単色背景として保存されます。",
     exportSuccess: "エクスポートしました。",
     exportTapAgain: "画像の準備ができました。もう一度「画像を保存」をタップしてください。",
+    shareTapAgain: "画像の準備ができました。もう一度共有をタップしてください。",
     exportFailed: "エクスポートに失敗しました。もう一度お試しください。",
     onboardingWelcome: "一字一句を、思いどおりに。",
     onboardingTitle: "AI が雰囲気を描き、InkPoem が詩の正確さを守ります。",

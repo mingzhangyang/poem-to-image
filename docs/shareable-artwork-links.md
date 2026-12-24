@@ -19,7 +19,8 @@ the editor and **Download image** on `/s/:id` therefore open the system share
 sheet, whose Save Image action adds the picture to Photos (`src/export/saveImage.ts`).
 The sheet must open right after a tap, so an image that takes too long to prepare
 is kept and the visitor is asked to tap once more. Browsers that cannot share
-files fall back to the download.
+files fall back to the download. **Share Image** follows the same steps on every
+device that can share files.
 
 ## Failure-safe publication protocol
 

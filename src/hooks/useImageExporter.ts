@@ -166,8 +166,9 @@ function createPhotoFile(blob: Blob, requestedFormat: ExportFormat, title: strin
   return new File([blob], getExportFilename(format, title), { type: getExportMimeType(format) });
 }
 
-/** `ready`: the image is prepared, but saving it needs one more tap. */
+/** `ready`: the image is prepared, but the share sheet needs one more tap. */
 export type ExportImageResult = 'saved' | 'cancelled' | 'ready';
+export type ShareImageResult = 'shared' | 'downloaded' | 'cancelled' | 'ready';
 
 export function useImageExporter(
   exportFormat: ExportFormat,
@@ -283,6 +284,29 @@ export function useImageExporter(
     return { artwork, card, thumbnail };
   }, [renderOutputCanvas, scene.typography.poem.title, scene.typography.poem.author]);
 
+  /** Share the image as a file, or download it if the share sheet fails. */
+  const sendToShareSheet = useCallback(async (): Promise<ShareImageResult> => {
+    const prepared = preparedPhoto.current?.render === createOutputBlob ? preparedPhoto.current.file : null;
+    preparedPhoto.current = null;
+    let file = prepared;
+    // Do not await anything for a prepared image: the share sheet has to
+    // open within this tap.
+    if (!file) {
+      const blob = await createOutputBlob();
+      if (!blob) return 'cancelled';
+      file = createPhotoFile(blob, exportFormat, scene.typography.poem.title);
+    }
+
+    const result = await openShareSheet(file);
+    if (result === 'shared' || result === 'cancelled') return result;
+    if (result === 'needs-tap' && !prepared) {
+      preparedPhoto.current = { render: createOutputBlob, file };
+      return 'ready';
+    }
+    downloadBlob(file, file.name);
+    return 'downloaded';
+  }, [createOutputBlob, exportFormat, scene.typography.poem.title]);
+
   const exportImage = useCallback(async (): Promise<ExportImageResult> => {
     if (isExporting || isSharing) {
       return 'cancelled';
@@ -291,29 +315,9 @@ export function useImageExporter(
     setIsExporting(true);
 
     try {
-      const title = scene.typography.poem.title;
-
       if (savesThroughShareSheet()) {
-        const prepared = preparedPhoto.current?.render === createOutputBlob ? preparedPhoto.current.file : null;
-        preparedPhoto.current = null;
-        let file = prepared;
-        // Do not await anything for a prepared image: the share sheet has to
-        // open within this tap.
-        if (!file) {
-          const blob = await createOutputBlob();
-          if (!blob) return 'cancelled';
-          file = createPhotoFile(blob, exportFormat, title);
-        }
-
-        const result = await openShareSheet(file);
-        if (result === 'shared') return 'saved';
-        if (result === 'cancelled') return 'cancelled';
-        if (result === 'needs-tap' && !prepared) {
-          preparedPhoto.current = { render: createOutputBlob, file };
-          return 'ready';
-        }
-        downloadBlob(file, file.name);
-        return 'saved';
+        const result = await sendToShareSheet();
+        return result === 'shared' || result === 'downloaded' ? 'saved' : result;
       }
 
       const blob = await createOutputBlob();
@@ -322,14 +326,14 @@ export function useImageExporter(
         return 'cancelled';
       }
 
-      return await saveBlob(blob, exportFormat, title) ? 'saved' : 'cancelled';
+      return await saveBlob(blob, exportFormat, scene.typography.poem.title) ? 'saved' : 'cancelled';
     } catch (error) {
       logError('Failed to generate image', error);
       throw error;
     } finally {
       setIsExporting(false);
     }
-  }, [createOutputBlob, exportFormat, isExporting, isSharing, scene.typography.poem.title]);
+  }, [createOutputBlob, exportFormat, isExporting, isSharing, scene.typography.poem.title, sendToShareSheet]);
 
   const copyImage = useCallback(async (): Promise<'clipboard' | 'downloaded' | 'cancelled'> => {
     if (isExporting || isSharing) {
@@ -377,35 +381,22 @@ export function useImageExporter(
     }
   }, [createOutputBlob, isExporting, isSharing, scene.typography.poem.title]);
 
-  const shareImage = useCallback(async () => {
+  const shareImage = useCallback(async (): Promise<ShareImageResult> => {
     if (!canShare || isExporting || isSharing) {
-      return;
+      return 'cancelled';
     }
 
     setIsSharing(true);
 
     try {
-      const blob = await createOutputBlob();
-
-      if (!blob) {
-        return;
-      }
-
-      const file = new File([blob], getExportFilename(exportFormat, scene.typography.poem.title), { type: getExportMimeType(exportFormat) });
-      await navigator.share({
-        files: [file],
-        title: document.title,
-      });
+      return await sendToShareSheet();
     } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') {
-        return;
-      }
-
       logError('Failed to share image', error);
+      throw error;
     } finally {
       setIsSharing(false);
     }
-  }, [canShare, createOutputBlob, exportFormat, isExporting, isSharing, scene.typography.poem.title]);
+  }, [canShare, isExporting, isSharing, sendToShareSheet]);
 
   const exportBatchImages = useCallback(async (presets: BatchExportPreset[]): Promise<number> => {
     if (isExporting || isSharing || presets.length === 0) {

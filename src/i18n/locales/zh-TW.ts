@@ -661,6 +661,7 @@ const zhTW: TranslationMessages = {
     bgNotSavedNote: "圖片/AI 背景無法儲存，將以目前純色背景代替。",
     exportSuccess: "匯出成功！",
     exportTapAgain: "圖片已準備好，請再點一次「保存圖片」。",
+    shareTapAgain: "圖片已準備好，請再點一次分享。",
     exportFailed: "匯出失敗，請再試一次。",
     onboardingWelcome: "每一個字，都準確呈現。",
     onboardingTitle: "AI 負責氛圍，InkPoem 保證詩句準確。",

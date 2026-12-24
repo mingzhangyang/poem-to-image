@@ -126,6 +126,9 @@ than an intermediate drawer. Tapping Works opens the Works drawer, which places
 Export & Share first — with Save Image as the primary action and Copy/Share as
 framed secondary actions — above a clearly labeled Cloud work section containing
 cloud save (with a cloud icon and secondary emphasis), New, and My Works.
+The mobile toolbar beside undo/redo has one unfilled output icon: Share Image
+where the browser can share image files (the share sheet can also save), else
+Save Image. It shows a spinner while the image is being prepared.
 The desktop and mobile presentations share one cloud controller, including
 in-flight operations, retry and confirmation state, even while the drawer is
 closed or the viewport changes. On short landscape screens, fit the artwork

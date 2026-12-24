@@ -1,9 +1,9 @@
-import { Download, Maximize2, Minus, Plus, Undo2, Redo2 } from 'lucide-react';
+import { Download, Loader2, Maximize2, Minus, Plus, Share2, Undo2, Redo2 } from 'lucide-react';
 import type { CanvasPreviewProps } from '../../types';
 import { clamp, ZOOM_MIN, ZOOM_MAX, ZOOM_STEP } from './previewViewportMath';
 
 type PreviewToolbarProps = Pick<CanvasPreviewProps,
-  't' | 'onDownload' | 'previewZoom' | 'onPreviewZoomChange' | 'canUndo' | 'canRedo' | 'onUndo' | 'onRedo'
+  't' | 'onDownload' | 'onShare' | 'canShare' | 'previewZoom' | 'onPreviewZoomChange' | 'canUndo' | 'canRedo' | 'onUndo' | 'onRedo'
 > & {
   hasSelectedElement: boolean;
   onEditSelected: () => void;
@@ -14,11 +14,14 @@ type PreviewToolbarProps = Pick<CanvasPreviewProps,
 };
 
 export function PreviewToolbar({
-  t, onDownload, previewZoom, onPreviewZoomChange, canUndo, canRedo, onUndo, onRedo,
+  t, onDownload, onShare, canShare, previewZoom, onPreviewZoomChange, canUndo, canRedo, onUndo, onRedo,
   hasSelectedElement, onEditSelected, onFitViewport, workActionsRef, onOpenExport, isOutputBusy,
 }: PreviewToolbarProps) {
   // The slider controls zoom relative to the fitted canvas, not its pixel-to-CSS scale.
   const previewScalePercent = Math.round(previewZoom * 100);
+  // The share sheet also saves the image, so one button covers both.
+  const outputLabel = t(canShare ? 'shareImage' : 'saveImage');
+  const OutputIcon = isOutputBusy ? Loader2 : canShare ? Share2 : Download;
   return (
     <>
       {hasSelectedElement && (
@@ -50,11 +53,16 @@ export function PreviewToolbar({
         >
           <Redo2 size={16} />
         </button>
-        <button type="button" onClick={onDownload} disabled={isOutputBusy}
-          className="app-button-primary flex min-h-10 min-w-10 items-center justify-center gap-1 px-2 disabled:opacity-50 lg:hidden"
-          aria-label={t('saveImage')} title={t('saveImage')}>
-          <Download size={17} aria-hidden="true" />
-          <span className="hidden min-[420px]:inline">{t('saveImage')}</span>
+        <button
+          type="button"
+          onClick={canShare ? onShare : onDownload}
+          disabled={isOutputBusy}
+          className="app-icon-button flex items-center justify-center w-9 h-9 rounded-full text-(--app-accent-700) disabled:cursor-not-allowed lg:hidden"
+          aria-label={outputLabel}
+          aria-busy={isOutputBusy}
+          title={outputLabel}
+        >
+          <OutputIcon size={16} className={isOutputBusy ? 'animate-spin' : undefined} aria-hidden="true" />
         </button>
       </div>
 
