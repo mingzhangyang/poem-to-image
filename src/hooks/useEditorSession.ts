@@ -9,6 +9,7 @@ import { createEditorDocument, createEditorExportScene, type EditorDocument } fr
 import type { LocalEditorDraftState } from '../editorDraftStore';
 import { checkCurrentDraftWorkDeletion, readDraftWorkBinding, type DraftProjectTarget } from '../editorDraft/workBinding';
 import { readCloudProjectDeletion, subscribeCloudProjectDeletionChanges } from '../editorDraft/database';
+import { newLocalWorkId } from '../localWorks/store';
 import { createDefaultEditorDocument } from '../editor/defaultDocument';
 import { DEFAULT_POEMS } from '../defaultPoems';
 import { isStampSupportedForEditor } from '../stampDefaults';
@@ -212,9 +213,12 @@ export function useEditorSession(
       document.removeEventListener('visibilitychange', refresh);
     };
   }, [workBinding, reconcileCloudWork]);
+  // The browser-local work this scene is mirrored into. A draft from before
+  // local works has none; its first save assigns one (see saveEditorDraft).
+  const [localWorkId, setLocalWorkId] = useState<string | undefined>(() => initialState?.localWorkId);
   // Scene and identity are persisted in the same optimistic IndexedDB write.
   const localDocument = useStructuralMemo<LocalEditorDraftState>({
-    ...editorDocument, ...(workBinding ? { work: workBinding } : {}),
+    ...editorDocument, ...(workBinding ? { work: workBinding } : {}), ...(localWorkId ? { localWorkId } : {}),
   });
   const isPristine = !workBinding && (
     isDeepEqual(editorDocument, pristineRef.current)
@@ -240,12 +244,17 @@ export function useEditorSession(
     return flushCurrent();
   }, [flushCurrent]);
 
-  const restoreCloudDocument = useCallback((document: EditorDocument, target: DraftProjectTarget | null, fresh = false) => {
+  const restoreCloudDocument = useCallback(async (document: EditorDocument, target: DraftProjectTarget | null, fresh = false, localId?: string) => {
+    // Every scene is kept as a local work, so finish writing the current one
+    // before the next scene takes its place. A failed write keeps its error.
+    await flushCurrent();
     flushSync(() => {
       clearTemplateSelection();
       editorCommands.restoreDocument(document);
       setCloudResetRevision(revision => revision + 1);
       setWorkState({ target, saved: null });
+      // A cloud work maps to one local copy; a new artwork gets its own.
+      setLocalWorkId(localId ?? (target ? 'cloud-' + target.id : newLocalWorkId()));
     });
     // Older compatible snapshots may normalize defaults during restore.
     if (target) flushSync(() => setWorkState({ target, saved: documentRef.current }));
@@ -277,7 +286,7 @@ export function useEditorSession(
     background, typography, decorations, editorCommands,
     customTemplates, handleApplyTemplate, handleApplyCustomTemplate, customTemplateSaveForm,
     stampSupported, editorDocument, exportScene, restoreCloudDocument, canUndo, canRedo, handleUndo, handleRedo,
-    workBinding, bindCloudWork, reconcileCloudWork, isPristine,
+    workBinding, bindCloudWork, reconcileCloudWork, isPristine, localWorkId,
     saveError, retrySave, balance, isLoadingBalance,
   };
 }

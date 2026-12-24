@@ -95,12 +95,12 @@ export function useEditorController(initial: EditorSessionInitialState) {
   const { onInteractionStart, onInteractionEnd, waitForSceneSettled } = useSceneSettlement();
 
   const logoUploadEpoch = useRef(0);
-  const openCloudDocument = useCallback((document: EditorDocument, target: DraftProjectTarget | null, fresh = false) => {
+  const openCloudDocument = useCallback((document: EditorDocument, target: DraftProjectTarget | null, fresh = false, localId?: string) => {
     logoUploadEpoch.current += 1;
     selectElement(null);
     setPreviewZoom(1);
     setIsOnboardingOpen(false);
-    return restoreCloudDocument(document, target, fresh);
+    return restoreCloudDocument(document, target, fresh, localId);
   }, [restoreCloudDocument, selectElement]);
   const newArtwork = useCallback(() => {
     return openCloudDocument(createDefaultEditorDocument(language, true), null, true);

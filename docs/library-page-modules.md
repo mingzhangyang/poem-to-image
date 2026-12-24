@@ -4,6 +4,8 @@ The Library route keeps its existing lazy boundary and account-keyed source
 lifecycle. The following modules are internal to that route:
 
 - `pages/LibraryPage.tsx`: metadata, top bar and authentication boundary.
+- `pages/library/LocalLibrary.tsx`: works kept in this browser (`?tab=local`,
+  shown signed in or not); see [local works library](local-works-library.md).
 - `pages/library/LibrarySources.tsx`: anonymous and signed-in source
   composition, shared in-flight local reader, ownership reconciliation,
   pagination, claim/recovery prompts and mutation callbacks.

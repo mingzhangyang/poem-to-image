@@ -3,6 +3,7 @@ import { pinSaveAssets, prepareStoredScene, referencedAssetIds } from './assetRe
 import { isStoredDraft } from './validation';
 import { mirrorLegacyWithoutAssets } from './recovery';
 import type { DraftDeletionMarker } from './workBinding';
+import { LOCAL_WORK_ID, newLocalWorkId, saveLocalWork } from '../localWorks/store';
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -178,6 +179,7 @@ export async function saveEditorDraft(scene: LocalEditorDraftState, expectedRevi
   const prepared = await prepareStoredScene(scene);
   const db = await openDatabase();
   const nextRevision = expectedRevision + 1;
+  let localWorkId = '';
   await new Promise<void>((resolve, reject) => {
     let failure: Error | null = null;
     const tx = db.transaction([DOCUMENT_STORE, ASSET_STORE], 'readwrite');
@@ -197,6 +199,11 @@ export async function saveEditorDraft(scene: LocalEditorDraftState, expectedRevi
         tx.abort();
         return;
       }
+      // Keep the draft's local work stable across saves. An editor that loaded
+      // a draft written before local works existed sends no ID; the first save
+      // assigns one, and later saves from that editor find it here.
+      const storedId = previous?.scene.localWorkId;
+      localWorkId = scene.localWorkId ?? (typeof storedId === 'string' && LOCAL_WORK_ID.test(storedId) ? storedId : newLocalWorkId());
       const newIds = referencedAssetIds(prepared.scene);
       for (const [id, blob] of prepared.assets) assets.put(blob, id);
       if (previous) {
@@ -204,15 +211,68 @@ export async function saveEditorDraft(scene: LocalEditorDraftState, expectedRevi
           if (!newIds.has(oldId)) assets.delete(oldId);
         }
       }
-      docs.put({ version: 2, revision: nextRevision, scene: { ...prepared.scene, ...(scene.work ? { work: scene.work } : {}) } } satisfies StoredDraft, DOCUMENT_KEY);
+      docs.put({ version: 2, revision: nextRevision, scene: { ...prepared.scene, ...(scene.work ? { work: scene.work } : {}), localWorkId } } satisfies StoredDraft, DOCUMENT_KEY);
     };
     tx.oncomplete = () => { db.close(); resolve(); };
     tx.onerror = () => { failure ??= tx.error ?? new Error('DRAFT_WRITE_FAILED'); };
     tx.onabort = () => { db.close(); reject(failure ?? tx.error ?? new Error('DRAFT_WRITE_FAILED')); };
   });
   mirrorLegacyWithoutAssets(scene);
+  // Best effort: the draft above is the authoritative copy. A failed mirror
+  // is retried by the next save, which writes the whole work again.
+  try {
+    await saveLocalWork(localWorkId, prepared.scene, prepared.assets);
+  } catch {
+    // Private mode or a full disk can refuse the second database.
+  }
   return nextRevision;
   } finally {
     unpin();
   }
+}
+
+/** The local work the stored draft belongs to, without reading its images. */
+export async function readDraftLocalWorkId(): Promise<string | null> {
+  const db = await openDatabase();
+  try {
+    return await new Promise<string | null>((resolve, reject) => {
+      const tx = db.transaction(DOCUMENT_STORE, 'readonly');
+      const read = tx.objectStore(DOCUMENT_STORE).get(DOCUMENT_KEY);
+      tx.oncomplete = () => {
+        const id: unknown = isStoredDraft(read.result) ? read.result.scene.localWorkId : null;
+        resolve(typeof id === 'string' ? id : null);
+      };
+      tx.onabort = () => reject(tx.error ?? new Error('DRAFT_READ_FAILED'));
+    });
+  } finally { db.close(); }
+}
+
+/**
+ * Give a draft written before local works existed its local work ID, without
+ * changing its revision, so an open editor's next save still matches it.
+ * Returns the draft's ID, or null when there is no stored draft.
+ */
+export async function ensureDraftLocalWorkId(): Promise<string | null> {
+  const db = await openDatabase();
+  try {
+    return await new Promise<string | null>((resolve, reject) => {
+      let id: string | null = null;
+      const tx = db.transaction(DOCUMENT_STORE, 'readwrite');
+      const docs = tx.objectStore(DOCUMENT_STORE);
+      const read = docs.get(DOCUMENT_KEY);
+      read.onsuccess = () => {
+        if (!isStoredDraft(read.result)) return;
+        const record = read.result;
+        const existing: unknown = record.scene.localWorkId;
+        if (typeof existing === 'string' && LOCAL_WORK_ID.test(existing)) {
+          id = existing;
+          return;
+        }
+        id = newLocalWorkId();
+        docs.put({ ...record, scene: { ...record.scene, localWorkId: id } } satisfies StoredDraft, DOCUMENT_KEY);
+      };
+      tx.oncomplete = () => resolve(id);
+      tx.onabort = () => reject(tx.error ?? new Error('DRAFT_WRITE_FAILED'));
+    });
+  } finally { db.close(); }
 }

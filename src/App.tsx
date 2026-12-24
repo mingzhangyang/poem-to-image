@@ -8,6 +8,9 @@ import { useEditorController } from './hooks/useEditorController';
 import type { EditorSessionInitialState } from './hooks/useEditorSession';
 import { usePageMetadata } from './hooks/usePageMetadata';
 import { PublishDialogLoading } from './sharing/PublishDialogLoading';
+import { useLocalLibraryHandoff } from './localWorks/useLocalLibraryHandoff';
+import { useToast } from './components/ToastProvider';
+import { localWorksCopy } from './localWorks/copy';
 
 const PublishDialog = lazy(async () => ({ default: (await import('./sharing/PublishDialog')).PublishDialog }));
 const OnboardingModal = lazy(async () => ({ default: (await import('./components/OnboardingModal')).OnboardingModal }));
@@ -32,6 +35,12 @@ function EditorApp(initial: EditorSessionInitialState) {
     publishDialogVisited, publishDialogOpen, shareLibraryOpen, setPublishDialogOpen, publishArtwork,
     isOnboardingOpen, handleCloseOnboarding, handleStartFromOnboarding,
   } = useEditorController(initial);
+  const { showToast } = useToast();
+  const localHandoff = useLocalLibraryHandoff({
+    open: (document, id) => openCloudDocument(document, null, false, id),
+    startNew: newArtwork,
+    onFailed: () => showToast(localWorksCopy[language].openFailed, 'error'),
+  });
 
   return (
     <ElementSelectionContext.Provider value={elementSelection}>
@@ -77,7 +86,7 @@ function EditorApp(initial: EditorSessionInitialState) {
 
       <Suspense fallback={null}>
         <OnboardingModal
-          isOpen={isOnboardingOpen && !cloudHandoff.pending && !cloudHandoff.project}
+          isOpen={isOnboardingOpen && !cloudHandoff.pending && !cloudHandoff.project && !localHandoff.pending}
           onClose={handleCloseOnboarding}
           onStartEditing={handleStartFromOnboarding}
           canLeaveEditor={canLeaveEditor}

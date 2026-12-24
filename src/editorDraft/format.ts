@@ -32,6 +32,8 @@ export interface EditorDraftState {
 
 export interface LocalEditorDraftState extends EditorDraftState {
   work?: DraftWorkBinding;
+  /** The browser-local work this draft is mirrored into (see src/localWorks). */
+  localWorkId?: string;
 }
 
 export interface StoredDraft {
