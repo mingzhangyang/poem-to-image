@@ -37,7 +37,7 @@
     "@fontsource/zcool-kuaile": "^5.3.0",
     "@fontsource/zhi-mang-xing": "^5.3.0",
     "@google/genai": "^2.12.0",
-    "hanzi": "github:mingzhangyang/hanzi#55ab2cff265b05a56ffea0405044bbc2a2e1c006",
+    "hanzi": "github:mingzhangyang/hanzi#1a3ccaf8f50ee85b286998044c509a9392247381",
     "lucide-react": "^0.546.0",
     "lxgw-wenkai-screen-webfont": "^1.7.0",
     "motion": "^12.42.2",

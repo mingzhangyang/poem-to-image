@@ -29,6 +29,11 @@ horizontals neither equal nor parallel, pressing and lifting).
   match. Each character's seed comes from its section and position, and one
   fixed writer is used, so the preview, exports and shared links show the
   same writing.
+- The writer's style (书风) is fixed to `junyi` (俊逸, running-regular
+  script). Without it, the writer number would pick `shoujin` (瘦金).
+- Long strokes may pass the em box, by up to about a quarter of its side.
+  `draw` and the preview canvas both leave a 25% margin. With no character
+  spacing and a line height of 1, neighbouring characters can touch.
 - `handwriting.ts` and the hanzi module are loaded only when the mode is
   used.
 
@@ -48,3 +53,11 @@ horizontals neither equal nor parallel, pressing and lifting).
 
 Change the commit in `package.json`, run `npm install`, then `npm run dev` or
 `npm run build` to copy the new data.
+
+- Keep the `resolved` URL in `package-lock.json` as `git+https://`; npm may
+  rewrite it to `git+ssh://`, which fails without an SSH key.
+- Restart a running dev server with `--force` (`npm run dev -- --force`), or
+  Vite keeps serving the previously pre-bundled engine.
+- A new engine version can change how saved drafts and shared links look in
+  手写 mode, because the same seeds write differently. Compare preview and
+  export before and after.

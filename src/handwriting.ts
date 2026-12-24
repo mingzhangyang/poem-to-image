@@ -9,7 +9,7 @@
  * Stroke data (Arphic Public License) is copied from the hanzi package into
  * /hanzi-data/ by scripts/sync-hanzi-data.mjs and fetched per 1/64 chunk.
  */
-import { createLoader, draw, write, type DataStroke, type Glyph } from 'hanzi';
+import { createLoader, draw, write, type DataStroke, type Glyph, type StyleId } from 'hanzi';
 import type { TextLayoutResult } from './textLayout';
 import { HANDWRITING_FALLBACK_FONT } from './handwritingFont';
 
@@ -20,6 +20,8 @@ const GLYPH_CACHE_LIMIT = 600;
 
 /** One writer for the whole site, so a poem keeps the same hand everywhere. */
 const HAND = 0x1a2b3c4d;
+/** The writer's 书风. Fixed, because the number alone would pick 瘦劲 (瘦金), not 楷书. */
+const STYLE: StyleId = 'junyi';
 /** In the 256-unit stroke box the baseline sits at 900/1024 of the em. */
 const BASELINE = 225 / 256;
 
@@ -55,7 +57,7 @@ function glyphFor(char: string, seed: number, press: number): Glyph | null {
   const key = `${char}|${seed}|${press}`;
   let glyph = glyphCache.get(key);
   if (!glyph) {
-    glyph = write(strokes, { seed, hand: HAND, press, speed: 0.4, mess: 0.3, form: 0.55 });
+    glyph = write(strokes, { seed, hand: HAND, style: STYLE, press, speed: 0.4, mess: 0.3, form: 0.55 });
     if (glyphCache.size >= GLYPH_CACHE_LIMIT) glyphCache.delete(glyphCache.keys().next().value as string);
     glyphCache.set(key, glyph);
   }
@@ -140,9 +142,4 @@ export function paintHandwrittenLayout(
     ctx.restore();
   }
   ctx.restore();
-}
-
-/** Brush ink can reach a little past the em box; leave this much room around a block. */
-export function handwritingOverhang(fontSize: number) {
-  return Math.ceil(fontSize * 0.2);
 }

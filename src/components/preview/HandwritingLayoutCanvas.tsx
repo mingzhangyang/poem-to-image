@@ -33,6 +33,7 @@ export function HandwritingLayoutCanvas({
   const [module, setModule] = useState<HandwritingModule | null>(null);
   const [dataRevision, setDataRevision] = useState(0);
   const text = layout.items.map((item) => item.text).join('');
+  // Long strokes can pass the em box by almost a quarter of it.
   const overhang = Math.ceil(fontSize * 0.25);
 
   useEffect(() => {
