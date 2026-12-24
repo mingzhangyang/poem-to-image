@@ -14,6 +14,14 @@ Users may publish an immutable rendered snapshot at `https://inkpoem.com/s/<id>`
 
 The existing **Share image**, **Copy image**, **Download** and social-platform export actions remain separate and unchanged.
 
+On iPhone and iPad an ordinary download lands in the Files app. **Save Image** in
+the editor and **Download image** on `/s/:id` therefore open the system share
+sheet, whose Save Image action adds the picture to Photos (`src/export/saveImage.ts`).
+The sheet must open right after a tap, so an image that takes too long to prepare
+is kept and the visitor is asked to tap once more. Browsers that cannot share
+files fall back to the download. **Share Image** follows the same steps on every
+device that can share files.
+
 ## Failure-safe publication protocol
 
 The browser atomically stores the share ID, removal capability, metadata, content fingerprint, expiry, original publication identity (account ID or explicitly anonymous), and pending state in IndexedDB (`inkpoem-share-library` / `shares`) **before issuing POST**. Existing `inkpoem.share.pending.v1` / `inkpoem.share.owner.<id>` localStorage credentials are copied into IndexedDB before the old entries are cleared. A failed IndexedDB write stops the upload. The original capability is retained until a server-confirmed cancellation. Automatic replay requires the same original identity, fingerprint and expiry, including after a reload or account switch. Legacy records with unknown identity remain available for explicit status checks and revocation in the local library, but are never automatically replayed as a new upload.

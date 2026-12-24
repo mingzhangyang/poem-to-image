@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { PageHeader } from './PageHeader';
 import { Check, Copy, Download, ExternalLink, Flag, Loader2, Share2, Trash2 } from 'lucide-react';
 import { useParams } from 'react-router-dom';
+import { useToast } from '../components/ToastProvider';
+import { downloadBlob, downloadUrl, openShareSheet, savesThroughShareSheet } from '../export/saveImage';
 import { readPreferredLanguage } from '../hooks/useLang';
 import { SHARE_OWNER_KEY_PREFIX, shareCopy } from '../sharing/copy';
 import { removePublishCredentialsSafely } from '../sharing/publishProtocol';
@@ -13,6 +15,17 @@ import { RevokeConfirm } from '../sharing/RevokeConfirm';
 interface PublicArtwork {
   id: string; title: string; author: string; createdAt: string;
   url: string; imageUrl: string; cardUrl: string;
+}
+
+function imageFileName(artwork: PublicArtwork): string {
+  return artwork.title + (artwork.imageUrl.endsWith('.png') ? '.png' : '.jpg');
+}
+
+async function fetchImageFile(artwork: PublicArtwork): Promise<File> {
+  const response = await fetch(artwork.imageUrl);
+  if (!response.ok) throw new Error('Artwork image unavailable');
+  const blob = await response.blob();
+  return new File([blob], imageFileName(artwork), { type: blob.type });
 }
 
 export default function ShareViewerPage() {
@@ -32,6 +45,10 @@ export default function ShareViewerPage() {
   const [deleteToken, setDeleteToken] = useState<string | null>(null);
   const [manualToken, setManualToken] = useState('');
   const linkRef = useRef<HTMLInputElement>(null);
+  const { showToast } = useToast();
+  const [savingImage, setSavingImage] = useState(false);
+  // A fetched image whose share sheet needs another tap.
+  const preparedImage = useRef<{ imageUrl: string; file: File } | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true); setNotFound(false); setLoadError(false);
@@ -80,6 +97,27 @@ export default function ShareViewerPage() {
     try { await navigator.share({ title: artwork.title, url: artwork.url }); }
     catch { /* Cancelling the share sheet is not an error. */ }
   };
+  const handleDownload = async (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!artwork || !savesThroughShareSheet()) return; // The link downloads it.
+    event.preventDefault();
+    if (savingImage) return;
+    setSavingImage(true);
+    const prepared = preparedImage.current?.imageUrl === artwork.imageUrl ? preparedImage.current.file : null;
+    preparedImage.current = null;
+    try {
+      // Do not await anything for a prepared image: the share sheet has to
+      // open within this tap.
+      const file = prepared ?? await fetchImageFile(artwork);
+      const result = await openShareSheet(file);
+      if (result === 'needs-tap' && !prepared) {
+        preparedImage.current = { imageUrl: artwork.imageUrl, file };
+        showToast(copy.downloadTapAgain);
+      } else if (result === 'needs-tap' || result === 'failed') {
+        downloadBlob(file, file.name);
+      }
+    } catch { downloadUrl(artwork.imageUrl, imageFileName(artwork)); }
+    finally { setSavingImage(false); }
+  };
   const handleRevoke = async () => {
     const token = deleteToken ?? manualToken.trim();
     if (!/^[a-f0-9]{64}$/.test(token) || !artwork || revoking) return;
@@ -127,9 +165,10 @@ export default function ShareViewerPage() {
             <img src={artwork.imageUrl} alt={artwork.title}
               className="app-shared-artwork max-h-[78vh] max-w-full object-contain" />
             <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <a href={artwork.imageUrl} download={artwork.title + (artwork.imageUrl.endsWith('.png') ? '.png' : '.jpg')}
+              <a href={artwork.imageUrl} download={imageFileName(artwork)}
+                onClick={(event) => void handleDownload(event)} aria-busy={savingImage}
                 className="inline-flex min-h-11 items-center gap-2 app-button-secondary px-4 py-2 text-sm font-medium">
-                <Download size={17} />{copy.download}
+                {savingImage ? <Loader2 size={17} className="animate-spin" /> : <Download size={17} />}{copy.download}
               </a>
               <button type="button" onClick={() => void handleShare()}
                 className="inline-flex min-h-11 items-center gap-2 app-button-primary px-4 py-2 text-sm font-medium">

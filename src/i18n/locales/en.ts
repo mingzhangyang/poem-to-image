@@ -669,6 +669,8 @@ const en = {
     noCustomTemplates: "No custom templates saved yet.",
     bgNotSavedNote: "Image/AI backgrounds will be saved as the current solid color.",
     exportSuccess: "Exported successfully!",
+    exportTapAgain: "The image is ready. Tap Save Image again.",
+    shareTapAgain: "The image is ready. Tap Share again.",
     exportFailed: "Export failed. Please try again.",
     layers: "Layers",
     sendToBack: "Send to Back",

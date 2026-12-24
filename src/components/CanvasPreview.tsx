@@ -29,6 +29,8 @@ export function CanvasPreview(props: CanvasPreviewProps & { workActionsRef: (ele
       <TransparentGrid visible={backgroundType === 'transparent'} />
       <PreviewToolbar
         onDownload={props.onDownload}
+        onShare={props.onShare}
+        canShare={props.canShare}
         t={t}
         previewZoom={props.previewZoom}
         onPreviewZoomChange={props.onPreviewZoomChange}

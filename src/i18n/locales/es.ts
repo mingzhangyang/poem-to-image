@@ -660,6 +660,8 @@ const es: TranslationMessages = {
     noCustomTemplates: "Aún no hay plantillas personalizadas.",
     bgNotSavedNote: "Los fondos de imagen o IA se guardarán con el color sólido actual.",
     exportSuccess: "¡Exportación completada!",
+    exportTapAgain: "La imagen está lista. Toca «Guardar imagen» otra vez.",
+    shareTapAgain: "La imagen está lista. Toca Compartir otra vez.",
     exportFailed: "La exportación falló. Inténtalo de nuevo.",
     onboardingWelcome: "Cada palabra, exactamente como debe ser.",
     onboardingTitle: "La IA crea la atmósfera. InkPoem mantiene tu poema preciso.",
