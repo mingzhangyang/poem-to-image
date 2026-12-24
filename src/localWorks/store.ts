@@ -1,6 +1,8 @@
 import type { EditorDraftState } from '../editorDraft/format';
 import { referencedAssetIds } from '../editorDraft/assetRegistry';
 import { isDraftState } from '../editorDraft/validation';
+import { readDraftWorkBinding, type DraftWorkBinding } from '../editorDraft/workBinding';
+import { migrateLegacyTemplateBackground } from '../backgroundImageSource';
 
 /**
  * Works kept in this browser. Every saved editor draft is mirrored here under
@@ -26,6 +28,12 @@ export interface LocalWorkRecord {
   assetIds: string[];
   /** Sum of the asset bytes plus the JSON document, for display only. */
   bytes: number;
+  /** The cloud project this work belongs to. Kept beside the artwork, not in
+   * it, so an exported file never carries account details. */
+  cloud?: DraftWorkBinding | null;
+  /** Revision of the editor draft this copy was made from. A different stored
+   * draft revision means the copy is behind (see draftSync.ts). */
+  draftRevision?: number;
 }
 
 export interface LocalWorkSummary {
@@ -38,8 +46,12 @@ export interface LocalWorkSummary {
   bytes: number;
   /** A same-origin built-in background path, if the artwork uses one. */
   builtinBackground: string | null;
-  backgroundColor: string;
-  hasUploadedBackground: boolean;
+  /** The artwork's own paper, gradient or solid background, which a card can
+   * paint; null when it uses an image. */
+  plainBackground: EditorDraftState['background'] | null;
+  textColor: string;
+  /** Bound to a cloud project, with edits the cloud does not have. */
+  unsynced: boolean;
 }
 
 export function isLocalWorkRecord(value: unknown): value is LocalWorkRecord {
@@ -61,7 +73,9 @@ export function artworkOnly(scene: EditorDraftState): EditorDraftState {
 
 export function summarizeLocalWork(record: LocalWorkRecord): LocalWorkSummary {
   const { poem, background } = record.scene;
-  const image = background.backgroundImage ?? null;
+  const isImage = background.backgroundType === 'image';
+  const image = migrateLegacyTemplateBackground(background.backgroundImage) ?? null;
+  const cloud = readDraftWorkBinding(record.cloud);
   return {
     id: record.id,
     title: poem.title.trim(),
@@ -70,9 +84,10 @@ export function summarizeLocalWork(record: LocalWorkRecord): LocalWorkSummary {
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
     bytes: record.bytes,
-    builtinBackground: background.backgroundType === 'image' && image?.startsWith('/') ? image : null,
-    backgroundColor: background.backgroundColor,
-    hasUploadedBackground: background.backgroundType === 'image' && !!image && !image.startsWith('/'),
+    builtinBackground: isImage && image?.startsWith('/') ? image : null,
+    plainBackground: isImage ? null : background,
+    textColor: record.scene.typography.textColor,
+    unsynced: !!cloud && !cloud.clean && !cloud.deleted,
   };
 }
 
@@ -129,17 +144,28 @@ async function withTransaction<T>(
 
 const assetKey = (workId: string, assetId: string) => [workId, assetId];
 
+export interface SaveLocalWorkOptions {
+  cloud?: DraftWorkBinding | null;
+  draftRevision?: number;
+  /** Keep an existing work current, but do not add a new one. */
+  onlyIfPresent?: boolean;
+}
+
 /**
  * Replace one work's document and assets atomically. `assets` holds every blob
  * the scene references, keyed by the asset ID used in its `draft-asset:` URLs.
  */
-export function saveLocalWork(id: string, scene: EditorDraftState, assets: ReadonlyMap<string, Blob>, now = new Date()): Promise<void> {
+export function saveLocalWork(
+  id: string, scene: EditorDraftState, assets: ReadonlyMap<string, Blob>,
+  { cloud = null, draftRevision, onlyIfPresent = false }: SaveLocalWorkOptions = {},
+): Promise<void> {
   if (!LOCAL_WORK_ID.test(id)) return Promise.reject(new Error('LOCAL_WORK_INVALID_ID'));
   const artwork = artworkOnly(scene);
   const assetIds = [...referencedAssetIds(artwork)];
   for (const assetId of assetIds) {
     if (!assets.has(assetId)) return Promise.reject(new Error('LOCAL_WORK_ASSET_MISSING'));
   }
+  const now = new Date().toISOString();
   const documentBytes = new TextEncoder().encode(JSON.stringify(artwork)).byteLength;
   const bytes = assetIds.reduce((sum, assetId) => sum + (assets.get(assetId)?.size ?? 0), documentBytes);
   return withTransaction('readwrite', ({ works, assets: assetStore }, fail) => {
@@ -151,28 +177,65 @@ export function saveLocalWork(id: string, scene: EditorDraftState, assets: Reado
         return;
       }
       const old = previous as LocalWorkRecord | undefined;
+      if (!old && onlyIfPresent) return;
       for (const assetId of assetIds) assetStore.put(assets.get(assetId)!, assetKey(id, assetId));
       for (const oldId of old?.assetIds ?? []) {
         if (!assetIds.includes(oldId)) assetStore.delete(assetKey(id, oldId));
       }
       works.put({
-        version: 1, id, createdAt: old?.createdAt ?? now.toISOString(), updatedAt: now.toISOString(),
-        scene: artwork, assetIds, bytes,
+        version: 1, id, createdAt: old?.createdAt ?? now, updatedAt: now,
+        scene: artwork, assetIds, bytes, cloud,
+        ...(draftRevision === undefined ? {} : { draftRevision }),
       } satisfies LocalWorkRecord, id);
     };
     return () => undefined;
   });
 }
 
-/** Newest first. Unreadable records are skipped rather than hiding the rest. */
-export function listLocalWorks(): Promise<LocalWorkSummary[]> {
+/** Unreadable records are skipped rather than hiding the rest. */
+function readRecords(): Promise<LocalWorkRecord[]> {
   return withTransaction('readonly', ({ works }) => {
     const request = works.getAll();
-    return () => (request.result as unknown[])
-      .filter(isLocalWorkRecord)
-      .map(summarizeLocalWork)
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return () => (request.result as unknown[]).filter(isLocalWorkRecord);
   });
+}
+
+/** Newest first. */
+export async function listLocalWorks(): Promise<LocalWorkSummary[]> {
+  return (await readRecords()).map(summarizeLocalWork).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+/** The draft revision a work was copied from, or null if there is no copy. */
+export function readLocalWorkDraftRevision(id: string): Promise<number | null> {
+  return withTransaction('readonly', ({ works }) => {
+    const request = works.get(id);
+    return () => (isLocalWorkRecord(request.result) ? request.result.draftRevision ?? null : null);
+  });
+}
+
+export interface LocalCopyChoice {
+  /** The work an opened cloud project may replace, or null to add a new one. */
+  id: string | null;
+  /** Another copy holds edits the cloud does not have, and stays as it is. */
+  keptLocalEdits: boolean;
+}
+
+/**
+ * Where to put a cloud project that is being opened. A copy the cloud already
+ * has in full is replaced, so one project keeps one local work. A copy with
+ * edits that were never uploaded is never replaced.
+ */
+export function chooseLocalCopy(records: readonly LocalWorkRecord[], target: { accountId: string; id: string }): LocalCopyChoice {
+  const copies = records.flatMap((record) => {
+    const cloud = readDraftWorkBinding(record.cloud);
+    return cloud && !cloud.deleted && cloud.accountId === target.accountId && cloud.id === target.id
+      ? [{ id: record.id, clean: cloud.clean }] : [];
+  });
+  return { id: copies.find((copy) => copy.clean)?.id ?? null, keptLocalEdits: copies.some((copy) => !copy.clean) };
+}
+
+export async function findLocalCopy(target: { accountId: string; id: string }): Promise<LocalCopyChoice> {
+  return chooseLocalCopy(await readRecords(), target);
 }
 
 export function readLocalWork(id: string): Promise<{ record: LocalWorkRecord; blobs: Map<string, Blob> }> {

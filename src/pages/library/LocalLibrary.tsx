@@ -9,9 +9,10 @@ import { RevokeConfirm } from '../../sharing/RevokeConfirm';
 import type { Language } from '../../translations';
 import { localWorksCopy } from '../../localWorks/copy';
 import { encodeLocalWork, fileTitle, importLocalWorkFile, LOCAL_WORK_FILE_EXTENSION, saveFile } from '../../localWorks/file';
-import { ensureDraftInLibrary } from '../../localWorks/migrate';
+import { syncDraftToLibrary } from '../../localWorks/draftSync';
 import { prepareLocalOpen } from '../../localWorks/navigation';
 import { deleteLocalWork, estimateStorage, listLocalWorks, requestPersistentStorage, type LocalWorkSummary } from '../../localWorks/store';
+import { getTemplatePreviewStyle } from '../../templates/preview-style';
 import type { LibraryView } from './libraryCollectionModel';
 import { readLibraryView, writeLibraryView } from './useLibraryNavigation';
 
@@ -41,14 +42,16 @@ export function LocalLibrary({ language }: { language: Language }) {
 
   const load = useCallback(async () => {
     try {
-      // A draft from before local works becomes the first work here.
-      const current = await ensureDraftInLibrary().catch((error: unknown) => {
+      // The editor's work first catches up with its draft. A draft from before
+      // local works becomes the first work here.
+      const current = await syncDraftToLibrary().catch((error: unknown) => {
         if (error instanceof Error && error.message === 'DRAFT_STORAGE_UNAVAILABLE') throw new Error('LOCAL_WORKS_UNAVAILABLE');
         return null;
       });
       const list = await listLocalWorks();
       if (!mounted.current) return;
-      setOpenId(current);
+      setOpenId(current?.id ?? null);
+      if (current?.kept === false) setNotice({ tone: 'alert', text: copy.draftNotKept });
       setWorks(list);
       setState('ready');
       const estimate = await estimateStorage();
@@ -61,7 +64,7 @@ export function LocalLibrary({ language }: { language: Language }) {
       if (!mounted.current) return;
       setState(error instanceof Error && error.message === 'LOCAL_WORKS_UNAVAILABLE' ? 'unavailable' : 'failed');
     }
-  }, []);
+  }, [copy]);
   useEffect(() => { void load(); }, [load]);
 
   const titleOf = (work: LocalWorkSummary) => work.title || work.firstLine || copy.untitled;
@@ -168,14 +171,17 @@ export function LocalLibrary({ language }: { language: Language }) {
                 <li key={work.id + ':' + work.updatedAt} data-local-work={work.id}>
                   <button type="button" className="library-item w-full text-left disabled:opacity-70"
                     aria-label={copy.edit + ': ' + title} disabled={busy} onClick={() => open(work)}>
-                    <span className="library-thumb-frame library-local-thumb" style={{ backgroundColor: work.backgroundColor }}>
+                    <span className="library-thumb-frame library-local-thumb"
+                      style={work.plainBackground ? getTemplatePreviewStyle({ background: work.plainBackground }) : undefined}>
                       {work.builtinBackground ? <img src={work.builtinBackground} alt="" className="library-thumb" decoding="async" loading="lazy" />
-                        : work.firstLine ? <span className="library-local-thumb-text" aria-hidden="true">{work.firstLine}</span>
+                        : work.firstLine ? <span className="library-local-thumb-text" aria-hidden="true"
+                            style={work.plainBackground ? { color: work.textColor } : undefined}>{work.firstLine}</span>
                         : <HardDrive size={22} aria-hidden="true" />}
                     </span>
                     <span className="library-item-info">
                       <span className="library-item-title">{title}</span>
                       <span className="library-muted library-item-author">{isOpen ? copy.openInEditor : work.author || copy.edit}</span>
+                      {work.unsynced ? <span className="library-muted library-item-author">{copy.unsynced}</span> : null}
                     </span>
                     <span className="library-item-meta">
                       <time className="library-muted library-date" dateTime={work.updatedAt}>{new Date(work.updatedAt).toLocaleDateString(language)}</time>

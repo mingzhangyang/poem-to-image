@@ -147,7 +147,9 @@ before release. No production provisioning is performed by this code change.
 - New clears the content, layers, styles and canvas to the defaults, removes
   the local cloud target, invalidates pending artwork mutations and resets
   history. Unmodified example/blank and confirmed clean works need no prompt.
-  Dirty or uncertain work offers Save and start new, discard, or cancel.
+  Dirty or uncertain work offers Save and start new, keep on this device and
+  start new, or cancel. The work stays in the
+  [local works library](local-works-library.md) either way.
   Save and start new only resets after acknowledgment of the current scene.
   Export and public sharing are separate actions, not editable-work saves.
 - Serialize the canonical EditorDocument with prepareStoredScene and pin its
@@ -172,8 +174,10 @@ before release. No production provisioning is performed by this code change.
   editor untouched; a concurrent local change also prevents replacement.
   The operation uses the existing draft asset registry and independent local
   IndexedDB revisions. A successful open replaces the local draft only after
-  confirmation, resets undo/redo at the new-project boundary, and invalidates
-  pending background and logo changes. No automatic account-scoping or erasure
+  confirmation and after the current work is kept in the local works library,
+  never replaces a local copy with edits that were not uploaded, resets
+  undo/redo at the new-project boundary, and invalidates pending background and
+  logo changes. No automatic account-scoping or erasure
   of the existing browser-local draft on sign-out.
 - History and deletion remain in Library. Historical opens stay detached
   local copies until explicitly saved. An account/project-scoped local deletion

@@ -125,8 +125,9 @@
 }
 .library-account-link:focus-visible { outline: 2px solid var(--app-accent-600); outline-offset: 2px; }
 
-/* A local work has no rendered preview: show its background colour and the
-   poem's first line instead. */
+/* A local work has no rendered preview: show the poem's first line on the
+   artwork's own paper, gradient or colour, in the artwork's text colour. An
+   uploaded image is not shown, so the line then uses the page's own colours. */
 .library-local-thumb { display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .library-local-thumb-text {
 	max-width: 100%;
@@ -139,5 +140,4 @@
 	display: -webkit-box;
 	-webkit-line-clamp: 3;
 	-webkit-box-orient: vertical;
-	mix-blend-mode: multiply;
 }

@@ -15,7 +15,9 @@ import { useCanvasScale } from './useCanvasScale';
 import { useEditorViewModels } from './useEditorViewModels';
 import { useSidebarNavigation } from './useSidebarNavigation';
 import { useImageExporter } from './useImageExporter';
-import { useEditorSession, type EditorSessionInitialState } from './useEditorSession';
+import { useEditorSession, type EditorSessionInitialState, type RestoreOptions } from './useEditorSession';
+import { localWorksCopy } from '../localWorks/copy';
+import { useUnkeptWork } from '../localWorks/useUnkeptWork';
 import { useSceneSettlement } from './useSceneSettlement';
 
 const ONBOARDING_DISMISSED_STORAGE_KEY = 'poem-to-image.onboarding-dismissed';
@@ -29,7 +31,7 @@ export function useEditorController(initial: EditorSessionInitialState) {
     poemAutofill, canvasWidth, canvasHeight, presetSize, setCanvasWidth, setCanvasHeight,
     background, typography, decorations, editorCommands,
     customTemplates, handleApplyTemplate, handleApplyCustomTemplate, customTemplateSaveForm,
-    stampSupported, editorDocument, exportScene, restoreCloudDocument, canUndo, canRedo, handleUndo, handleRedo,
+    stampSupported, editorDocument, exportScene, keepCurrentWork, restoreCloudDocument, canUndo, canRedo, handleUndo, handleRedo,
     workBinding, bindCloudWork, reconcileCloudWork, isPristine,
     saveError, retrySave, balance, isLoadingBalance,
   } = useEditorSession(initial, showPanel);
@@ -95,16 +97,19 @@ export function useEditorController(initial: EditorSessionInitialState) {
   const { onInteractionStart, onInteractionEnd, waitForSceneSettled } = useSceneSettlement();
 
   const logoUploadEpoch = useRef(0);
-  const openCloudDocument = useCallback((document: EditorDocument, target: DraftProjectTarget | null, fresh = false, localId?: string) => {
+  const openCloudDocument = useCallback(async (document: EditorDocument, target: DraftProjectTarget | null, options?: RestoreOptions) => {
     logoUploadEpoch.current += 1;
     selectElement(null);
     setPreviewZoom(1);
     setIsOnboardingOpen(false);
-    return restoreCloudDocument(document, target, fresh, localId);
-  }, [restoreCloudDocument, selectElement]);
+    const { persisted, keptLocalEdits } = await restoreCloudDocument(document, target, options);
+    if (keptLocalEdits) showToast(localWorksCopy[language].keptLocalEdits);
+    return persisted;
+  }, [language, restoreCloudDocument, selectElement, showToast]);
   const newArtwork = useCallback(() => {
-    return openCloudDocument(createDefaultEditorDocument(language, true), null, true);
+    return openCloudDocument(createDefaultEditorDocument(language, true), null, { fresh: true });
   }, [language, openCloudDocument]);
+  const { prepareSwitch, unkeptWork } = useUnkeptWork(keepCurrentWork);
 
   const handleLogoUpload = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
@@ -363,7 +368,7 @@ export function useEditorController(initial: EditorSessionInitialState) {
 
   return {
     language, t, draftMessages, elementSelection, sidebarProps, canvasPreviewProps,
-    editorDocument, exportScene, openCloudDocument, newArtwork, workBinding, bindCloudWork, reconcileCloudWork, isPristine,
+    editorDocument, exportScene, openCloudDocument, newArtwork, prepareSwitch, unkeptWork, workBinding, bindCloudWork, reconcileCloudWork, isPristine,
     canLeaveEditor, saveError, retrySave, canUndo, canRedo, handleUndo, handleRedo,
     publishDialogVisited, publishDialogOpen, shareLibraryOpen, setPublishDialogOpen, publishArtwork,
     isOnboardingOpen, handleCloseOnboarding, handleStartFromOnboarding,

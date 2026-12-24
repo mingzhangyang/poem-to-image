@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createDefaultEditorDocument } from '../../src/editor/defaultDocument';
 import { localOpenNonce, prepareLocalOpen, takeLocalOpen, withoutLocalOpenNonce } from '../../src/localWorks/navigation';
-import { artworkOnly, isLocalWorkRecord, summarizeLocalWork, type LocalWorkRecord } from '../../src/localWorks/store';
+import { artworkOnly, chooseLocalCopy, isLocalWorkRecord, summarizeLocalWork, type LocalWorkRecord } from '../../src/localWorks/store';
+import { isUntouchedArtwork } from '../../src/localWorks/untouched';
 import { fileTitle } from '../../src/localWorks/file';
 import { localWorksCopy } from '../../src/localWorks/copy';
 
@@ -64,7 +65,53 @@ test('a summary only shows same-origin built-in backgrounds directly', () => {
   assert.equal(builtin.builtinBackground, '/template-backgrounds/a.webp');
   const uploaded = summarizeLocalWork({ ...base, scene: { ...base.scene, background: { ...base.scene.background, backgroundType: 'image', backgroundImage: 'draft-asset:1' } } });
   assert.equal(uploaded.builtinBackground, null);
-  assert.equal(uploaded.hasUploadedBackground, true);
+  assert.equal(uploaded.plainBackground, null);
+});
+
+test('a summary carries what a card needs to stay legible', () => {
+  const base = record();
+  const withBackground = (background: Partial<LocalWorkRecord['scene']['background']>) =>
+    summarizeLocalWork({ ...base, scene: { ...base.scene, background: { ...base.scene.background, ...background } } });
+  // Works saved before the WebP refresh keep the old path in their document.
+  assert.equal(withBackground({ backgroundType: 'image', backgroundImage: '/template-backgrounds/neon-city.png' }).builtinBackground,
+    '/template-backgrounds/neon-city.webp');
+  const dark = withBackground({ backgroundType: 'solid', backgroundColor: '#1a1a1a' });
+  assert.equal(dark.plainBackground?.backgroundColor, '#1a1a1a');
+  assert.equal(dark.textColor, base.scene.typography.textColor);
+  assert.equal(withBackground({ backgroundType: 'gradient' }).plainBackground?.backgroundType, 'gradient');
+});
+
+const CLOUD = { accountId: 'owner', id: '00000000-0000-4000-8000-000000000001', revision: 3, title: 'Poem' };
+
+test('an opened cloud work replaces only a copy the cloud has in full', () => {
+  const clean = record({ id: 'clean-copy', cloud: { ...CLOUD, clean: true } });
+  const edited = record({ id: 'edited-copy', cloud: { ...CLOUD, clean: false } });
+  assert.deepEqual(chooseLocalCopy([clean], CLOUD), { id: 'clean-copy', keptLocalEdits: false });
+  assert.deepEqual(chooseLocalCopy([edited], CLOUD), { id: null, keptLocalEdits: true });
+  assert.deepEqual(chooseLocalCopy([edited, clean], CLOUD), { id: 'clean-copy', keptLocalEdits: true });
+  // An unconfirmed upload may not have arrived, so it counts as an edit.
+  assert.deepEqual(chooseLocalCopy([record({ cloud: { ...CLOUD, clean: true, uncertain: true } })], CLOUD), { id: null, keptLocalEdits: true });
+  const none = { id: null, keptLocalEdits: false };
+  assert.deepEqual(chooseLocalCopy([record(), clean], { ...CLOUD, accountId: 'someone-else' }), none);
+  assert.deepEqual(chooseLocalCopy([clean], { ...CLOUD, id: '00000000-0000-4000-8000-000000000002' }), none);
+  assert.deepEqual(chooseLocalCopy([record({ cloud: { ...CLOUD, clean: false, deleted: true } })], CLOUD), none);
+});
+
+test('a card says when a cloud work has edits the cloud does not', () => {
+  assert.equal(summarizeLocalWork(record()).unsynced, false);
+  assert.equal(summarizeLocalWork(record({ cloud: { ...CLOUD, clean: true } })).unsynced, false);
+  assert.equal(summarizeLocalWork(record({ cloud: { ...CLOUD, clean: false } })).unsynced, true);
+  assert.equal(summarizeLocalWork(record({ cloud: { ...CLOUD, clean: false, deleted: true } })).unsynced, false);
+});
+
+test('only a scene nobody has edited counts as untouched', () => {
+  for (const language of ['en', 'zh-CN', 'de'] as const) {
+    assert.equal(isUntouchedArtwork(createDefaultEditorDocument(language, true)), true);
+    assert.equal(isUntouchedArtwork(createDefaultEditorDocument(language)), true);
+  }
+  const blank = createDefaultEditorDocument('en', true);
+  assert.equal(isUntouchedArtwork({ ...blank, poem: { ...blank.poem, body: 'a' } }), false);
+  assert.equal(isUntouchedArtwork({ ...blank, background: { ...blank.background, backgroundColor: '#000000' } }), false);
 });
 
 test('file titles fit the project format', () => {

@@ -54,7 +54,7 @@ test('signed-out editing never starts cloud project requests', async ({ page }) 
   await confirm.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect.poll(async () => (await readDraft(page))?.scene.poem.title).toBe('Local only');
   await newButton.click();
-  await confirm.getByRole('button', { name: 'Start new without saving' }).click();
+  await confirm.getByRole('button', { name: 'Keep on this device and start new' }).click();
   await expect.poll(async () => (await readDraft(page))?.scene.poem.title).toBe('');
   await page.reload();
   await openWork(page);
@@ -306,7 +306,7 @@ test('direct save, exact retry, conflict copy, reload identity and new-work boun
   await confirm.getByRole('button', { name: 'Cancel', exact: true }).click();
   expect((await readDraft(page))?.scene.decorations.logos).toHaveLength(2);
   await newButton.click();
-  await confirm.getByRole('button', { name: 'Start new without saving' }).click();
+  await confirm.getByRole('button', { name: 'Keep on this device and start new' }).click();
   await expect.poll(async () => (await readDraft(page))?.scene.poem.title).toBe('');
   expect((await readDraft(page))?.scene.work).toBeUndefined();
   expect((await readDraft(page))?.scene.decorations.logos).toEqual([]);

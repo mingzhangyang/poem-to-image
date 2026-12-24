@@ -9,7 +9,8 @@ import { createEditorDocument, createEditorExportScene, type EditorDocument } fr
 import type { LocalEditorDraftState } from '../editorDraftStore';
 import { checkCurrentDraftWorkDeletion, readDraftWorkBinding, type DraftProjectTarget } from '../editorDraft/workBinding';
 import { readCloudProjectDeletion, subscribeCloudProjectDeletionChanges } from '../editorDraft/database';
-import { newLocalWorkId } from '../localWorks/store';
+import { findLocalCopy, newLocalWorkId } from '../localWorks/store';
+import { syncDraftToLibrary } from '../localWorks/draftSync';
 import { createDefaultEditorDocument } from '../editor/defaultDocument';
 import { DEFAULT_POEMS } from '../defaultPoems';
 import { isStampSupportedForEditor } from '../stampDefaults';
@@ -37,6 +38,22 @@ function clampNumber(value: number, min: number, max: number) {
 function normalizeCanvasSize(value: number | undefined, fallback: number) {
   if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
   return Math.round(clampNumber(value, MIN_CANVAS_SIZE, MAX_CANVAS_SIZE));
+}
+
+export interface RestoreOptions {
+  /** A blank new artwork: it counts as unmodified until it is edited. */
+  fresh?: boolean;
+  /** The local work being opened. Without it, a cloud work reuses its local
+   * copy when that loses nothing, and anything else gets a new local work. */
+  localWorkId?: string;
+  /** The document has edits that `target` does not have in the cloud. */
+  unsynced?: boolean;
+}
+
+export interface RestoreResult {
+  persisted: boolean;
+  /** Another local copy of this cloud work has edits that were never uploaded. */
+  keptLocalEdits: boolean;
 }
 
 export interface EditorSessionInitialState {
@@ -244,22 +261,41 @@ export function useEditorSession(
     return flushCurrent();
   }, [flushCurrent]);
 
-  const restoreCloudDocument = useCallback(async (document: EditorDocument, target: DraftProjectTarget | null, fresh = false, localId?: string) => {
-    // Every scene is kept as a local work, so finish writing the current one
-    // before the next scene takes its place. A failed write keeps its error.
+  const nothingToKeepRef = useRef(false);
+  nothingToKeepRef.current = isPristine || !!workBinding?.clean;
+  /**
+   * Make sure the current scene survives being replaced: it is in the works
+   * library, in the cloud as it stands, or not edited at all. Call this before
+   * restoreCloudDocument; on false, ask before going on.
+   */
+  const keepCurrentWork = useCallback(async (): Promise<boolean> => {
+    try {
+      if (await flushCurrent() && (await syncDraftToLibrary()).kept) return true;
+    } catch {
+      // The draft database itself failed; fall through.
+    }
+    return nothingToKeepRef.current;
+  }, [flushCurrent]);
+
+  const restoreCloudDocument = useCallback(async (
+    document: EditorDocument, target: DraftProjectTarget | null,
+    { fresh = false, localWorkId: openedId, unsynced = false }: RestoreOptions = {},
+  ): Promise<RestoreResult> => {
+    // Edits made since keepCurrentWork still belong to the current scene.
     await flushCurrent();
+    const copy = target && !openedId
+      ? await findLocalCopy(target).catch(() => ({ id: null, keptLocalEdits: false })) : null;
     flushSync(() => {
       clearTemplateSelection();
       editorCommands.restoreDocument(document);
       setCloudResetRevision(revision => revision + 1);
       setWorkState({ target, saved: null });
-      // A cloud work maps to one local copy; a new artwork gets its own.
-      setLocalWorkId(localId ?? (target ? 'cloud-' + target.id : newLocalWorkId()));
+      setLocalWorkId(openedId ?? copy?.id ?? newLocalWorkId());
     });
     // Older compatible snapshots may normalize defaults during restore.
-    if (target) flushSync(() => setWorkState({ target, saved: documentRef.current }));
+    if (target && !unsynced) flushSync(() => setWorkState({ target, saved: documentRef.current }));
     pristineRef.current = fresh ? documentRef.current : null;
-    return flushCurrent();
+    return { persisted: await flushCurrent(), keptLocalEdits: copy?.keptLocalEdits ?? false };
   }, [clearTemplateSelection, editorCommands.restoreDocument, flushCurrent]);
 
   const { setShowStamp } = decorations;
@@ -285,8 +321,8 @@ export function useEditorSession(
     poemAutofill, canvasWidth, canvasHeight, presetSize, setCanvasWidth, setCanvasHeight,
     background, typography, decorations, editorCommands,
     customTemplates, handleApplyTemplate, handleApplyCustomTemplate, customTemplateSaveForm,
-    stampSupported, editorDocument, exportScene, restoreCloudDocument, canUndo, canRedo, handleUndo, handleRedo,
-    workBinding, bindCloudWork, reconcileCloudWork, isPristine, localWorkId,
+    stampSupported, editorDocument, exportScene, keepCurrentWork, restoreCloudDocument, canUndo, canRedo, handleUndo, handleRedo,
+    workBinding, bindCloudWork, reconcileCloudWork, isPristine,
     saveError, retrySave, balance, isLoadingBalance,
   };
 }

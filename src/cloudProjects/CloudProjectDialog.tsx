@@ -23,6 +23,8 @@ export interface CloudEditorProps {
   onBind: (target: DraftProjectTarget, saved: EditorDocument | null) => Promise<boolean>;
   onRestore: (document: EditorDocument, target: DraftProjectTarget | null) => Promise<boolean>;
   onNew: () => Promise<boolean>;
+  /** Keep the current work before it is replaced; false means stay with it. */
+  onPrepareSwitch: () => Promise<boolean>;
   onVerifyClean: (target: DraftProjectTarget) => Promise<boolean>;
 }
 
@@ -48,7 +50,7 @@ const definitiveRejections = new Set([
 
 /** One controller owns both responsive presentations and all cloud operations. */
 export function CloudProjectDialog({
-  language, editorDocument, exportScene, workBinding, isPristine, onBind, onRestore, onNew, onVerifyClean,
+  language, editorDocument, exportScene, workBinding, isPristine, onBind, onRestore, onNew, onPrepareSwitch, onVerifyClean,
   accountId, authLoaded, initialProject, onClose, getToken, isAccountCurrent, desktopTarget, mobileTarget,
 }: Props) {
   const copy = cloudProjectCopy[language];
@@ -59,6 +61,8 @@ export function CloudProjectDialog({
   desktopTargetRef.current = desktopTarget;
   const documentRef = useRef(editorDocument);
   documentRef.current = editorDocument;
+  const initialProjectRef = useRef(initialProject);
+  initialProjectRef.current = initialProject;
   const operation = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -136,8 +140,9 @@ export function CloudProjectDialog({
 
   const startNew = async () => {
     // This is an explicit document boundary, not a cloud deletion.
-    setPending(null);
     setConfirmation(null);
+    if (!await onPrepareSwitch()) return;
+    setPending(null);
     if (!await onNew() && isAccountCurrent()) showToast(labels.localFailed, 'error');
   };
 
@@ -239,8 +244,10 @@ export function CloudProjectDialog({
     });
   };
 
-  const open = (project: CloudOpenProject) => {
+  const open = async (project: CloudOpenProject) => {
     if (!accountId || operation.current) return;
+    // Outside run(): an answer from the person must not use up its time limit.
+    if (!await onPrepareSwitch() || initialProjectRef.current !== project) return;
     const before = documentRef.current;
     void run(async owner => {
       const api = await import('./api');
@@ -329,7 +336,7 @@ export function CloudProjectDialog({
           <div className="mt-4 space-y-3" aria-busy={busy}>
             {mode === 'open' && initialProject && <>
               <p className="break-words font-semibold">{initialProject.title}</p>
-              <button type="button" className={primary} disabled={busy} onClick={() => open(initialProject)}>{copy.open}</button>
+              <button type="button" className={primary} disabled={busy} onClick={() => { void open(initialProject); }}>{copy.open}</button>
             </>}
             {mode === 'new' && <>
               {accountId ? <button type="button" className={primary} disabled={busy} onClick={() => save(false, true)}>{labels.saveAndNew}</button>

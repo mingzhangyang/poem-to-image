@@ -10,7 +10,8 @@ rendering. Those have separate owners and tests.
 ## Storage contract
 
 - **Local works:** the scene also carries `localWorkId`; each successful save
-  is mirrored into the browser's works library. See
+  is mirrored into the browser's works library, and the copy is checked again
+  before another work replaces the draft. See
   [local works library](local-works-library.md).
 - **Authoritative:** IndexedDB `inkpoem-editor-drafts`, schema version 1.
   The `documents/current` record has `version: 2`, an increasing `revision`,

@@ -1,5 +1,7 @@
 import { encodeProjectSnapshot, readProjectFile } from '../cloudProjects/codec';
 import { MAX_PROJECT_BYTES } from '../cloudProjectBundle';
+import { prepareStoredScene } from '../editorDraft/assetRegistry';
+import type { EditorDocument } from '../editorDocument';
 import { newLocalWorkId, readLocalWork, saveLocalWork } from './store';
 
 /** Project files use the cloud bundle format, so a file and a cloud save
@@ -20,6 +22,13 @@ function safeFileName(title: string): string {
 export async function encodeLocalWork(id: string, title: string): Promise<{ blob: Blob; fileName: string }> {
   const { record, blobs } = await readLocalWork(id);
   const bytes = await encodeProjectSnapshot(record.scene, title, blobs);
+  return { blob: new Blob([bytes], { type: MIME }), fileName: safeFileName(title) };
+}
+
+/** The scene on screen, for when the browser refuses to store it. */
+export async function encodeEditorDocument(document: EditorDocument, title: string): Promise<{ blob: Blob; fileName: string }> {
+  const { scene, assets } = await prepareStoredScene(document);
+  const bytes = await encodeProjectSnapshot(scene, title, assets);
   return { blob: new Blob([bytes], { type: MIME }), fileName: safeFileName(title) };
 }
 
