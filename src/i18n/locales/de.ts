@@ -660,6 +660,7 @@ const de: TranslationMessages = {
     noCustomTemplates: "Noch keine benutzerdefinierten Vorlagen gespeichert.",
     bgNotSavedNote: "Bild-/KI-Hintergründe werden als aktuelle Volltonfarbe gespeichert.",
     exportSuccess: "Erfolgreich exportiert!",
+    exportTapAgain: "Das Bild ist fertig. Tippe noch einmal auf „Bild speichern“.",
     exportFailed: "Export fehlgeschlagen. Bitte versuche es erneut.",
     onboardingWelcome: "Jedes Wort, genau richtig.",
     onboardingTitle: "KI schafft Atmosphäre. InkPoem hält dein Gedicht präzise.",

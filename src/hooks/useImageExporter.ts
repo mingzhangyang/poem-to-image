@@ -1,9 +1,10 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { logError } from '../logger';
 import { renderCanvasExport } from '../export/renderCanvasExport';
 import type { PaperId } from '../paperStyles';
 import type { BackgroundType } from '../types';
 import { createExportFilename } from '../export/exportFilename';
+import { downloadBlob, openShareSheet, savesThroughShareSheet, supportsFileShare } from '../export/saveImage';
 import type { BorderStyle, CustomText, ExportFormat, ExportScale, LogoConfig, PoemContentData, PoemLayerStyle, PositionedElement, SignatureConfig, StampConfig, TextAlign, WritingMode } from '../types';
 
 interface BatchExportPreset {
@@ -153,42 +154,20 @@ async function saveBlob(blob: Blob, format: ExportFormat, title: string): Promis
     }
   }
 
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.download = filename;
-  link.href = url;
-  link.click();
-  URL.revokeObjectURL(url);
+  downloadBlob(blob, filename);
   return true;
 }
 
-function downloadBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.download = filename;
-  link.href = url;
-  link.click();
-  URL.revokeObjectURL(url);
+/** A browser that cannot encode WebP, such as Safari, returns PNG instead.
+ * Name the file after the bytes it really holds, so Photos can accept it. */
+function createPhotoFile(blob: Blob, requestedFormat: ExportFormat, title: string) {
+  const formats: ExportFormat[] = ['png', 'jpg', 'webp'];
+  const format = formats.find((candidate) => getExportMimeType(candidate) === blob.type) ?? requestedFormat;
+  return new File([blob], getExportFilename(format, title), { type: getExportMimeType(format) });
 }
 
-function supportsFileShare() {
-  // navigator.share alone may support URLs/text but not image files.
-  // Show the native-image share button only when the device explicitly
-  // confirms Web Share Level 2 file support.
-  if (typeof navigator === 'undefined'
-    || typeof navigator.share !== 'function'
-    || typeof navigator.canShare !== 'function'
-    || typeof File === 'undefined') {
-    return false;
-  }
-
-  try {
-    const probeFile = new File(['share'], 'share-test.png', { type: 'image/png' });
-    return navigator.canShare({ files: [probeFile] });
-  } catch {
-    return false;
-  }
-}
+/** `ready`: the image is prepared, but saving it needs one more tap. */
+export type ExportImageResult = 'saved' | 'cancelled' | 'ready';
 
 export function useImageExporter(
   exportFormat: ExportFormat,
@@ -199,6 +178,9 @@ export function useImageExporter(
   const [isExporting, setIsExporting] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
   const canShare = useMemo(() => supportsFileShare(), []);
+  // An image whose share sheet needs another tap. createOutputBlob changes
+  // with the scene, format and scale, so it identifies what was rendered.
+  const preparedPhoto = useRef<{ render: unknown; file: File } | null>(null);
 
   const renderOutputCanvas = useCallback(async (options?: { scale?: ExportScale; canvasWidth?: number; canvasHeight?: number }) => {
     await waitForSceneSettled();
@@ -301,21 +283,46 @@ export function useImageExporter(
     return { artwork, card, thumbnail };
   }, [renderOutputCanvas, scene.typography.poem.title, scene.typography.poem.author]);
 
-  const exportImage = useCallback(async (): Promise<boolean> => {
+  const exportImage = useCallback(async (): Promise<ExportImageResult> => {
     if (isExporting || isSharing) {
-      return false;
+      return 'cancelled';
     }
 
     setIsExporting(true);
 
     try {
+      const title = scene.typography.poem.title;
+
+      if (savesThroughShareSheet()) {
+        const prepared = preparedPhoto.current?.render === createOutputBlob ? preparedPhoto.current.file : null;
+        preparedPhoto.current = null;
+        let file = prepared;
+        // Do not await anything for a prepared image: the share sheet has to
+        // open within this tap.
+        if (!file) {
+          const blob = await createOutputBlob();
+          if (!blob) return 'cancelled';
+          file = createPhotoFile(blob, exportFormat, title);
+        }
+
+        const result = await openShareSheet(file);
+        if (result === 'shared') return 'saved';
+        if (result === 'cancelled') return 'cancelled';
+        if (result === 'needs-tap' && !prepared) {
+          preparedPhoto.current = { render: createOutputBlob, file };
+          return 'ready';
+        }
+        downloadBlob(file, file.name);
+        return 'saved';
+      }
+
       const blob = await createOutputBlob();
 
       if (!blob) {
-        return false;
+        return 'cancelled';
       }
 
-      return await saveBlob(blob, exportFormat, scene.typography.poem.title);
+      return await saveBlob(blob, exportFormat, title) ? 'saved' : 'cancelled';
     } catch (error) {
       logError('Failed to generate image', error);
       throw error;

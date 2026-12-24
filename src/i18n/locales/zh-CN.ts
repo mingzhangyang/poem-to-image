@@ -660,6 +660,7 @@ const zhCN: TranslationMessages = {
     noCustomTemplates: "尚无自订範本。",
     bgNotSavedNote: "图片/AI 背景无法储存，将以目前纯色背景代替。",
     exportSuccess: "图片导出成功！",
+    exportTapAgain: "图片已准备好，请再点一次“保存图片”。",
     exportFailed: "图片导出失败，请重试。",
     onboardingWelcome: "每一个字，都准确呈现。",
     onboardingTitle: "AI 负责氛围，InkPoem 保证诗句准确。",

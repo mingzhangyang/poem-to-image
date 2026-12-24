@@ -146,8 +146,9 @@ export function useEditorController(initial: EditorSessionInitialState) {
 
   const handleDownload = async () => {
     try {
-      const success = await exportImage();
-      if (success) showToast(t('exportSuccess') || 'Image exported successfully.', 'success');
+      const result = await exportImage();
+      if (result === 'saved') showToast(t('exportSuccess') || 'Image exported successfully.', 'success');
+      else if (result === 'ready') showToast(t('exportTapAgain'), 'success');
     } catch {
       showToast(t('exportFailed') || 'Image export failed.', 'error');
     }
