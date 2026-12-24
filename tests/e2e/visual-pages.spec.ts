@@ -267,7 +267,7 @@ for (const compact of [false, true]) {
     await expect(storage.getByText('128.5 MB / 500 MB', { exact: true })).toBeVisible();
     await expect(storage.getByRole('progressbar', { name: 'Private storage used' })).toBeVisible();
     await expect(storage.getByText(/Editable works, including their images and retained versions/)).toBeVisible();
-    await expect(storage.getByText(/Delete a private work or an old version to free quota/)).toBeVisible();
+    await expect(storage.getByText(/Delete a cloud work or an old version to free quota/)).toBeVisible();
     await expect(storage.getByRole('link', { name: 'Manage cloud works' })).toHaveAttribute('href', '/library?tab=private');
     const publicStorage = main.getByRole('region', { name: 'Public sharing space', exact: true });
     await expect(publicStorage).toHaveAttribute('aria-busy', 'false');
