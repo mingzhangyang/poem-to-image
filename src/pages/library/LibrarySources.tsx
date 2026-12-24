@@ -55,7 +55,7 @@ export function AnonymousLibrary({ language, signInLabel }: { language: Language
   );
 }
 
-export function SignedInLibrary({ language }: { language: Language }) {
+export function SignedInLibrary({ language, title, subtitle }: { language: Language; title?: string; subtitle?: string }) {
   const { id: detailId } = useParams();
   const [accountIds, setAccountIds] = useState<ReadonlySet<string> | null>(null);
   const readLocalShares = useMemo(() => createLocalSharesReader(), []);
@@ -107,6 +107,8 @@ export function SignedInLibrary({ language }: { language: Language }) {
   return (
     <LibraryLayout
       language={language}
+      title={title}
+      subtitle={subtitle}
       loading={(shares === null && !loadFailed) || detailLoading
         || (!!detailId && (account.ownershipLoading || collectionPending))
         || (collectionPending && !visibleShares?.length)}

@@ -8,8 +8,12 @@ import type { Group, Item } from './libraryCollectionModel';
 import { useLibraryNavigation } from './useLibraryNavigation';
 
 /** Stable route shell: the source and navigation hooks outlive either branch of the view. */
-export function LibraryLayout({ language, loading, collectionPending = false, detailUnavailable = false, removedId = '', promos, alerts, groups, empty, renderDetail, renderRemoval }: {
+export function LibraryLayout({ language, title, subtitle, loading, collectionPending = false, detailUnavailable = false, removedId = '', promos, alerts, groups, empty, renderDetail, renderRemoval }: {
   language: Language;
+  /** Heading of the collection; defaults to the shared library title. */
+  title?: string;
+  /** One line under the heading saying what this collection holds. */
+  subtitle?: string;
   loading: boolean;
   collectionPending?: boolean;
   detailUnavailable?: boolean;
@@ -38,7 +42,8 @@ export function LibraryLayout({ language, loading, collectionPending = false, de
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 tabIndex={-1} className="library-heading app-page-title">{gallery.accountTitle}</h1>
+            <h1 tabIndex={-1} className="library-heading app-page-title">{title ?? gallery.accountTitle}</h1>
+            {subtitle ? <p className="library-muted mt-1.5 text-sm">{subtitle}</p> : null}
             {!loading && all.length > 0 ? <p aria-hidden={collectionPending || undefined} className={'library-muted mt-1.5 text-sm' + (collectionPending ? ' invisible' : '')}>{gallery.libraryLoaded.replace('{count}', all.length.toLocaleString(language))}</p> : null}
           </div>
           <Link to="/" className="library-primary inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold">

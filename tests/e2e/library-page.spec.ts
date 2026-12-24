@@ -304,7 +304,7 @@ test('signed-in creators manage account shares in a standalone detail view', asy
   await setUp(page, true);
   const state = await mockAccount(page);
   await page.goto('/library', { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'My artworks', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Public links', level: 1 })).toBeVisible();
   const list = page.getByRole('navigation', { name: 'All artworks' });
   await expect(list.getByRole('link', { name: /Quiet Night Thought/ })).toBeVisible();
   await expect(page).toHaveURL(/\/library$/);
@@ -421,7 +421,7 @@ test('keyboard navigation restores the originating artwork and direct entry fall
   await expect(detail.getByRole('heading', { name: 'Artwork 51' })).toBeFocused();
   await back.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: 'My artworks', level: 1 })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Public links', level: 1 })).toBeFocused();
 });
 
 test('signed in, browser-only shares are listed separately and can be added to the account', async ({ page }) => {

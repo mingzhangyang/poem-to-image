@@ -179,7 +179,7 @@ test('signed-out private query does not fetch private APIs', async ({ page }) =>
   });
   await page.goto('/library?tab=private');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Private projects', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Cloud works', exact: true })).toHaveCount(0);
   expect(calls).toBe(0);
 });
 
@@ -187,11 +187,11 @@ test('private Library displays over-limit usage, authenticated previews, shared 
   await signIn(page);
   const server = await mockProjects(page);
   await page.goto('/library');
-  await expect(page.getByRole('link', { name: 'Private projects', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Cloud works', exact: true })).toBeVisible();
   expect(server.calls).toHaveLength(0);
-  await page.getByRole('link', { name: 'Private projects', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Private projects', exact: true })).toBeVisible();
-  const list = page.getByRole('list', { name: 'Private projects', exact: true });
+  await page.getByRole('link', { name: 'Cloud works', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Cloud works', exact: true })).toBeVisible();
+  const list = page.getByRole('list', { name: 'Cloud works', exact: true });
   await expect(list.getByRole('listitem')).toHaveCount(6);
   await expect(page.getByText('6 / 5', { exact: true })).toBeVisible();
   await expect(page.getByText('Existing projects remain available.', { exact: false })).toBeVisible();
@@ -230,7 +230,7 @@ test('private Library displays over-limit usage, authenticated previews, shared 
   await expect(storage.getByText('5 / 5', { exact: true })).toBeVisible();
   await expect(storage.getByText('Pending upload: 1 KB')).toBeVisible();
   await expect(storage.getByText('Awaiting cleanup: 2 KB')).toBeVisible();
-  await storage.getByRole('link', { name: 'Manage private projects' }).click();
+  await storage.getByRole('link', { name: 'Manage cloud works' }).click();
   await expect(list.getByRole('listitem')).toHaveCount(5);
   await expect(list).toHaveAttribute('data-view', 'list');
 });
@@ -458,7 +458,7 @@ test('usage failure is not displayed as zero and can recover', async ({ page }) 
   const usage = page.getByRole('region', { name: 'Private cloud storage' });
   await expect(usage.getByText('Could not load storage usage.')).toBeVisible();
   await expect(usage.getByRole('progressbar')).toHaveCount(0);
-  await expect(page.getByRole('list', { name: 'Private projects' }).getByRole('listitem')).toHaveCount(6);
+  await expect(page.getByRole('list', { name: 'Cloud works' }).getByRole('listitem')).toHaveCount(6);
   server.setUsageUnavailable(false);
   await usage.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect(usage.getByText('6 / 5', { exact: true })).toBeVisible();
