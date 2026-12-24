@@ -70,7 +70,7 @@ export function PreviewToolbar({
         <div ref={workActionsRef} className="work-actions-cloud" />
         <button type="button" onClick={onOpenExport} disabled={isOutputBusy}
           className="work-action work-action-export app-icon-button" aria-label={t('exportAndShare')} title={t('exportAndShare')}>
-          <Download size={16} aria-hidden="true" />
+          <Share2 size={16} aria-hidden="true" />
           <span className="work-action-optional">{t('exportAndShare')}</span>
         </button>
       </div>
