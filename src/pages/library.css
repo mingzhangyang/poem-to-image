@@ -108,3 +108,19 @@
 .library-card-action-trigger:focus-visible { outline: 2px solid var(--app-brand); outline-offset: 2px; }
 .library-card-action-panel { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; padding: 8px; }
 .library-grid .library-card-action-panel { border: 1px solid var(--library-line); border-radius: var(--app-radius-card); background: var(--app-surface-strong); margin-top: 4px; }
+
+/* Account entry at the end of the library header: an icon button with the
+   same 44px target as the other header controls. */
+.library-account-link {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 44px;
+	min-height: 44px;
+	border-radius: 999px;
+	color: var(--app-accent-800);
+}
+@media (hover: hover) and (pointer: fine) {
+	.library-account-link:hover { background: var(--app-accent-50); }
+}
+.library-account-link:focus-visible { outline: 2px solid var(--app-accent-600); outline-offset: 2px; }

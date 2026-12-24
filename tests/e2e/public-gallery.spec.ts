@@ -156,7 +156,7 @@ test('signed-in creators save shares to their account and can submit them to the
 
   await done.getByRole('button', { name: 'Library' }).click();
   const library = page.getByRole('dialog', { name: 'Library' });
-  await expect(library.getByRole('heading', { name: 'My artworks' })).toBeVisible();
+  await expect(library.getByRole('heading', { name: 'Public links' })).toBeVisible();
   await expect(library.getByText('Public gallery: In the gallery')).toBeVisible();
   // The account share is not listed again as a browser-only share.
   await expect(library.getByText('Shares saved only in this browser')).toBeHidden();
@@ -265,7 +265,7 @@ test('after signing in, shares published anonymously in this browser can be adde
   await page.route('**/s/*/card.jpg', (route) => route.fulfill({ status: 404 }));
 
   await page.goto('/account');
-  await expect(page.getByRole('heading', { name: 'My artworks' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Public links' })).toBeVisible();
   await expect(page.getByText(/Artworks this browser published without an account: 1\./)).toBeVisible();
   await page.getByRole('button', { name: 'Add to my account' }).click();
   await expect(page.getByText('Sonnet 18')).toBeVisible();
@@ -361,7 +361,7 @@ for (const failure of ['list', 'owned'] as const) {
     });
 
     await page.goto('/account');
-    await expect(page.getByRole('heading', { name: 'My artworks' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Public links' })).toBeVisible();
     const account = page.locator('section[aria-labelledby="account-shares-title"]');
     await expect.poll(() => failedRequests).toBe(1);
     // Wait for the pending-request render, rather than asserting before load starts.

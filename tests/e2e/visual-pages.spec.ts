@@ -268,7 +268,7 @@ for (const compact of [false, true]) {
     await expect(storage.getByRole('progressbar', { name: 'Private storage used' })).toBeVisible();
     await expect(storage.getByText(/Editable works, including their images and retained versions/)).toBeVisible();
     await expect(storage.getByText(/Delete a private work or an old version to free quota/)).toBeVisible();
-    await expect(storage.getByRole('link', { name: 'Manage private projects' })).toHaveAttribute('href', '/library?tab=private');
+    await expect(storage.getByRole('link', { name: 'Manage cloud works' })).toHaveAttribute('href', '/library?tab=private');
     const publicStorage = main.getByRole('region', { name: 'Public sharing space', exact: true });
     await expect(publicStorage).toHaveAttribute('aria-busy', 'false');
     await expect(publicStorage.getByTestId('public-share-usage')).toContainText('1 / 100');
@@ -321,7 +321,7 @@ for (const compact of [false, true]) {
     if (compact) await page.setViewportSize({ width: 320, height: 700 });
     await page.goto('/library', { waitUntil: 'domcontentloaded' });
     const main = page.getByRole('main');
-    const libraryHeading = main.getByRole('heading', { name: 'My artworks', level: 1, exact: true });
+    const libraryHeading = main.getByRole('heading', { name: 'Public links', level: 1, exact: true });
     await expect(libraryHeading).toBeVisible();
     await expect(libraryHeading).toHaveCSS('outline-style', 'none');
     const item = main.locator('[data-library-artwork="' + id + '"]');

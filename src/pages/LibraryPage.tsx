@@ -1,6 +1,6 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
-import { PageHeader, PageBackLink } from './PageHeader';
+import { CircleUserRound, Loader2 } from 'lucide-react';
+import { PageHeader } from './PageHeader';
 import { useAppAuth } from '../context/auth';
 import { useLang } from '../hooks/useLang';
 import { usePageMetadata } from '../hooks/usePageMetadata';
@@ -27,8 +27,14 @@ export function LibraryPage() {
     <div className="app-page app-page-wide library-page">
       <PageHeader>
         <nav aria-label="InkPoem" className="app-page-header-actions">
-          {isSignedIn ? <Link to="/account" className="app-page-back-link">{t('account')}</Link> : null}
-          <PageBackLink>{t('backToEditor')}</PageBackLink>
+          {/* The way back to the editor is a plain button, without the back arrow
+              that read oddly beside the account link; the account sits last. */}
+          <Link to="/" className="library-secondary app-page-create-link rounded-lg font-medium">{t('backToEditor')}</Link>
+          {isSignedIn ? (
+            <Link to="/account" aria-label={t('account')} title={t('account')} className="library-account-link">
+              <CircleUserRound aria-hidden="true" className="h-6 w-6" />
+            </Link>
+          ) : null}
         </nav>
       </PageHeader>
       <main className="app-page-container app-page-main">
@@ -47,7 +53,7 @@ export function LibraryPage() {
         ) : isSignedIn && userId ? (
           // Keyed by account so loads and mutations never cross accounts.
           privateTab ? <PrivateLibrary key={userId} accountId={userId} language={language} />
-            : <SignedInLibrary key={userId} language={language} />
+            : <SignedInLibrary key={userId} language={language} title={privateCopy.shared} subtitle={privateCopy.sharedHint} />
         ) : (
           <AnonymousLibrary language={language} signInLabel={t('signIn')} />
         )}
