@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test, { before } from 'node:test';
 import { composeHandwrittenText, loadHandwritingGlyphs } from '../../src/handwriting';
 import { inkTone } from '../../src/handwritingComposition';
-import { HANDWRITING_FONT, isComposableText } from '../../src/handwritingFont';
+import { HANDWRITING_FONT, HANDWRITING_STYLES, handwritingFont, isComposableText } from '../../src/handwritingFont';
 import { createStructuredPoemLayout } from '../../src/poemContent';
 import { DEFAULT_POEM_STYLE, isSamePoemLayerStyle, normalizePoemLayerStyle } from '../../src/poemStyle';
 import type { ComposeTextInput, TextLayoutResult } from '../../src/textLayout';
@@ -20,7 +20,7 @@ before(async () => {
 });
 
 const compose = (overrides: Partial<ComposeTextInput> = {}) =>
-  composeHandwrittenText({ text: POEM, fontSize: 40, fontWeight: 400, seedKey: 'body', ...overrides });
+  composeHandwrittenText({ text: POEM, fontFamily: HANDWRITING_FONT, fontSize: 40, fontWeight: 400, seedKey: 'body', ...overrides });
 /** Characters column by column: a new column starts wherever the writing goes back up. */
 const columns = (layout: TextLayoutResult) => {
   const result: string[] = [];
@@ -62,6 +62,13 @@ test('a height that changes no column gives back the same layout', () => {
   assert.equal(compose({ maxHeight: 420 }), layout);
   assert.notEqual(compose({ maxHeight: 420, verticalBlocks: 2 }), layout);
   assert.ok(columns(compose({ maxHeight: 120 })!).length > 4);
+});
+
+test('each 书风 writes its own piece, and coming back to one gives back its piece', () => {
+  const pieces = HANDWRITING_STYLES.map((style) => compose({ fontFamily: handwritingFont(style) })!);
+  assert.equal(new Set(pieces.map((layout) => layout.composition![0].piece)).size, HANDWRITING_STYLES.length);
+  for (const layout of pieces) assert.deepEqual(columns(layout), ['床前明月光', '疑是地上霜', '举头望明月', '低头思故乡']);
+  assert.equal(compose()!.composition![0].piece, pieces[0].composition![0].piece);
 });
 
 test('long lines fold at a phrase, and blocks stack at the right edge', () => {

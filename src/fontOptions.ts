@@ -1,10 +1,10 @@
-import type { Language } from './translations';
+import type { Language, TranslationKey } from './translations';
 import type { EditorTemplateId } from './types';
 import {
   SEAL_FONT_STACK, SMALL_SEAL_FONT_STACK, CNS_SEAL_FONT_STACK,
   CHONGXI_SEAL_FONT_STACK, JINWEN_FONT_STACK, CLERICAL_FONT_STACK,
 } from './sealTypography';
-import { HANDWRITING_FONT } from './handwritingFont';
+import { HANDWRITING_STYLES, handwritingFont, type HandwritingStyle } from './handwritingFont';
 
 export interface FontOption {
   value: string;
@@ -398,12 +398,18 @@ export function getRecommendedFontOptions(language: Language) {
     .filter((option): option is FontOption => Boolean(option));
 }
 
+const HANDWRITING_STYLE_NAMES: Record<HandwritingStyle, TranslationKey> = {
+  junyi: 'handwritingJunyi', shoujin: 'handwritingShoujin', xionghou: 'handwritingXionghou', xianjun: 'handwritingXianjun',
+  fangzhuo: 'handwritingFangzhuo', diedang: 'handwritingDiedang', pumao: 'handwritingPumao', xiaokai: 'handwritingXiaokai',
+};
+
 /**
- * The "手写" mode, offered for the poem only (the card font and the title,
- * body and author fonts) and listed in its own group above the fonts: it is
- * not a font, so it is kept out of the curated font list.
+ * The "手写" mode, one option for each 书风, offered for the poem only (the
+ * card font and the title, body and author fonts) and listed in its own group
+ * above the fonts: it is not a font, so it is kept out of the curated list.
  */
-export const HANDWRITING_OPTION: FontOption = { value: HANDWRITING_FONT, label: '个性手写 · 楷书（每个字都不一样）' };
+export const HANDWRITING_OPTIONS: ReadonlyArray<{ value: string; style: HandwritingStyle; nameKey: TranslationKey }> =
+  HANDWRITING_STYLES.map((style) => ({ value: handwritingFont(style), style, nameKey: HANDWRITING_STYLE_NAMES[style] }));
 
 /** Shared by the global card font picker and independently styled text boxes. */
 export function getAllFontOptions(): readonly FontOption[] {
@@ -421,7 +427,7 @@ export function getOtherFontOptions(language: Language) {
  * keep showing it instead of silently displaying another face.
  */
 export function getUnlistedFontOption(value: string | undefined): FontOption | null {
-  if (!value || value === HANDWRITING_FONT || FONT_OPTIONS.some((option) => option.value === value)) return null;
+  if (!value || HANDWRITING_OPTIONS.some((option) => option.value === value) || FONT_OPTIONS.some((option) => option.value === value)) return null;
   const retired = RETIRED_FONT_OPTIONS.find((option) => option.value === value);
   if (retired) return retired;
   const family = value.split(',')[0]?.trim().replace(/^["']|["']$/g, '') || value;

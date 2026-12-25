@@ -84,6 +84,8 @@ export interface TextLayoutResult {
 /** The poem body as 章法 needs it: explicit lines and a size, but no spacing. */
 export interface ComposeTextInput {
   text: string;
+  /** The handwriting font value; it names the 书风. */
+  fontFamily: string;
   fontSize: number;
   fontWeight: number;
   seedKey: string;

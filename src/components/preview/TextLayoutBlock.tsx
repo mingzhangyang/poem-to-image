@@ -44,6 +44,7 @@ export const TextLayoutBlock = forwardRef<HTMLDivElement, TextLayoutBlockProps>(
       {isHandwritingFont(fontFamily) ? (
         <HandwritingLayoutCanvas
           layout={layout}
+          fontFamily={fontFamily}
           fontSize={fontSize}
           fontWeight={fontWeight}
           color={color}

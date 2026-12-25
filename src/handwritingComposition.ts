@@ -7,8 +7,8 @@
  */
 import { makeHand } from 'hanzi';
 import { composeColumns, drawColumns, type Columns, type SheetChar } from 'hanzi/sheet';
-import { HANDWRITING_FALLBACK_FONT, isComposableText } from './handwritingFont';
-import { HAND, STYLE, handwritingGlyphsReady, seedFor, strokesOf, writeOptions } from './handwritingStrokes';
+import { HANDWRITING_FALLBACK_FONT, handwritingStyleOf, isComposableText, type HandwritingStyle } from './handwritingFont';
+import { HAND, handwritingGlyphsReady, seedFor, strokesOf, writeOptions } from './handwritingStrokes';
 import type { ComposeTextInput, TextLayoutResult, VerticalTextLayoutItem } from './textLayout';
 import { distributeVerticalBlocks, normalizeVerticalLines } from './textLayout/vertical';
 import { normalizeVerticalBlockCount, normalizeVerticalBlockGap } from './poemStyle';
@@ -18,7 +18,6 @@ const SIZE = 100;
 const PIECE_CACHE_LIMIT = 12;
 const PUNCTUATION = /[\s\p{P}\p{S}]/u;
 
-const hand = makeHand(HAND, STYLE);
 const pieceCache = new Map<string, Columns>();
 /** The last layout: while its pieces stay the same it is given back, so the preview need not repaint. */
 let latest: { pieces: Columns[]; fontSize: number; blockGap: number; layout: TextLayoutResult } | null = null;
@@ -38,13 +37,13 @@ function readLine(line: string): ComposedChar[] {
   return chars;
 }
 
-function compose(lines: ComposedChar[][], fontWeight: number, seed: number, room: number): Columns {
+function compose(lines: ComposedChar[][], style: HandwritingStyle, fontWeight: number, seed: number, room: number): Columns {
   const text = lines.map((line) => line.map((char) => char.text).join('')).join('\n');
-  const key = `${fontWeight}|${seed}|${text}`;
+  const key = `${style}|${fontWeight}|${seed}|${text}`;
   const previous = pieceCache.get(key);
   // Written again only when the room changes the columns.
   const piece = composeColumns(lines, {
-    hand, seed, size: SIZE, height: room * SIZE, options: writeOptions(fontWeight), previous,
+    hand: makeHand(HAND, style), seed, size: SIZE, height: room * SIZE, options: writeOptions(fontWeight), previous,
   });
   if (handwritingGlyphsReady(text)) {
     pieceCache.delete(key); // Most recently used last, so the oldest goes first.
@@ -56,7 +55,7 @@ function compose(lines: ComposedChar[][], fontWeight: number, seed: number, room
 
 /** Null when the text cannot be written this way, so the caller keeps the even layout. */
 export function composeHandwrittenText(input: ComposeTextInput): TextLayoutResult | null {
-  const { text, fontSize, fontWeight, seedKey, maxHeight } = input;
+  const { text, fontFamily, fontSize, fontWeight, seedKey, maxHeight } = input;
   if (!isComposableText(text)) return null;
   const blockCount = normalizeVerticalBlockCount(input.verticalBlocks);
   const blockGap = normalizeVerticalBlockGap(input.verticalBlockGap);
@@ -66,10 +65,11 @@ export function composeHandwrittenText(input: ComposeTextInput): TextLayoutResul
   const blocks = distributeVerticalBlocks(lines.map((line) => [{ text: line }]), blockCount)
     .map((block) => block.map(([line]) => readLine(line.text)));
 
+  const style = handwritingStyleOf(fontFamily);
   const scale = fontSize / SIZE;
   const room = maxHeight === undefined ? Infinity
     : Math.max(1, (maxHeight - (blocks.length - 1) * blockGap) / blocks.length / fontSize);
-  const pieces = blocks.map((block, index) => compose(block, fontWeight, seedFor(seedKey, index, ''), room));
+  const pieces = blocks.map((block, index) => compose(block, style, fontWeight, seedFor(seedKey, index, ''), room));
   if (latest && latest.fontSize === fontSize && latest.blockGap === blockGap
     && latest.pieces.length === pieces.length && latest.pieces.every((piece, index) => piece === pieces[index])) {
     return latest.layout;

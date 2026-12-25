@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { Columns3, LayoutTemplate, Rows3 } from 'lucide-react';
-import { BAKUDAI_FONT, HANDWRITING_OPTION, MASA_FONT, getOtherFontOptions, getRecommendedFontOptions, getUnlistedFontOption } from '../../fontOptions';
-import { isComposableText, isHandwritingFont } from '../../handwritingFont';
+import { BAKUDAI_FONT, HANDWRITING_OPTIONS, MASA_FONT, getOtherFontOptions, getRecommendedFontOptions, getUnlistedFontOption } from '../../fontOptions';
+import { handwritingStyleOf, isComposableText, isHandwritingFont } from '../../handwritingFont';
 import { canUseCalligraphyLayout } from '../../poemContent';
 import { getVerifiedSealFont } from '../../sealFontSources';
 import type { Language } from '../../translations';
@@ -15,6 +15,25 @@ interface TypographyPanelProps {
   t: TranslateFn;
   typography: TypographySectionProps;
   content: Pick<ContentSectionProps, 'poem' | 'poemStyle' | 'onPoemStyleChange' | 'onResetPoemStyle'>;
+}
+
+function handwritingLabel(fontValue: string, t: TranslateFn) {
+  const style = handwritingStyleOf(fontValue);
+  return `${t('fontHandwriting')} · ${t(HANDWRITING_OPTIONS.find((option) => option.style === style)!.nameKey)}`;
+}
+
+function HandwritingOptions({ t }: { t: TranslateFn }) {
+  return (
+    <optgroup label={t('fontGroupHandwriting')}>
+      {HANDWRITING_OPTIONS.map(({ value }) => <option key={value} value={value}>{handwritingLabel(value, t)}</option>)}
+    </optgroup>
+  );
+}
+
+/** 瘦劲 is thin by nature, so small or pale text can be hard to read. */
+function ThinHandwritingHint({ font, t }: { font: string; t: TranslateFn }) {
+  if (!isHandwritingFont(font) || handwritingStyleOf(font) !== 'shoujin') return null;
+  return <p className="mt-1 text-xs text-(--app-accent-500)" role="note">{t('handwritingThinHint')}</p>;
 }
 
 export function TypographyPanel({ language, t, typography, content }: TypographyPanelProps) {
@@ -32,7 +51,7 @@ export function TypographyPanel({ language, t, typography, content }: Typography
   const allFonts = [...recommendedFonts, ...otherFonts];
   const matchedFont = allFonts.find((option) => option.value === typography.fontFamily) ?? unlistedFont;
   const rawFontLabel = isHandwritingFont(typography.fontFamily)
-    ? t('fontHandwriting')
+    ? handwritingLabel(typography.fontFamily, t)
     : matchedFont
       ? (matchedFont.value === MASA_FONT ? t('fontMasa') : matchedFont.value === BAKUDAI_FONT ? t('fontBakudai') : matchedFont.label)
       : typography.fontFamily.split(',')[0]?.replaceAll(/["']/g, '').trim() ?? '';
@@ -65,9 +84,7 @@ export function TypographyPanel({ language, t, typography, content }: Typography
             className="app-select text-sm"
           >
             {unlistedFont && <option value={unlistedFont.value}>{unlistedFont.label}</option>}
-            <optgroup label={t('fontGroupHandwriting')}>
-              <option value={HANDWRITING_OPTION.value}>{t('fontHandwriting')}</option>
-            </optgroup>
+            <HandwritingOptions t={t} />
             <optgroup label={t('fontGroupRecommended')}>
               {recommendedFonts.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -87,6 +104,7 @@ export function TypographyPanel({ language, t, typography, content }: Typography
           {isHandwritingFont(typography.fontFamily) && (
             <p className="mt-1 text-xs text-(--app-accent-500)" role="note">{t('fontHandwritingHint')}</p>
           )}
+          <ThinHandwritingHint font={typography.fontFamily} t={t} />
           {getVerifiedSealFont(typography.fontFamily) && (
             <p className="mt-1 text-xs text-amber-700" role="note">{t('fontHistoricalCoverageHint')}</p>
           )}
@@ -284,7 +302,7 @@ export function TypographyPanel({ language, t, typography, content }: Typography
                     const unlisted = getUnlistedFontOption(content.poemStyle[`${scope}FontFamily`]);
                     return unlisted && <option value={unlisted.value}>{unlisted.label}</option>;
                   })()}
-                  <option value={HANDWRITING_OPTION.value}>{t('fontHandwriting')}</option>
+                  <HandwritingOptions t={t} />
                   {[...recommendedFonts, ...otherFonts].map((option) => (
                     <option key={option.value} value={option.value}>{option.value === MASA_FONT ? t('fontMasa') : option.value === BAKUDAI_FONT ? t('fontBakudai') : option.label}</option>
                   ))}
@@ -295,6 +313,7 @@ export function TypographyPanel({ language, t, typography, content }: Typography
                 text={content.poem[scope]}
                 t={t}
               />
+              <ThinHandwritingHint font={content.poemStyle[`${scope}FontFamily`] || ''} t={t} />
             </div>
           )}
           <PoemLayerControls t={t} content={content} scope={scope} typography={typography} />
