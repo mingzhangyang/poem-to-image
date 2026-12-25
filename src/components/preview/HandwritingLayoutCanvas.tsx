@@ -5,6 +5,7 @@ import { HANDWRITING_FALLBACK_FONT } from '../../handwritingFont';
 
 interface HandwritingLayoutCanvasProps {
   layout: TextLayoutResult;
+  fontFamily: string;
   fontSize: number;
   fontWeight: number;
   color: string;
@@ -27,7 +28,7 @@ function shadowToFilter(textShadow: string) {
  * than the layout because brush ink can reach past a character's box.
  */
 export function HandwritingLayoutCanvas({
-  layout, fontSize, fontWeight, color, letterSpacing, textShadow, seedKey,
+  layout, fontFamily, fontSize, fontWeight, color, letterSpacing, textShadow, seedKey,
 }: HandwritingLayoutCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [module, setModule] = useState<HandwritingModule | null>(null);
@@ -66,8 +67,8 @@ export function HandwritingLayoutCanvas({
     if (!ctx) return;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, cssWidth, cssHeight);
-    module.paintHandwrittenLayout(ctx, layout, { fontSize, fontWeight, color, letterSpacing, seedKey }, overhang, overhang);
-  }, [module, dataRevision, layout, fontSize, fontWeight, color, letterSpacing, seedKey, overhang]);
+    module.paintHandwrittenLayout(ctx, layout, { fontFamily, fontSize, fontWeight, color, letterSpacing, seedKey }, overhang, overhang);
+  }, [module, dataRevision, layout, fontFamily, fontSize, fontWeight, color, letterSpacing, seedKey, overhang]);
 
   return (
     <canvas

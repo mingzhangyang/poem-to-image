@@ -12,8 +12,8 @@
 import { draw, write, type Glyph } from 'hanzi';
 import type { TextLayoutResult } from './textLayout';
 import { paintComposition } from './handwritingComposition';
-import { HANDWRITING_FALLBACK_FONT } from './handwritingFont';
-import { HAND, STYLE, seedFor, strokesOf, writeOptions } from './handwritingStrokes';
+import { HANDWRITING_FALLBACK_FONT, handwritingStyleOf, type HandwritingStyle } from './handwritingFont';
+import { HAND, seedFor, strokesOf, writeOptions } from './handwritingStrokes';
 
 export { composeHandwrittenText } from './handwritingComposition';
 export { handwritingGlyphsReady, loadHandwritingGlyphs } from './handwritingStrokes';
@@ -26,14 +26,14 @@ const BASELINE = 225 / 256;
 
 const HAN = /\p{Script=Han}/u;
 
-function glyphFor(char: string, seed: number, fontWeight: number): Glyph | null {
+function glyphFor(char: string, seed: number, style: HandwritingStyle, fontWeight: number): Glyph | null {
   const strokes = strokesOf(char);
   if (!strokes) return null;
   const options = writeOptions(fontWeight);
-  const key = `${char}|${seed}|${options.press}`;
+  const key = `${char}|${seed}|${style}|${options.press}`;
   let glyph = glyphCache.get(key);
   if (!glyph) {
-    glyph = write(strokes, { seed, hand: HAND, style: STYLE, ...options });
+    glyph = write(strokes, { seed, hand: HAND, style, ...options });
     if (glyphCache.size >= GLYPH_CACHE_LIMIT) glyphCache.delete(glyphCache.keys().next().value as string);
     glyphCache.set(key, glyph);
   }
@@ -41,6 +41,8 @@ function glyphFor(char: string, seed: number, fontWeight: number): Glyph | null 
 }
 
 export interface HandwritingPaintOptions {
+  /** The handwriting font value; it names the 书风. */
+  fontFamily: string;
   fontSize: number;
   fontWeight?: number;
   color: string;
@@ -68,6 +70,7 @@ export function paintHandwrittenLayout(
     paintComposition(ctx, layout.composition, color, offsetX, offsetY);
     return;
   }
+  const style = handwritingStyleOf(options.fontFamily);
   const size = fontSize;
   let index = 0;
   ctx.save();
@@ -75,7 +78,7 @@ export function paintHandwrittenLayout(
   ctx.fillStyle = color;
 
   const paintChar = (char: string, x: number, emTop: number, fallback: () => void) => {
-    const glyph = HAN.test(char) ? glyphFor(char, seedFor(seedKey, index, char), fontWeight) : null;
+    const glyph = HAN.test(char) ? glyphFor(char, seedFor(seedKey, index, char), style, fontWeight) : null;
     index += 1;
     if (glyph) draw(ctx, glyph, { x, y: emTop, size, color });
     else fallback();

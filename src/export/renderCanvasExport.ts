@@ -227,6 +227,7 @@ function drawStructuredPoem(ctx: CanvasRenderingContext2D, scene: CanvasExportSc
     const offsetY = (poemLayout.scale ? 0 : startY) + section.y;
     if (handwriting && isHandwritingFont(section.fontFamily)) {
       handwriting.paintHandwrittenLayout(ctx, section.layout, {
+        fontFamily: section.fontFamily,
         fontSize: section.fontSize,
         fontWeight: section.fontWeight,
         color: typography.textColor,
@@ -273,6 +274,7 @@ function drawCustomText(
   ctx.textBaseline = layout.writingMode === 'vertical-rl' ? 'middle' : 'top';
   if (handwriting && isHandwritingFont(customText.fontFamily || scene.typography.fontFamily)) {
     handwriting.paintHandwrittenLayout(ctx, layout, {
+      fontFamily: customText.fontFamily || scene.typography.fontFamily,
       fontSize: customText.fontSize,
       color: customText.color,
       letterSpacing: spacing.letterSpacing,

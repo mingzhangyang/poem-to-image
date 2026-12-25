@@ -2,16 +2,14 @@
  * What every use of 手写 mode shares: the stroke data loaded so far, the one
  * writer, and stable seeds. Loaded on demand with handwriting.ts.
  */
-import { createLoader, type DataStroke, type StyleId, type WriteOptions } from 'hanzi';
+import { createLoader, type DataStroke, type WriteOptions } from 'hanzi';
 
 const loader = createLoader({ baseUrl: '/hanzi-data/' });
 const strokeCache = new Map<string, DataStroke[] | null>();
 const HAN = /\p{Script=Han}/u;
 
-/** One writer for the whole site, so a poem keeps the same hand everywhere. */
+/** One writer for the whole site, so a poem keeps the same hand everywhere. The font value names the 书风. */
 export const HAND = 0x1a2b3c4d;
-/** The writer's 书风. Fixed, because the number alone would pick 瘦劲 (瘦金), not 楷书. */
-export const STYLE: StyleId = 'junyi';
 
 /** How the writer writes today; bold text is written with more pressure. */
 export function writeOptions(fontWeight = 400): WriteOptions {

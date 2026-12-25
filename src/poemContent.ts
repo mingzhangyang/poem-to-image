@@ -385,6 +385,7 @@ export function createStructuredPoemLayout({
     const composed = section.key === 'body' && usesCalligraphyLayout(poemStyle, writingMode, fontFamily)
       ? composeBody?.({
         text: section.text,
+        fontFamily: section.fontFamily,
         fontSize: section.fontSize,
         fontWeight: section.fontWeight,
         seedKey: section.key,
