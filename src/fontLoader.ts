@@ -3,6 +3,7 @@ import {
 } from './sealTypography';
 import { getVerifiedSealFont } from './sealFontSources';
 import { getTraditionalCalligraphyFace } from './traditionalCalligraphySources';
+import { HANDWRITING_FALLBACK_FONT, isHandwritingFont } from './handwritingFont';
 
 /** Emitted only after a manually loaded seal face has joined document.fonts. */
 export const SEAL_FONT_REGISTERED_EVENT = 'inkpoem:seal-font-registered';
@@ -47,8 +48,6 @@ const GOOGLE_FONT_SPECS: Record<string, string> = {
 // the glyph subsets needed for the poem, avoiding external font CDNs.
 const LOCAL_FONT_LOADERS: Record<string, () => Promise<unknown>> = {
   'LXGW WenKai Screen': () => import('lxgw-wenkai-screen-webfont/lxgwwenkaiscreen.css'),
-  // 手写 mode draws Chinese characters itself; LXGW is its fallback face.
-  'InkPoem Handwriting': () => import('lxgw-wenkai-screen-webfont/lxgwwenkaiscreen.css'),
   'Ma Shan Zheng': () => import('@fontsource/ma-shan-zheng/400.css'),
   'Zhi Mang Xing': () => import('@fontsource/zhi-mang-xing/400.css'),
   'Long Cang': () => import('@fontsource/long-cang/400.css'),
@@ -74,8 +73,10 @@ async function loadSealScriptFont(family: string, url: string): Promise<void> {
 
 
 // '"Noto Serif SC", serif' -> 'Noto Serif SC'
+// 手写 mode is not a font: its text is measured, and its punctuation drawn, in
+// the fallback face, so that is the one to load and wait for.
 function familyNameFromValue(fontValue: string): string {
-  const first = fontValue.split(',')[0]?.trim() ?? '';
+  const first = (isHandwritingFont(fontValue) ? HANDWRITING_FALLBACK_FONT : fontValue).split(',')[0]?.trim() ?? '';
   return first.replace(/^["']|["']$/g, '');
 }
 
