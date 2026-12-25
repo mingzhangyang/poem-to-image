@@ -14,11 +14,11 @@ horizontals neither equal nor parallel, pressing and lifting).
   inherits the card font is written by hand too.
 - The stored value is a font-family string, `HANDWRITING_FONT` in
   `src/handwritingFont.ts`, so drafts, cloud projects and shared links need
-  no new fields.
+  no new fields. Only 章法 (below) has a field of its own.
 
 ## How it draws
 
-- Layout is unchanged: it measures with the fallback face (LXGW WenKai), so a
+- Without 章法 the layout is unchanged: it measures with the fallback face (LXGW WenKai), so a
   character cell is the same as in LXGW mode.
 - `src/handwriting.ts` paints a layout: each Chinese character with data is
   written into its em box; anything else (punctuation, Latin letters,
@@ -36,6 +36,37 @@ horizontals neither equal nor parallel, pressing and lifting).
   spacing and a line height of 1, neighbouring characters can touch.
 - `handwriting.ts` and the hanzi module are loaded only when the mode is
   used.
+
+## 章法 (composing the body)
+
+"Compose as calligraphy" in the Typography panel writes the poem body
+as one piece instead of an even grid: characters differ in size, weight and
+ink, and columns sway and interlock. It is `poemStyle.bodyCalligraphyLayout`,
+off by default, so existing drafts, templates and shared links look the same.
+
+- It is offered when writing is vertical and the body is in 手写 mode, and
+  takes effect when the body has only Chinese characters and punctuation.
+  Otherwise the body keeps the even layout and the panel says why
+  (`usesCalligraphyLayout` in `src/poemContent.ts`, `isComposableText` in
+  `src/handwritingFont.ts`).
+- The card decides the lines, the font size, the text colour and the text
+  box. Each line is a column; a line too long for the box is folded, at the
+  end of a phrase when one is near; a blank line leaves half a column.
+  Columns (for unbroken text), blocks and block gap still apply.
+- Character and line spacing come from the composition, so their sliders are
+  hidden. Punctuation is not written, but stays in the accessible label.
+- Title, author and source keep their ordinary layout and place. hanzi's
+  paper, signature and seals are not used.
+- `src/handwritingComposition.ts` calls hanzi's `composeColumns` and returns
+  a `TextLayoutResult` with a `composition` to paint, so placing, selecting
+  and resizing work as for any layout. `createStructuredPoemLayout` receives
+  it as `composeBody`, from the preview (`useCalligraphyComposer`) and the
+  export alike.
+- A piece is written once, at a fixed size, and scaled. It is cached by text,
+  weight and seed, and written again only when the height of the box changes
+  the columns. In the preview, typing waits for a short pause.
+- While the stroke data loads, the preview shows the even layout and does not
+  adjust the saved position to that provisional size.
 
 ## Stroke data
 

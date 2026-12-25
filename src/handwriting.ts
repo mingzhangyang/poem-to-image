@@ -9,55 +9,31 @@
  * Stroke data (Arphic Public License) is copied from the hanzi package into
  * /hanzi-data/ by scripts/sync-hanzi-data.mjs and fetched per 1/64 chunk.
  */
-import { createLoader, draw, write, type DataStroke, type Glyph, type StyleId } from 'hanzi';
+import { draw, write, type Glyph } from 'hanzi';
 import type { TextLayoutResult } from './textLayout';
+import { paintComposition } from './handwritingComposition';
 import { HANDWRITING_FALLBACK_FONT } from './handwritingFont';
+import { HAND, STYLE, seedFor, strokesOf, writeOptions } from './handwritingStrokes';
 
-const loader = createLoader({ baseUrl: '/hanzi-data/' });
-const strokeCache = new Map<string, DataStroke[] | null>();
+export { composeHandwrittenText } from './handwritingComposition';
+export { handwritingGlyphsReady, loadHandwritingGlyphs } from './handwritingStrokes';
+
 const glyphCache = new Map<string, Glyph>();
 const GLYPH_CACHE_LIMIT = 600;
 
-/** One writer for the whole site, so a poem keeps the same hand everywhere. */
-const HAND = 0x1a2b3c4d;
-/** The writer's 书风. Fixed, because the number alone would pick 瘦劲 (瘦金), not 楷书. */
-const STYLE: StyleId = 'junyi';
 /** In the 256-unit stroke box the baseline sits at 900/1024 of the em. */
 const BASELINE = 225 / 256;
 
 const HAN = /\p{Script=Han}/u;
 
-/** Fetch the stroke data for every Chinese character in the text. */
-export async function loadHandwritingGlyphs(text: string): Promise<void> {
-  const missing = [...new Set(Array.from(text).filter((c) => HAN.test(c) && !strokeCache.has(c)))];
-  if (missing.length === 0) return;
-  const got = await loader.loadMany(missing.join(''));
-  missing.forEach((c, i) => strokeCache.set(c, got[i]));
-}
-
-/** True when every Chinese character in the text already has its data loaded. */
-export function handwritingGlyphsReady(text: string): boolean {
-  return Array.from(text).every((c) => !HAN.test(c) || strokeCache.has(c));
-}
-
-function seedFor(key: string, index: number, char: string): number {
-  // FNV-1a over the section key, the character's position and the character.
-  let h = 0x811c9dc5;
-  const s = `${key}|${index}|${char}`;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return h >>> 0;
-}
-
-function glyphFor(char: string, seed: number, press: number): Glyph | null {
-  const strokes = strokeCache.get(char);
+function glyphFor(char: string, seed: number, fontWeight: number): Glyph | null {
+  const strokes = strokesOf(char);
   if (!strokes) return null;
-  const key = `${char}|${seed}|${press}`;
+  const options = writeOptions(fontWeight);
+  const key = `${char}|${seed}|${options.press}`;
   let glyph = glyphCache.get(key);
   if (!glyph) {
-    glyph = write(strokes, { seed, hand: HAND, style: STYLE, press, speed: 0.4, mess: 0.3, form: 0.55 });
+    glyph = write(strokes, { seed, hand: HAND, style: STYLE, ...options });
     if (glyphCache.size >= GLYPH_CACHE_LIMIT) glyphCache.delete(glyphCache.keys().next().value as string);
     glyphCache.set(key, glyph);
   }
@@ -87,8 +63,11 @@ export function paintHandwrittenLayout(
   offsetX: number,
   offsetY: number,
 ) {
-  const { fontSize, color, letterSpacing, seedKey } = options;
-  const press = (options.fontWeight ?? 400) >= 600 ? 0.75 : 0.5;
+  const { fontSize, fontWeight = 400, color, letterSpacing, seedKey } = options;
+  if (layout.composition) {
+    paintComposition(ctx, layout.composition, color, offsetX, offsetY);
+    return;
+  }
   const size = fontSize;
   let index = 0;
   ctx.save();
@@ -96,7 +75,7 @@ export function paintHandwrittenLayout(
   ctx.fillStyle = color;
 
   const paintChar = (char: string, x: number, emTop: number, fallback: () => void) => {
-    const glyph = HAN.test(char) ? glyphFor(char, seedFor(seedKey, index, char), press) : null;
+    const glyph = HAN.test(char) ? glyphFor(char, seedFor(seedKey, index, char), fontWeight) : null;
     index += 1;
     if (glyph) draw(ctx, glyph, { x, y: emTop, size, color });
     else fallback();

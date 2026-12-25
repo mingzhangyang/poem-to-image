@@ -1,4 +1,5 @@
-import { createCanvasTextMeasurer, createTextLayout, type TextLayoutMeasurer, type TextLayoutResult, type VerticalTextLayoutItem } from './textLayout';
+import { isHandwritingFont } from './handwritingFont';
+import { createCanvasTextMeasurer, createTextLayout, type TextComposer, type TextLayoutMeasurer, type TextLayoutResult, type VerticalTextLayoutItem } from './textLayout';
 import { getBodyFontScale, resolveAuthorPlacement, resolvePoemFontWeight } from './poemStyle';
 import { boundedSpacing, resolvePoemColumns, resolvePoemLineGap, resolvePoemSectionSpacing, SECTION_GAP_RANGE, VERTICAL_CHARACTER_GAP_RANGE } from './typographySpacing';
 import type { FontWeight, PoemContentData, PoemLayerStyle, TextAlign, WritingMode } from './types';
@@ -39,6 +40,8 @@ interface CreateStructuredPoemLayoutParams {
   /** Physical text-box constraints in layout pixels; absent retains intrinsic layout. */
   bounds?: { width?: number; height?: number };
   measurerFactory?: (fontFamily: string, fontSize: number, fontWeight: FontWeight) => TextLayoutMeasurer;
+  /** Writes the body as 章法 when the style asks for it; absent until its data is loaded. */
+  composeBody?: TextComposer;
 }
 
 interface BaseSectionSpec {
@@ -293,6 +296,14 @@ export function isSamePoemContent(left: PoemContentData, right: PoemContentData)
     && left.sourceNote === right.sourceNote;
 }
 
+/** Whether the style asks for 章法 and the body is set the way it needs. */
+export function usesCalligraphyLayout(poemStyle: PoemLayerStyle, writingMode: WritingMode, fontFamily: string) {
+  return poemStyle.bodyCalligraphyLayout === true && canUseCalligraphyLayout(poemStyle, writingMode, fontFamily);
+}
+export function canUseCalligraphyLayout(poemStyle: PoemLayerStyle, writingMode: WritingMode, fontFamily: string) {
+  return writingMode === 'vertical-rl' && isHandwritingFont(poemStyle.bodyFontFamily || fontFamily);
+}
+
 /** Resolve the same sections, text, family and weight for layout and font loading. */
 export function getStructuredPoemSectionSpecs({
   poem,
@@ -359,6 +370,7 @@ export function createStructuredPoemLayout({
   frame,
   bounds,
   measurerFactory,
+  composeBody,
 }: CreateStructuredPoemLayoutParams): StructuredPoemLayout {
   const inlineWidth = bounds ? (writingMode === 'horizontal-tb' ? bounds.width : undefined) : wrapWidth;
   const specs = getStructuredPoemSectionSpecs({
@@ -369,7 +381,20 @@ export function createStructuredPoemLayout({
     const verticalCharacterGap = writingMode === 'vertical-rl'
       ? boundedSpacing(poemStyle[`${scope}VerticalCharacterGap`], VERTICAL_CHARACTER_GAP_RANGE)
       : undefined;
-    const layout = createTextLayout(
+    const wrapHeight = writingMode === 'vertical-rl' ? bounds?.height ?? frame?.height : undefined;
+    const composed = section.key === 'body' && usesCalligraphyLayout(poemStyle, writingMode, fontFamily)
+      ? composeBody?.({
+        text: section.text,
+        fontSize: section.fontSize,
+        fontWeight: section.fontWeight,
+        seedKey: section.key,
+        maxHeight: wrapHeight,
+        columns: resolvePoemColumns(poemStyle, writingMode, columns),
+        verticalBlocks: poemStyle.bodyVerticalBlocks,
+        verticalBlockGap: poemStyle.bodyVerticalBlockGap,
+      })
+      : undefined;
+    const layout = composed ?? createTextLayout(
       {
         text: section.text,
         writingMode,
@@ -387,7 +412,7 @@ export function createStructuredPoemLayout({
           : writingMode === 'horizontal-tb'
             ? inlineWidth
             : undefined,
-        wrapHeight: writingMode === 'vertical-rl' ? bounds?.height ?? frame?.height : undefined,
+        wrapHeight,
       },
       measurerFactory
         ? measurerFactory(section.fontFamily, section.fontSize, section.fontWeight)
@@ -427,7 +452,8 @@ export function createStructuredPoemLayout({
     // internal top padding into account. An automatic attribution next to a
     // title is centered on that title; manual placement retains lower
     // alignment with the body.
-    const topPaddings = adjustedSections.map((s) => s.fontSize * ((s.lineHeight - 1) / 2 + 0.1));
+    // 章法 fits its ink, so it has none.
+    const topPaddings = adjustedSections.map((s) => s.layout.composition ? 0 : s.fontSize * ((s.lineHeight - 1) / 2 + 0.1));
     const maxTopPadding = Math.max(0, ...topPaddings);
     const bodyIndex = adjustedSections.findIndex((section) => section.key === 'body');
     // Logical cell centers differ from painted ink centers: punctuation

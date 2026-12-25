@@ -1,3 +1,4 @@
+import type { Columns } from 'hanzi/sheet';
 import type { TextAlign, WritingMode } from '../types/typography';
 
 export interface MeasuredText {
@@ -76,4 +77,21 @@ export interface TextLayoutResult {
   width: number;
   height: number;
   items: TextLayoutItem[];
+  /** 章法: calligraphy to paint instead of the items, which then only describe where it is. */
+  composition?: Array<{ piece: Columns; x: number; y: number; scale: number }>;
 }
+
+/** The poem body as 章法 needs it: explicit lines and a size, but no spacing. */
+export interface ComposeTextInput {
+  text: string;
+  fontSize: number;
+  fontWeight: number;
+  seedKey: string;
+  maxHeight?: number;
+  /** For unbroken text only, as in TextLayoutInput. */
+  columns?: number;
+  verticalBlocks?: number;
+  verticalBlockGap?: number;
+}
+/** Null keeps the ordinary layout. */
+export type TextComposer = (input: ComposeTextInput) => TextLayoutResult | null;

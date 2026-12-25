@@ -13,6 +13,12 @@ export const HANDWRITING_FAMILY = 'InkPoem Handwriting';
 export const HANDWRITING_FALLBACK_FONT = '"LXGW WenKai Screen", "Noto Serif SC", serif';
 export const HANDWRITING_FONT = `"${HANDWRITING_FAMILY}", ${HANDWRITING_FALLBACK_FONT}`;
 
+/** 章法 writes Chinese characters only; punctuation is left out, anything else keeps the even layout. */
+export function isComposableText(text: string): boolean {
+  const written = text.replace(/[\s\p{P}\p{S}]/gu, '');
+  return written !== '' && /^\p{Script=Han}+$/u.test(written);
+}
+
 export function isHandwritingFont(fontValue: string | undefined | null): boolean {
   if (!fontValue) return false;
   const first = fontValue.split(',')[0]?.trim().replace(/^["']|["']$/g, '') ?? '';

@@ -203,6 +203,7 @@ function drawStructuredPoem(ctx: CanvasRenderingContext2D, scene: CanvasExportSc
     frame: frameRect,
     bounds: resolveTextBoxBounds(typography.poemPosition, frameRect, typography.writingMode === 'horizontal-tb'),
     measurerFactory: (fontFamily, size, weight) => createCanvasTextMeasurer(fontFamily, size, ctx, weight),
+    composeBody: handwriting?.composeHandwrittenText,
   });
   const { x: startX, y: startY } =
     getCanvasTextOrigin(frameRect, typography.poemPosition, poemLayout);

@@ -19,6 +19,7 @@ export const DEFAULT_POEM_STYLE: PoemLayerStyle = {
   bodyVerticalBlocks: 1,
   bodyVerticalBlockGap: 32,
   bodyLetterSpacing: 4,
+  bodyCalligraphyLayout: false,
   bodyAlign: 'center',
   authorScale: 1,
   authorFontWeight: 'inherit',
@@ -98,6 +99,7 @@ export function normalizePoemLayerStyle(input?: Partial<PoemLayerStyle> | null):
   return {
     ...merged,
     bodyScale: getBodyFontScale(merged),
+    bodyCalligraphyLayout: merged.bodyCalligraphyLayout === true,
     bodyVerticalBlocks: normalizeVerticalBlockCount(merged.bodyVerticalBlocks),
     bodyVerticalBlockGap: normalizeVerticalBlockGap(merged.bodyVerticalBlockGap),
     titleFontWeight: normalizeWeightOverride(merged.titleFontWeight),

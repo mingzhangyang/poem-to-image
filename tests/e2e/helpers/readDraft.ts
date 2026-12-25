@@ -4,7 +4,7 @@ import type { DraftWorkBinding } from '../../../src/editorDraft/workBinding';
 export async function readDraft(page: Page) {
   return page.evaluate(async () => new Promise<{
     revision: number;
-    scene: { work?: DraftWorkBinding; poem: { title: string; body: string }; poemStyle?: { bodyVerticalBlocks?: number; bodyVerticalBlockGap?: number }; background: { backgroundImage: string | null; backgroundType: string }; decorations: { logos: Array<{ imageUrl: string }> } };
+    scene: { work?: DraftWorkBinding; poem: { title: string; body: string }; poemStyle?: { bodyVerticalBlocks?: number; bodyVerticalBlockGap?: number; bodyCalligraphyLayout?: boolean }; background: { backgroundImage: string | null; backgroundType: string }; decorations: { logos: Array<{ imageUrl: string }> } };
   } | null>((resolve, reject) => {
     const open = indexedDB.open('inkpoem-editor-drafts', 1);
     open.onerror = () => reject(open.error);

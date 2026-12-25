@@ -212,6 +212,15 @@ test('optional vertical block settings survive draft reads and reject malformed 
   }
 });
 
+test('the calligraphy layout setting survives draft reads and must be a boolean', async () => {
+  const scene = validScene();
+  scene.poemStyle.bodyCalligraphyLayout = true;
+  const loaded = await loadStoredRecord({ version: 2, revision: 11, scene });
+  assert.equal(loaded.state?.poemStyle.bodyCalligraphyLayout, true);
+  (scene.poemStyle as unknown as Record<string, unknown>).bodyCalligraphyLayout = 'yes';
+  await assert.rejects(loadStoredRecord({ version: 2, revision: 12, scene }), /DRAFT_INVALID/);
+});
+
 test('new typography spacing fields round trip and invalid values are rejected', async () => {
   const scene = validScene();
   scene.poemStyle.bodyHorizontalLineHeight = 2;

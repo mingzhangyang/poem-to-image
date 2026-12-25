@@ -6,6 +6,7 @@ import { createVerticalTextLayout } from './textLayout/vertical';
 export type {
   MeasuredText, TextLayoutMeasurer, TextLayoutInput, HorizontalTextLayoutItem,
   VerticalTextLayoutItem, TextLayoutItem, TextLayoutResult, TextBoxBounds,
+  ComposeTextInput, TextComposer,
 } from './textLayout/contracts';
 export { createCanvasTextMeasurer, measureTextWidth } from './textLayout/measure';
 

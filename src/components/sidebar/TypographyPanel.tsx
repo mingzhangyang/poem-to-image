@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Columns3, LayoutTemplate, Rows3 } from 'lucide-react';
 import { BAKUDAI_FONT, HANDWRITING_OPTION, MASA_FONT, getOtherFontOptions, getRecommendedFontOptions, getUnlistedFontOption } from '../../fontOptions';
-import { isHandwritingFont } from '../../handwritingFont';
+import { isComposableText, isHandwritingFont } from '../../handwritingFont';
+import { canUseCalligraphyLayout } from '../../poemContent';
 import { getVerifiedSealFont } from '../../sealFontSources';
 import type { Language } from '../../translations';
 import type { ContentSectionProps, FontWeight, TranslateFn, TypographySectionProps, WritingMode } from '../../types';
@@ -18,6 +19,7 @@ interface TypographyPanelProps {
 
 export function TypographyPanel({ language, t, typography, content }: TypographyPanelProps) {
   const [scope, setScope] = useState<'global' | PoemStyleScope>('global');
+  const calligraphyHintId = useId();
   const recommendedFonts = getRecommendedFontOptions(language);
   const otherFonts = getOtherFontOptions(language);
   const unlistedFont = getUnlistedFontOption(typography.fontFamily);
@@ -162,6 +164,25 @@ export function TypographyPanel({ language, t, typography, content }: Typography
             })}
           </div>
         </div>
+
+        {canUseCalligraphyLayout(content.poemStyle, typography.writingMode, typography.fontFamily) && (
+          <div>
+            <label className="text-xs text-(--app-accent-700) flex min-h-11 items-center gap-2 font-medium">
+              <input
+                type="checkbox"
+                checked={content.poemStyle.bodyCalligraphyLayout === true}
+                onChange={(event) => content.onPoemStyleChange({ bodyCalligraphyLayout: event.target.checked })}
+                aria-describedby={calligraphyHintId}
+                className="app-checkbox rounded"
+              />
+              {t('calligraphyLayout')}
+            </label>
+            <p id={calligraphyHintId} className="text-xs leading-5 text-(--app-accent-500)">
+              {t(content.poemStyle.bodyCalligraphyLayout && content.poem.body.trim() && !isComposableText(content.poem.body)
+                ? 'calligraphyLayoutUnsupported' : 'calligraphyLayoutHint')}
+            </p>
+          </div>
+        )}
 
         <div className="pt-2 border-t border-[rgba(34,48,52,0.06)]">
           <label className="block text-xs text-(--app-accent-500) mb-1">{t('padding')} ({typography.padding}px)</label>
