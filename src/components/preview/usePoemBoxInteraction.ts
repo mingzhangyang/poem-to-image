@@ -45,7 +45,7 @@ export function usePoemBoxInteraction({
   const [liveBoxWidth, setLiveBoxWidth] = useState<number | undefined>(poemPosition.boxWidth);
   const [liveBoxHeight, setLiveBoxHeight] = useState<number | undefined>(poemPosition.boxHeight);
   const frameSize = useElementSize(poemFrameRef);
-  const { poemLayout, layoutForSize } = usePoemPreviewLayout({
+  const { poemLayout, layoutForSize, pending: layoutPending } = usePoemPreviewLayout({
     poem, poemStyle, t, writingMode, fontFamily, fontSize, fontWeight,
     columnCount, columnGap, liveBoxWidth, liveBoxHeight, frameSize,
   });
@@ -53,12 +53,14 @@ export function usePoemBoxInteraction({
   // A drag records DOM-measured top-left anchors. Any later reflow that changes
   // the text box dimensions makes those anchors stale, even when the selected
   // weight was already loaded and the font-readiness revision stays unchanged.
-  const previousTextBoxLayoutRef = useRef({
+  // While 章法 loads its data the box is provisional; its first real size is
+  // the one the saved anchors were measured with.
+  const previousTextBoxLayoutRef = useRef(layoutPending ? null : {
     width: poemLayout.width,
     height: poemLayout.height,
   });
   useEffect(() => {
-    if (isResizingRef.current) return;
+    if (isResizingRef.current || layoutPending) return;
     const previous = previousTextBoxLayoutRef.current;
     const current = {
       width: poemLayout.width,
@@ -67,14 +69,14 @@ export function usePoemBoxInteraction({
     previousTextBoxLayoutRef.current = current;
 
     if (
-      didTextBoxDimensionsChange(previous, current)
+      previous && didTextBoxDimensionsChange(previous, current)
       && (poemPosition.exportLeft !== undefined || poemPosition.exportTop !== undefined)
     ) {
       // Canvas derives its origin from the unchanged percentage center and the
       // latest layout dimensions instead of the old DOM top-left measurement.
       onPoemPositionChange({ exportLeft: undefined, exportTop: undefined });
     }
-  }, [poemLayout.width, poemLayout.height, poemPosition.exportLeft, poemPosition.exportTop, onPoemPositionChange]);
+  }, [layoutPending, poemLayout.width, poemLayout.height, poemPosition.exportLeft, poemPosition.exportTop, onPoemPositionChange]);
 
   useEffect(() => {
     if (!isDraggingRef.current && !isResizingRef.current) {

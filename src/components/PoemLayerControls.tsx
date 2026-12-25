@@ -1,7 +1,8 @@
 import { useId } from 'react';
 import { AlignCenter, AlignLeft, AlignRight } from 'lucide-react';
 import type { ContentSectionProps, FontWeight, PoemLayerStyle, PoemSectionPlacement, TextAlign, TranslateFn, TypographySectionProps, WritingMode } from '../types';
-import { getPoemSectionFontSize, getPoemSectionGapValue } from '../poemContent';
+import { isComposableText } from '../handwritingFont';
+import { getPoemSectionFontSize, getPoemSectionGapValue, usesCalligraphyLayout } from '../poemContent';
 import { normalizeVerticalBlockCount, normalizeVerticalBlockGap } from '../poemStyle';
 import { resolvePoemColumns, resolvePoemLineGap, resolvePoemSectionSpacing } from '../typographySpacing';
 import { SpacingSlider, TextSpacingControls } from './TextSpacingControls';
@@ -225,11 +226,13 @@ export function PoemLayerControls({ t, content, scope, typography }: {
   t: TranslateFn;
   content: Pick<ContentSectionProps, 'poem' | 'poemStyle' | 'onPoemStyleChange'>;
   scope: PoemStyleScope;
-  typography: Pick<TypographySectionProps, 'writingMode' | 'fontSize' | 'columns' | 'columnGap'>;
+  typography: Pick<TypographySectionProps, 'writingMode' | 'fontFamily' | 'fontSize' | 'columns' | 'columnGap'>;
 }) {
   const { writingMode, fontSize, columns, columnGap } = typography;
   const style = content.poemStyle;
   const isVertical = writingMode === 'vertical-rl';
+  // 章法 sets the body's spacing itself, so its spacing sliders would do nothing.
+  const composed = usesCalligraphyLayout(style, writingMode, typography.fontFamily) && isComposableText(content.poem.body);
   const sectionText = scope === 'source' ? content.poem.sourceNote : content.poem[scope];
   const sharedSpacing = {
     writingMode,
@@ -295,7 +298,7 @@ export function PoemLayerControls({ t, content, scope, typography }: {
           fontWeight={content.poemStyle.bodyFontWeight ?? 'inherit'}
           onScaleChange={(value) => content.onPoemStyleChange({ bodyScale: value })}
           onFontWeightChange={(value) => content.onPoemStyleChange({ bodyFontWeight: value })}
-          {...resolvePoemSectionSpacing(style, 'body', writingMode)}
+          {...(composed ? {} : resolvePoemSectionSpacing(style, 'body', writingMode))}
           align={content.poemStyle.bodyAlign}
           onLineHeightChange={(value) => content.onPoemStyleChange({ bodyHorizontalLineHeight: value })}
           onLetterSpacingChange={(value) => content.onPoemStyleChange({ bodyHorizontalLetterSpacing: value })}
@@ -306,6 +309,7 @@ export function PoemLayerControls({ t, content, scope, typography }: {
       {scope === 'body' && (
         <div className="rounded-xl border border-[rgba(34,48,52,0.08)] bg-[rgba(255,253,249,0.9)] p-4 space-y-3">
           <h4 className="text-sm font-semibold text-(--app-ink)">{t('layout')}</h4>
+          {composed && <p className="text-xs leading-5 text-(--app-accent-500)" role="note">{t('calligraphyLayoutSpacing')}</p>}
           {isVertical ? (
             <>
               <SpacingSlider label={t('verticalBlockCount')} value={blocks} min={1} max={4}

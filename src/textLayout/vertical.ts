@@ -6,7 +6,7 @@ import { distributeEvenly, splitLines } from './lineGroups';
 import { measureTextWidth } from './measure';
 import { getCombinedRunDrawOffset, getRotatedRunDrawOffset, getUprightGlyphDrawOffset, splitVerticalLineSegments } from './verticalGlyphs';
 
-function normalizeVerticalLines(text: string, columns: number) {
+export function normalizeVerticalLines(text: string, columns: number) {
   const sourceLines = splitLines(text || ' ');
   if (Math.max(1, columns) === 1 || sourceLines.length > 1) {
     return sourceLines;
@@ -60,7 +60,7 @@ function wrapVerticalSegments(
 }
 
 /** Balance contiguous columns without giving stanza whitespace its own block. */
-function distributeVerticalBlocks(lines: Segment[][], requestedBlocks: number): Segment[][][] {
+export function distributeVerticalBlocks<T extends { text: string }>(lines: T[][], requestedBlocks: number): T[][][] {
   const visibleLineIndices = lines.flatMap((line, index) => line.some(segment => segment.text.trim()) ? [index] : []);
   const blockCount = Math.max(1, Math.min(requestedBlocks, visibleLineIndices.length));
   let offset = 0;

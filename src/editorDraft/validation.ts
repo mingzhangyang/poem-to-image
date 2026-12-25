@@ -55,6 +55,7 @@ export function isDraftState(value: unknown): value is EditorDraftState {
     || !optionalField(poemStyle, 'bodyScale', 'number')
     || !optionalField(poemStyle, 'bodyVerticalBlocks', 'number')
     || !optionalField(poemStyle, 'bodyVerticalBlockGap', 'number')
+    || !optionalField(poemStyle, 'bodyCalligraphyLayout', 'boolean')
     || !POEM_SPACING_FIELDS.every(field => optionalField(poemStyle, field, 'number'))
     || !['titleFontWeight', 'bodyFontWeight', 'authorFontWeight', 'sourceFontWeight']
       .every((field) => isOptionalLayerWeight(poemStyle[field]))) return false;

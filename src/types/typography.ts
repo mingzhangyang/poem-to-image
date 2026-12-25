@@ -65,6 +65,8 @@ export interface PoemLayerStyle {
   bodyVerticalBlocks?: number;
   bodyVerticalBlockGap?: number;
   bodyLetterSpacing: number;
+  /** 章法: vertical 手写 bodies are composed as one piece of calligraphy, not an even grid. */
+  bodyCalligraphyLayout?: boolean;
   bodyAlign: TextAlign;
   authorScale: number;
   /** Inherits global poem weight until explicitly overridden. */

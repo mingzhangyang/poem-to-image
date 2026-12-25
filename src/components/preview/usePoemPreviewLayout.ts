@@ -1,8 +1,9 @@
 import { useCallback, useMemo } from 'react';
 import { resolveTextBoxBounds } from '../../textBoxGeometry';
 import { useFontLayoutRevision } from '../../hooks/useFontLayoutRevision';
-import { createStructuredPoemLayout, getStructuredPoemSectionSpecs } from '../../poemContent';
+import { createStructuredPoemLayout, getStructuredPoemSectionSpecs, usesCalligraphyLayout } from '../../poemContent';
 import type { FontWeight, PoemContentData, PoemLayerStyle, TranslateFn, WritingMode } from '../../types';
+import { useCalligraphyComposer } from './useCalligraphyComposer';
 
 interface PoemPreviewLayoutOptions {
   poem: PoemContentData;
@@ -37,9 +38,12 @@ export function usePoemPreviewLayout({
   const bodyFontRevision = useFontLayoutRevision(body?.fontFamily ?? '', body?.text ?? '', [body?.fontWeight ?? 400]);
   const authorFontRevision = useFontLayoutRevision(author?.fontFamily ?? '', author?.text ?? '', [author?.fontWeight ?? 400]);
   const sourceFontRevision = useFontLayoutRevision(source?.fontFamily ?? '', source?.text ?? '', [source?.fontWeight ?? 400]);
+  const { poem: laidOutPoem, composeBody, pending } = useCalligraphyComposer(
+    poem, body?.text ?? '', usesCalligraphyLayout(poemStyle, writingMode, fontFamily),
+  );
   const layoutForSize = useCallback(
     (boxWidth: number | undefined, boxHeight: number | undefined) => createStructuredPoemLayout({
-      poem,
+      poem: laidOutPoem,
       poemStyle,
       placeholder: poemPlaceholder,
       writingMode,
@@ -50,9 +54,11 @@ export function usePoemPreviewLayout({
       columnGap,
       frame: frameHeight > 0 ? { width: frameWidth, height: frameHeight } : undefined,
       bounds: resolveTextBoxBounds({ boxWidth, boxHeight }, { width: frameWidth, height: frameHeight }, writingMode === 'horizontal-tb'),
+      composeBody,
     }),
     [
-      poem,
+      laidOutPoem,
+      composeBody,
       poemStyle,
       poemPlaceholder,
       writingMode,
@@ -68,5 +74,5 @@ export function usePoemPreviewLayout({
     () => layoutForSize(liveBoxWidth, liveBoxHeight),
     [layoutForSize, liveBoxWidth, liveBoxHeight, titleFontRevision, bodyFontRevision, authorFontRevision, sourceFontRevision],
   );
-  return { poemLayout, layoutForSize };
+  return { poemLayout, layoutForSize, pending };
 }
