@@ -18,6 +18,21 @@ export const WORK_STORE = 'works';
 export const WORK_ASSET_STORE = 'assets';
 export const LOCAL_WORK_ID = /^[A-Za-z0-9_-]{8,64}$/;
 
+// IDs are never reused. Keeping a scalar at the original key also prevents
+// an older tab (which refuses unknown records) from recreating the artwork.
+const DELETED_WORK = 'deleted';
+
+interface UntouchedMarker {
+  kind: 'untouched';
+  draftRevision: number;
+}
+
+function isUntouchedMarker(value: unknown): value is UntouchedMarker {
+  return !!value && typeof value === 'object' && !('scene' in value)
+    && 'kind' in value && value.kind === 'untouched'
+    && 'draftRevision' in value && typeof value.draftRevision === 'number';
+}
+
 export interface LocalWorkRecord {
   version: 1;
   id: string;
@@ -31,13 +46,14 @@ export interface LocalWorkRecord {
   /** The cloud project this work belongs to. Kept beside the artwork, not in
    * it, so an exported file never carries account details. */
   cloud?: DraftWorkBinding | null;
-  /** Revision of the editor draft this copy was made from. A different stored
-   * draft revision means the copy is behind (see draftSync.ts). */
+  /** Revision of the editor draft this copy was made from. Only a later
+   * revision can replace this snapshot. */
   draftRevision?: number;
 }
 
 export interface LocalWorkSummary {
   id: string;
+  draftRevision: number | null;
   title: string;
   author: string;
   firstLine: string;
@@ -78,6 +94,7 @@ export function summarizeLocalWork(record: LocalWorkRecord): LocalWorkSummary {
   const cloud = readDraftWorkBinding(record.cloud);
   return {
     id: record.id,
+    draftRevision: record.draftRevision ?? null,
     title: poem.title.trim(),
     author: poem.author.trim(),
     firstLine: poem.body.split('\n').map((line) => line.trim()).find(Boolean) ?? '',
@@ -160,6 +177,9 @@ export function saveLocalWork(
   { cloud = null, draftRevision, onlyIfPresent = false }: SaveLocalWorkOptions = {},
 ): Promise<void> {
   if (!LOCAL_WORK_ID.test(id)) return Promise.reject(new Error('LOCAL_WORK_INVALID_ID'));
+  if (draftRevision !== undefined && (!Number.isSafeInteger(draftRevision) || draftRevision < 1)) {
+    return Promise.reject(new Error('LOCAL_WORK_INVALID_REVISION'));
+  }
   const artwork = artworkOnly(scene);
   const assetIds = [...referencedAssetIds(artwork)];
   for (const assetId of assetIds) {
@@ -172,12 +192,33 @@ export function saveLocalWork(
     const read = works.get(id);
     read.onsuccess = () => {
       const previous: unknown = read.result;
-      if (previous !== undefined && !isLocalWorkRecord(previous)) {
+      if (previous === DELETED_WORK) {
+        fail(new Error('LOCAL_WORK_DELETED'));
+        return;
+      }
+      if (previous !== undefined && !isUntouchedMarker(previous) && !isLocalWorkRecord(previous)) {
         fail(new Error('LOCAL_WORK_INVALID'));
         return;
       }
-      const old = previous as LocalWorkRecord | undefined;
-      if (!old && onlyIfPresent) return;
+      // Compare inside the write transaction, before touching any blobs.
+      // Unversioned file imports are creates. A retry of a committed mirror
+      // must not change even updatedAt or the cloud acknowledgement.
+      if (previous) {
+        const revision = previous.draftRevision;
+        if (draftRevision === undefined || (revision !== undefined
+          && (!Number.isSafeInteger(revision) || revision < 1 || revision > draftRevision))) {
+          fail(new Error('LOCAL_WORK_CONFLICT'));
+          return;
+        }
+        if (revision === draftRevision) return;
+      }
+      const old = isUntouchedMarker(previous) ? undefined : previous;
+      if (!old && onlyIfPresent) {
+        // Undo may have restored the blank scene before the first edit's
+        // mirror arrived. Remember its revision without listing an artwork.
+        if (draftRevision !== undefined) works.put({ kind: 'untouched', draftRevision } satisfies UntouchedMarker, id);
+        return;
+      }
       for (const assetId of assetIds) assetStore.put(assets.get(assetId)!, assetKey(id, assetId));
       for (const oldId of old?.assetIds ?? []) {
         if (!assetIds.includes(oldId)) assetStore.delete(assetKey(id, oldId));
@@ -205,11 +246,12 @@ export async function listLocalWorks(): Promise<LocalWorkSummary[]> {
   return (await readRecords()).map(summarizeLocalWork).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
-/** The draft revision a work was copied from, or null if there is no copy. */
+/** Latest mirrored revision, including a deliberately unlisted blank scene. */
 export function readLocalWorkDraftRevision(id: string): Promise<number | null> {
   return withTransaction('readonly', ({ works }) => {
     const request = works.get(id);
-    return () => (isLocalWorkRecord(request.result) ? request.result.draftRevision ?? null : null);
+    return () => (isLocalWorkRecord(request.result) || isUntouchedMarker(request.result)
+      ? request.result.draftRevision ?? null : null);
   });
 }
 
@@ -245,7 +287,8 @@ export function readLocalWork(id: string): Promise<{ record: LocalWorkRecord; bl
     const read = works.get(id);
     read.onsuccess = () => {
       if (!isLocalWorkRecord(read.result)) {
-        fail(new Error(read.result === undefined ? 'LOCAL_WORK_NOT_FOUND' : 'LOCAL_WORK_INVALID'));
+        const missing = read.result === undefined || read.result === DELETED_WORK || isUntouchedMarker(read.result);
+        fail(new Error(missing ? 'LOCAL_WORK_NOT_FOUND' : 'LOCAL_WORK_INVALID'));
         return;
       }
       record = read.result;
@@ -261,14 +304,21 @@ export function readLocalWork(id: string): Promise<{ record: LocalWorkRecord; bl
   });
 }
 
-export function deleteLocalWork(id: string): Promise<void> {
-  return withTransaction('readwrite', ({ works, assets }) => {
+export function deleteLocalWork(id: string, expectedRevision?: number | null): Promise<void> {
+  if (!LOCAL_WORK_ID.test(id)) return Promise.reject(new Error('LOCAL_WORK_INVALID_ID'));
+  return withTransaction('readwrite', ({ works, assets }, fail) => {
     const read = works.get(id);
     read.onsuccess = () => {
       const old: unknown = read.result;
+      // A stale card must not delete a newer save from another tab.
+      if (expectedRevision !== undefined && old !== undefined && old !== DELETED_WORK
+        && (!isLocalWorkRecord(old) || (old.draftRevision ?? null) !== expectedRevision)) {
+        fail(new Error('LOCAL_WORK_CONFLICT'));
+        return;
+      }
       // Also remove assets of a damaged record: its key range is still ours.
       assets.delete(IDBKeyRange.bound([id], [id, []]));
-      if (old !== undefined) works.delete(id);
+      works.put(DELETED_WORK, id);
     };
     return () => undefined;
   });

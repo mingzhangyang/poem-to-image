@@ -25,7 +25,8 @@ export async function syncDraftToLibrary(): Promise<DraftSync> {
   try {
     if (await readLocalWorkDraftRevision(draft.id) !== draft.revision) {
       const { record, blobs } = await readStoredDraft();
-      if (record?.scene.localWorkId === draft.id) await mirrorDraft(draft.id, record.scene, blobs, record.revision);
+      if (record?.scene.localWorkId !== draft.id) return { id: record?.scene.localWorkId ?? null, kept: false };
+      await mirrorDraft(draft.id, record.scene, blobs, record.revision);
     }
     return { id: draft.id, kept: true };
   } catch {

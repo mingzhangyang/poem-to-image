@@ -95,7 +95,8 @@ const storedWorks = (page: Page) => page.evaluate(() => new Promise<string[]>((r
     const read = db.transaction('works').objectStore('works').getAll();
     read.onsuccess = () => {
       db.close();
-      resolve((read.result as { createdAt: string; scene: { poem: { title: string; author: string } } }[])
+      // Exclude the revision-only markers for untouched scenes.
+      resolve((read.result.filter(row => row.kind !== 'untouched') as { createdAt: string; scene: { poem: { title: string; author: string } } }[])
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(({ scene }) => scene.poem.title + ' / ' + scene.poem.author));
     };
   };

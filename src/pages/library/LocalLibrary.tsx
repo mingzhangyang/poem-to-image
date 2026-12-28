@@ -9,6 +9,7 @@ import { RevokeConfirm } from '../../sharing/RevokeConfirm';
 import type { Language } from '../../translations';
 import { localWorksCopy } from '../../localWorks/copy';
 import { encodeLocalWork, fileTitle, importLocalWorkFile, LOCAL_WORK_FILE_EXTENSION, saveFile } from '../../localWorks/file';
+import { ensureDraftLocalWorkId } from '../../editorDraft/database';
 import { syncDraftToLibrary } from '../../localWorks/draftSync';
 import { prepareLocalOpen } from '../../localWorks/navigation';
 import { deleteLocalWork, estimateStorage, listLocalWorks, requestPersistentStorage, type LocalWorkSummary } from '../../localWorks/store';
@@ -93,12 +94,22 @@ export function LocalLibrary({ language }: { language: Language }) {
     setBusy(true);
     setNotice(null);
     try {
-      await deleteLocalWork(work.id);
+      // Another tab can open or edit this work after the list was rendered.
+      if ((await ensureDraftLocalWorkId())?.id === work.id) {
+        if (!mounted.current) return;
+        setNotice({ tone: 'alert', text: copy.openDeleteHint });
+        await load();
+        return;
+      }
+      await deleteLocalWork(work.id, work.draftRevision);
       if (!mounted.current) return;
       setWorks((current) => current?.filter((item) => item.id !== work.id) ?? null);
       setNotice({ tone: 'status', text: copy.deleted });
     } catch {
-      if (mounted.current) setNotice({ tone: 'alert', text: copy.loadFailed });
+      if (mounted.current) {
+        setNotice({ tone: 'alert', text: libraryDeletionCopy[language].forgetFailed });
+        await load();
+      }
     } finally {
       if (mounted.current) { setBusy(false); setActions(null); setConfirming(null); }
     }
