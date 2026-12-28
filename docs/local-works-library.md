@@ -23,13 +23,23 @@ tabs: **On this device** (`/library?tab=local`), **Cloud works**
   The draft scene carries `localWorkId`. After each successful draft save,
   `saveEditorDraft` writes the whole work under that ID. The draft remains the
   authoritative copy, and a failed mirror does not fail the save.
+- **Concurrent saves:** the library checks the revision for that work inside
+  the same read/write transaction that replaces the scene, cloud binding and
+  blobs. Older revisions fail, equal revisions leave timestamps and content
+  unchanged. Imports without a revision can only create a fresh ID. A later
+  draft can update an imported work and keeps its original creation date.
 - **Catching up:** two databases cannot share a transaction, so a tab closed
   between the two writes, or a refused write, leaves the copy behind.
   `syncDraftToLibrary` (`localWorks/draftSync.ts`) compares `draftRevision` with
   the stored draft and copies it again when they differ. It runs when the local
-  tab opens and before another work replaces the current one.
+  tab opens and before another work replaces the current one. A change of
+  work during the repair, a conflicting copy or a deleted ID cannot confirm
+  that the draft is safe to replace. Repair only covers the current draft.
 - **Untouched scenes:** a blank new artwork or the first-visit example gets no
-  entry until it is edited (`localWorks/untouched.ts`).
+  card until it is edited (`localWorks/untouched.ts`). If there is no work
+  yet, a `{ kind: 'untouched', draftRevision }` marker at its key prevents
+  a delayed first edit from undoing a later reset to blank. A newer edit
+  replaces this marker.
 - **Stable ID:** a save uses the editor's `localWorkId`, else the stored
   draft's, else a new one. So an editor that loaded a draft written before this
   change gets an ID on its first save and keeps it.
@@ -68,8 +78,15 @@ editor's scene. Every entry point first awaits `prepareSwitch`:
   (`.inkpoem`), with the same size, image-type and image checks. Chrome and
   Edge on a computer show a save dialog (File System Access); other browsers
   download the file. An opened file becomes a new local work.
-- **Delete from this device:** removes the work and its assets. The work open
-  in the editor cannot be deleted, because its next save would recreate it.
+- **Delete from this device:** the page checks the current draft again at
+  confirmation. The library transaction checks the card's revision, removes
+  the assets and replaces the work with the string `deleted` at its original
+  key. This retains no scene, cloud details or images. The ID is never reused.
+  Markers stay until site data is cleared because a suspended tab can resume
+  at any time. Neither kind of marker appears in lists or cloud lookups.
+  If opening a work races with deletion across databases and deletion wins,
+  the draft remains recoverable, but copying it back to that ID fails. The
+  existing switch dialog offers file export for unsaved edits.
 
 ## Limits and risks
 
