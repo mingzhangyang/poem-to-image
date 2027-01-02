@@ -51,6 +51,35 @@ export async function getStripeOrderBySessionId(
     .first<Order>();
 }
 
+/**
+ * Pending orders whose Checkout session may have been paid without this app
+ * hearing about it. The first 15 minutes belong to the webhook and the return
+ * page. Sessions expire 24 hours after creation, so three days leaves room for
+ * an outage without rechecking abandoned checkouts forever. Least recently
+ * checked first, so no order is starved by the limit.
+ */
+export async function listUnsettledStripeOrders(db: D1Database, limit: number): Promise<Order[]> {
+  const result = await db
+    .prepare(
+      `SELECT ${ORDER_COLUMNS} FROM orders
+       WHERE status = 'pending'
+         AND created_at < datetime('now', '-15 minutes')
+         AND created_at >= datetime('now', '-3 days')
+       ORDER BY updated_at, id LIMIT ?`,
+    )
+    .bind(limit)
+    .all<Order>();
+  return result.results;
+}
+
+/** Moves a still-pending order to the back of the sweep queue. */
+export async function markStripeOrderChecked(db: D1Database, orderId: string): Promise<void> {
+  await db
+    .prepare("UPDATE orders SET updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'pending'")
+    .bind(orderId)
+    .run();
+}
+
 export async function createPendingStripeOrder(
   db: D1Database,
   input: PendingStripeOrderInput,

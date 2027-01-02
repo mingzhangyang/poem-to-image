@@ -83,6 +83,11 @@ window for new public uploads requires explicit operator approval.
 
 The scheduled Worker check runs **hourly in production** (`0 * * * *` in `wrangler.jsonc`) and every **15 minutes in the staging example** (`*/15 * * * *` in `wrangler.staging.example.jsonc`). It emits `ops.reconciliation_healthy` or `ops.reconciliation_alert` with counts only; it does not log poems, tokens, webhook bodies, or image data.
 
+Each run first asks Stripe about up to 20 orders that are still `pending` between 15 minutes and 3 days after checkout started, least recently checked first (`worker/orderSweep.ts`). A paid one is granted through the same exactly-once path as the webhook; an unpaid one stays `pending`, which is normal for an abandoned checkout. Two counts in the log can raise the alert:
+
+- `recoveredPaidOrders`: customers had paid but neither the webhook nor the return page settled the order. They now have their purchase (`billing.paid_order_recovered` names each Stripe session), but check in the Stripe Dashboard that the live webhook endpoint exists, subscribes to `checkout.session.completed`, and is not failing. A single recovery can also be a payment made moments before the run.
+- `failedOrderChecks`: Stripe could not be read or the order could not be settled (`billing.order_check_failed`), so a customer may have paid without receiving the purchase. The order is retried every run until it is 3 days old; after that, look it up in Stripe by its session ID. Repeated failures usually mean a wrong or revoked `STRIPE_SECRET_KEY`. `null` in either count means the sweep itself failed (`billing.order_sweep_failed`).
+
 Run the detailed read-only report with:
 
 ```sh

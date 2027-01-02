@@ -10,6 +10,8 @@ export {
 } from './db/accounts';
 export {
   getStripeOrderBySessionId,
+  listUnsettledStripeOrders,
+  markStripeOrderChecked,
   createPendingStripeOrder,
   markStripeOrderNeedsReview,
   markStripeOrderPaymentConfirmed,

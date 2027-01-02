@@ -17,6 +17,7 @@ import { AccountShareList } from '../sharing/AccountShareList';
 import { galleryCopy } from '../sharing/galleryCopy';
 import { useCreatorEntitlements } from '../hooks/useCreatorEntitlements';
 import { creatorCopy } from './creatorCopy';
+import { CheckoutNotice } from './CheckoutNotice';
 import { pricingCreatorCopy } from './pricingCreatorCopy';
 import { formatStorageAmount, privateStorageBytesForPackage } from '../creatorStorage';
 import { getCloudProjectUsage } from '../cloudProjects/api';
@@ -70,7 +71,10 @@ function AccountPageContent({ accountId }: { accountId: string | null }) {
     robots: 'noindex, nofollow',
   });
 
-  useCheckoutReturn({ getToken, refetchBalance: refreshAccountBalance, refetchHistory });
+  // Returning from Stripe reloads the page signed out until Clerk is ready.
+  const checkoutReturn = useCheckoutReturn({
+    getToken, refetchBalance: refreshAccountBalance, refetchHistory, enabled: accountId !== null,
+  });
 
   function typeLabel(type: TransactionItem['type']) {
     if (type === 'topup') return t('topup');
@@ -118,6 +122,8 @@ function AccountPageContent({ accountId }: { accountId: string | null }) {
             <Link to="/pricing" className="app-accent-link underline underline-offset-2">{t('pricing')}</Link>
           </p>
         </div>
+
+        {checkoutReturn && <CheckoutNotice checkout={checkoutReturn} language={language} />}
 
         {!isSignedIn ? (
           <div className="app-panel-surface p-8 text-center space-y-4">
