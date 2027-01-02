@@ -23,6 +23,29 @@ controls and the onboarding pricing note. New editor navigation uses
 `EditorRouteLink` to retain draft departure protection. All eight interface
 locales include the disclosures; stale hard-coded onboarding prices are removed.
 
+## Returning from Stripe Checkout
+
+Stripe sends the customer back to the page that started checkout, with
+`billing=success&session_id=<id>` or `billing=cancel`. Stripe replaces only the
+literal `{CHECKOUT_SESSION_ID}` token, so `checkoutSuccessUrl`
+(`worker/billing.ts`) appends it after the URL is encoded; do not set it through
+`URL` or `URLSearchParams`, which percent-encode the braces.
+
+Credits and Creator can be granted from three places, all through
+`settlePaidSession`, which is exactly-once:
+
+1. the `checkout.session.completed` webhook;
+2. the account page, which polls `checkout-status` up to five times;
+3. the hourly order sweep, for orders neither of those settled (see
+   [Billing reconciliation](operations-runbook.md#billing-reconciliation)).
+
+The account page then shows the outcome (`useCheckoutReturn`, `CheckoutNotice`,
+`checkoutReturnCopy.ts`): payment received, not confirmed yet, held for manual
+review, or canceled. The middle two show the Stripe session ID as the support
+reference. "Not confirmed yet" promises automatic delivery within two hours,
+which relies on the sweep: change that copy if the schedule changes. The return
+parameters stay in the URL until the customer is signed in.
+
 ## Initial document metadata
 
 `npm run build` generates `dist/pricing.html` from the built `dist/index.html`

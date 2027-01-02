@@ -7,6 +7,7 @@ import { drainGalleryNotifications } from './galleryNotifications';
 import { maintainPrivateProjects } from './privateProjects/cleanup';
 import { maintainPrivateBudget } from './privateProjects/budgetHealth';
 import { drainPaymentRiskAlerts } from './paymentRiskNotifications';
+import { sweepUnsettledOrders } from './orderSweep';
 import { measureLegacyShareBytes } from './shares/measure';
 import { maintainShareBudgets } from './shares/budgetHealth';
 
@@ -35,6 +36,11 @@ export async function runOperationalChecks(env: WorkerEnv): Promise<void> {
     .catch((error) => logError('ops.report_prune_failed', error));
   await drainGalleryNotifications(env).catch((error) => logError('gallery.notification_drain_failed', error));
   await drainPaymentRiskAlerts(env).catch(error => logError('billing.risk_drain_failed', error));
+  // Before the health counts, so an order sent to review here is included.
+  const orderSweep = await sweepUnsettledOrders(env).catch((error) => {
+    logError('billing.order_sweep_failed', error);
+    return null;
+  });
   const [health, prunedRateLimits, cleanedShareAssets, cleanedOrphanedAttempts, cleanedPrivateProjectObjects, measuredLegacyShares] = await Promise.all([
     getOperationalHealth(env.DB),
     cleanupCount('ops.rate_limit_prune_failed', () => pruneExpiredRateLimits(env.DB)),
@@ -47,8 +53,17 @@ export async function runOperationalChecks(env: WorkerEnv): Promise<void> {
   // inside the task. Reporting failures cannot suppress reconciliation.
   await maintainPrivateBudget(env).catch(error => logError('private.budget_health_failed', error));
   await maintainShareBudgets(env).catch(error => logError('share.budget_health_failed', error));
-  const fields = { ...health, prunedRateLimits, cleanedShareAssets, cleanedOrphanedAttempts, cleanedPrivateProjectObjects, measuredLegacyShares };
+  const fields = {
+    ...health,
+    // Unknown, not zero, when the sweep itself failed.
+    recoveredPaidOrders: orderSweep?.recovered ?? null,
+    failedOrderChecks: orderSweep?.failed ?? null,
+    prunedRateLimits, cleanedShareAssets, cleanedOrphanedAttempts, cleanedPrivateProjectObjects, measuredLegacyShares,
+  };
   const hasAlert = health.paidPendingOrders > 0
+    // A recovered order means its webhook never arrived; a failed check or
+    // sweep means a customer may have paid without receiving the purchase.
+    || !orderSweep || orderSweep.recovered > 0 || orderSweep.failed > 0
     || health.reviewItems > 0
     || health.billingInvariantFailures > 0
     || health.staleGenerationReservations > 0

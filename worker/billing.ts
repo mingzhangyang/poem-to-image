@@ -123,6 +123,18 @@ function normalizeReturnPath(returnPath?: string): string {
   }
 }
 
+/**
+ * Stripe replaces only the literal `{CHECKOUT_SESSION_ID}` token. URL and
+ * URLSearchParams percent-encode its braces, which Stripe then returns
+ * unchanged, so the token is appended after everything else is encoded.
+ */
+function checkoutSuccessUrl(returnPath: string, appOrigin: string): string {
+  const url = new URL(returnPath, appOrigin);
+  url.searchParams.delete('session_id');
+  url.searchParams.set('billing', 'success');
+  return `${url.toString()}&session_id={CHECKOUT_SESSION_ID}`;
+}
+
 function checkoutBodyFrom(value: unknown): { packageId: string; returnPath?: string } | null {
   if (!isRecord(value) || typeof value.packageId !== 'string') return null;
   if (value.returnPath !== undefined && typeof value.returnPath !== 'string') return null;
@@ -163,9 +175,6 @@ export async function handleCreateCheckoutSession(
   if (!pkg) return jsonResponse({ error: 'Invalid package ID.' }, 400);
 
   const returnPath = normalizeReturnPath(body.returnPath);
-  const successUrl = new URL(returnPath, appOrigin);
-  successUrl.searchParams.set('billing', 'success');
-  successUrl.searchParams.set('session_id', '{CHECKOUT_SESSION_ID}');
   const cancelUrl = new URL(returnPath, appOrigin);
   cancelUrl.searchParams.set('billing', 'cancel');
 
@@ -178,7 +187,7 @@ export async function handleCreateCheckoutSession(
     'line_items[0][price_data][unit_amount]': String(pkg.priceCents),
     'line_items[0][quantity]': '1',
     mode: 'payment',
-    success_url: successUrl.toString(),
+    success_url: checkoutSuccessUrl(returnPath, appOrigin),
     cancel_url: cancelUrl.toString(),
     'metadata[userId]': userId,
     'metadata[packageId]': pkg.id,
@@ -269,6 +278,63 @@ async function persistReview(
   });
 }
 
+/**
+ * The only path from a paid Checkout session to granted credits, shared by the
+ * webhook, the return page and the scheduled sweep. Safe to repeat: fulfillment
+ * is exactly-once, and a mismatch is stored for review instead of granted.
+ */
+export async function settlePaidSession(
+  db: D1Database,
+  order: Order,
+  session: StripeCheckoutSession,
+  source: { eventId: string; eventType: string },
+): Promise<StripeFulfillmentResult> {
+  const validation = validateFulfillmentSession(order, session);
+  if (!validation.ok) {
+    await persistReview(db, source.eventId, source.eventType, session.id, order, validation.error);
+    return { status: 'needs_review', order, reason: validation.error };
+  }
+
+  await markStripeOrderPaymentConfirmed(db, order.id, session.payment_intent ?? null);
+  const result = await fulfillStripeOrder(db, session.id, session.payment_intent ?? null);
+  if (result.status === 'needs_review' || result.status === 'missing_order') {
+    await persistReview(db, source.eventId, source.eventType, session.id, result.order, result.reason);
+  }
+  return result;
+}
+
+const STRIPE_READ_TIMEOUT_MS = 10_000;
+
+export async function fetchCheckoutSession(
+  sessionId: string,
+  stripeSecretKey: string,
+): Promise<{ ok: true; session: StripeCheckoutSession } | { ok: false; error: string }> {
+  let response: Response;
+  let payload: unknown;
+  try {
+    response = await fetch(
+      `https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`,
+      {
+        headers: { Authorization: `Bearer ${stripeSecretKey}` },
+        signal: AbortSignal.timeout(STRIPE_READ_TIMEOUT_MS),
+      },
+    );
+    payload = await response.json();
+  } catch {
+    return { ok: false, error: 'Stripe returned an invalid response.' };
+  }
+
+  if (!response.ok) {
+    const message = isRecord(payload) && isRecord(payload.error) ? payload.error.message : undefined;
+    return { ok: false, error: typeof message === 'string' ? message : 'Failed to fetch checkout session.' };
+  }
+
+  const session = checkoutSessionFrom(payload);
+  return session
+    ? { ok: true, session }
+    : { ok: false, error: 'Stripe returned an invalid checkout session.' };
+}
+
 type ReviewFulfillmentResult = Extract<
   StripeFulfillmentResult,
   { status: 'needs_review' | 'missing_order' }
@@ -346,16 +412,8 @@ export async function handleStripeWebhook(
       return reviewResponse({ status: 'missing_order', order: null, reason });
     }
 
-    const validation = validateFulfillmentSession(order, session);
-    if (!validation.ok) {
-      await persistReview(db, event.id, event.type, session.id, order, validation.error);
-      return reviewResponse({ status: 'needs_review', order, reason: validation.error });
-    }
-
-    await markStripeOrderPaymentConfirmed(db, order.id, session.payment_intent ?? null);
-    const result = await fulfillStripeOrder(db, session.id, session.payment_intent ?? null);
+    const result = await settlePaidSession(db, order, session, { eventId: event.id, eventType: event.type });
     if (result.status === 'needs_review' || result.status === 'missing_order') {
-      await persistReview(db, event.id, event.type, session.id, result.order, result.reason);
       return reviewResponse(result);
     }
 
@@ -386,28 +444,10 @@ export async function handleGetCheckoutStatus(
   if (!sessionId) return jsonResponse({ error: 'Missing session_id.' }, 400);
 
   await ensureUser(db, userId, email);
-  const stripeResponse = await fetch(
-    `https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`,
-    { headers: { Authorization: `Bearer ${stripeSecretKey}` } },
-  );
+  const fetched = await fetchCheckoutSession(sessionId, stripeSecretKey);
+  if (!fetched.ok) return jsonResponse({ error: fetched.error }, 502);
 
-  let payload: unknown;
-  try {
-    payload = await stripeResponse.json();
-  } catch {
-    return jsonResponse({ error: 'Stripe returned an invalid response.' }, 502);
-  }
-
-  if (!stripeResponse.ok) {
-    const errorMessage = isRecord(payload) && isRecord(payload.error)
-      && typeof payload.error.message === 'string'
-      ? payload.error.message
-      : 'Failed to fetch checkout session.';
-    return jsonResponse({ error: errorMessage }, 502);
-  }
-
-  const session = checkoutSessionFrom(payload);
-  if (!session) return jsonResponse({ error: 'Stripe returned an invalid checkout session.' }, 502);
+  const { session } = fetched;
   if (session.metadata?.userId !== userId) {
     return jsonResponse({ error: 'Checkout session does not belong to the current user.' }, 403);
   }
@@ -428,22 +468,12 @@ export async function handleGetCheckoutStatus(
     });
   }
 
-  const validation = validateFulfillmentSession(order, session);
-  if (!validation.ok) {
-    await persistReview(db, `status:${session.id}`, 'checkout.status', session.id, order, validation.error);
-    return jsonResponse({
-      fulfilled: false,
-      status: 'needs_review',
-      reason: validation.error,
-      balance: await getBalance(db, userId),
-    });
-  }
-
   try {
-    await markStripeOrderPaymentConfirmed(db, order.id, session.payment_intent ?? null);
-    const result = await fulfillStripeOrder(db, session.id, session.payment_intent ?? null);
+    const result = await settlePaidSession(db, order, session, {
+      eventId: `status:${session.id}`,
+      eventType: 'checkout.status',
+    });
     if (result.status === 'needs_review' || result.status === 'missing_order') {
-      await persistReview(db, `status:${session.id}`, 'checkout.status', session.id, result.order, result.reason);
       return jsonResponse({
         fulfilled: false,
         status: 'needs_review',
